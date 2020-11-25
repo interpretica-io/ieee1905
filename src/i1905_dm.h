@@ -137,19 +137,6 @@ struct i1905_iflink {
 };
 
 
-/* TODO: move priv struct to i1905.h */
-struct i1905_interface_private {
-	int sock_1905;
-	int sock_lldp;
-	uint32_t flags;
-	struct uloop_fd uloop_1905;
-	struct uloop_fd uloop_lldp;
-	struct cmdu_queue rxqueue;
-
-	struct ubus_object obj;
-	struct ubus_object_type obj_type;
-};
-
 struct i1905_interface {
 	char ifname[16];
 	uint32_t ifindex;
@@ -165,7 +152,7 @@ struct i1905_interface {
 	struct list_head iflinklist;	/* list of interface links */
 	struct list_head nbrlist;       /* list of struct i1905_neighbor */
 	struct list_head list;
-	struct i1905_interface_private priv;
+	void *priv;			/* interface private data */
 };
 
 

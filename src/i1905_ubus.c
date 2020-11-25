@@ -18,6 +18,7 @@
 #include <easy/easy.h>
 
 #include "timer.h"
+#include "worker.h"
 #include "config.h"
 #include "cmdu.h"
 #include "i1905_dm.h"
@@ -332,22 +333,24 @@ do {									\
 int i1905_publish_interface_objects(struct i1905_private *p)
 {
 	struct i1905_interface *iface;
+	struct i1905_interface_private *priv;
 	char objname[64] = {0};
 	int ret = 0;
 
 
 	list_for_each_entry(iface, &p->iflist, list) {
 
+		priv = (struct i1905_interface_private *)iface->priv;
 		snprintf(objname, 63, "i1905.al.%s", iface->ifname);
-		add_iface_methods(&iface->priv.obj);
+		add_iface_methods(&priv->obj);
 
-		iface->priv.obj.name = strdup(objname);
-		iface->priv.obj_type.name = iface->priv.obj.name;
-		iface->priv.obj_type.n_methods = iface->priv.obj.n_methods;
-		iface->priv.obj_type.methods = iface->priv.obj.methods;
-		iface->priv.obj.type = &iface->priv.obj_type;
+		priv->obj.name = strdup(objname);
+		priv->obj_type.name = priv->obj.name;
+		priv->obj_type.n_methods = priv->obj.n_methods;
+		priv->obj_type.methods = priv->obj.methods;
+		priv->obj.type = &priv->obj_type;
 
-		ret = ubus_add_object(p->ctx, &iface->priv.obj);
+		ret = ubus_add_object(p->ctx, &priv->obj);
 		if (ret) {
 			fprintf(stderr, "Failed to add '%s' err = %s\n",
 				ubus_strerror(ret), objname);

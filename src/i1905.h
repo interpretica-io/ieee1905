@@ -20,6 +20,26 @@ struct i1905_private {
 };
 
 
+struct i1905_interface_private {
+	int sock_1905;
+	int sock_lldp;
+	uint32_t flags;
+	struct uloop_fd uloop_1905;
+	struct uloop_fd uloop_lldp;
+	struct cmdu_queue rxqueue;
+	struct worker rxwork;
+
+	void *iface;
+	struct ubus_object obj;
+	struct ubus_object_type obj_type;
+};
+
+
+static inline void *i1905_interface_priv(struct i1905_interface_private *p)
+{
+	return p->iface;
+}
+
 
 #if 0
 i1905_register_extension();
@@ -35,6 +55,10 @@ extern int i1905_stop(struct i1905_private *p);
 extern int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,
 			 uint16_t *mid, uint8_t *data, int datalen);
+
+
+extern int i1905_process_cmdu(struct i1905_interface_private *pif,
+			      struct cmdu_buff *rxf);
 
 
 extern int i1905_publish_object(struct i1905_private *p, const char *objname);

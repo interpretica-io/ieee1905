@@ -25,6 +25,7 @@
 
 #include <easy/easy.h>
 
+#include "worker.h"
 #include "bufutil.h"
 #include "util.h"
 #include "timer.h"
@@ -136,11 +137,27 @@ int i1905_free_dm(struct i1905_private *p)
 	return 0;
 }
 
-static struct i1905_interface *i1905_alloc_interface(const char *ifname)
+int i1905_cmdu_rxq_handler(void *data)
+{
+	struct i1905_interface_private *pif =
+				(struct i1905_interface_private *)data;
+	struct cmdu_buff *rxf;
+	int ret;
+
+	while (1) {
+		rxf = cmdu_dequeue(&pif->rxqueue);
+		ret = i1905_process_cmdu(pif, rxf);
+	}
+
+	return ret;
+}
+
+static struct i1905_interface *i1905_alloc_interface(const char *ifname,
+						     int sizeof_ifpriv)
 {
 	struct i1905_interface *n = NULL;
 
-	n = calloc(1, sizeof(struct i1905_interface));
+	n = calloc(1, sizeof(struct i1905_interface) + sizeof_ifpriv);
 	if (!n)
 		return NULL;
 
@@ -158,11 +175,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname)
 	INIT_LIST_HEAD(&n->nbrlist);
 	INIT_LIST_HEAD(&n->iflinklist);
 
-
-	n->priv.sock_1905 = -1;
-	n->priv.sock_lldp = -1;
-
-	cmdu_queue_init(&n->priv.rxqueue);
+	n->priv = (void *)(n + 1);
 
 	fprintf(stderr, "%s: %d\n", __func__, __LINE__);
 
@@ -183,8 +196,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
 		  uint8_t *data, int datalen)
 {
-	struct i1905_interface *iface =
-			container_of(ifp, struct i1905_interface, priv);
+	struct i1905_interface *iface = i1905_interface_priv(ifp);
 	struct ether_header *eh;
 	struct sockaddr_ll sa;
 	int ret;
@@ -237,8 +249,7 @@ int i1905_send_cmdu(struct i1905_interface_private *ifp,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm)
 {
-	struct i1905_interface *iface =
-			container_of(ifp, struct i1905_interface, priv);
+	struct i1905_interface *iface = i1905_interface_priv(ifp);
 	struct ether_header *eh;
 	struct sockaddr_ll sa;
 	int ret;
@@ -292,9 +303,8 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 	int res;
 	struct i1905_interface_private *pif =
 		container_of(fd, struct i1905_interface_private, uloop_1905);
+	struct i1905_interface *iface = i1905_interface_priv(pif);
 
-	struct i1905_interface *iface =
-		container_of(pif, struct i1905_interface, priv);
 
 	for (;;) {
 		struct cmdu_buff *rxf = NULL;
@@ -329,10 +339,12 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
 
 		cmdu_enqueue(&pif->rxqueue, rxf);
+		cmdu_queue_signal(&pif->rxqueue);
 	}
 }
 
-static int i1905_init_interface_socket_1905(struct i1905_interface *n)
+static int i1905_init_interface_socket_1905(struct i1905_interface *n,
+					    struct i1905_interface_private *priv)
 {
 	unsigned int ifindex = 0;
 	struct sockaddr_ll sa;
@@ -386,13 +398,13 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n)
 	}
 
 
-	n->priv.sock_1905 = sk;
-	n->priv.uloop_1905.fd = sk;
-	n->priv.uloop_1905.cb = i1905_recv_1905;
-	ret = uloop_fd_add(&n->priv.uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
+	priv->sock_1905 = sk;
+	priv->uloop_1905.fd = sk;
+	priv->uloop_1905.cb = i1905_recv_1905;
+	ret = uloop_fd_add(&priv->uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
 	if (ret) {
 		close(sk);
-		n->priv.sock_1905 = -1;
+		priv->sock_1905 = -1;
 		return -1;
 	}
 
@@ -404,9 +416,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 	int res;
 	struct i1905_interface_private *pif =
 		container_of(fd, struct i1905_interface_private, uloop_lldp);
-
-	struct i1905_interface *iface =
-		container_of(pif, struct i1905_interface, priv);
+	struct i1905_interface *iface = i1905_interface_priv(pif);
 
 
 	for (;;) {
@@ -443,10 +453,12 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
 
 		cmdu_enqueue(&pif->rxqueue, rxf);
+		cmdu_queue_signal(&pif->rxqueue);
 	}
 }
 
-static int i1905_init_interface_socket_lldp(struct i1905_interface *n)
+static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
+					    struct i1905_interface_private *priv)
 {
 	unsigned int ifindex = 0;
 	struct sockaddr_ll sa;
@@ -495,25 +507,49 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n)
 	}
 
 
-	n->priv.sock_lldp = sk;
-	n->priv.uloop_lldp.fd = sk;
-	n->priv.uloop_lldp.cb = i1905_recv_lldp;
-	ret = uloop_fd_add(&n->priv.uloop_lldp, ULOOP_READ | ULOOP_EDGE_TRIGGER);
+	priv->sock_lldp = sk;
+	priv->uloop_lldp.fd = sk;
+	priv->uloop_lldp.cb = i1905_recv_lldp;
+	ret = uloop_fd_add(&priv->uloop_lldp, ULOOP_READ | ULOOP_EDGE_TRIGGER);
 	if (ret) {
 		close(sk);
-		n->priv.sock_lldp = -1;
+		priv->sock_lldp = -1;
 		return -1;
 	}
 
 	return 0;
 }
 
-static int i1905_init_interface(struct i1905_private *p,
-				struct i1905_interface *n)
+static int i1905_setup_interface_priv(struct i1905_interface *n)
 {
+	struct i1905_interface_private *p =
+			(struct i1905_interface_private *)n->priv;
 
-	i1905_init_interface_socket_1905(n);
-	i1905_init_interface_socket_lldp(n);
+
+	p->iface = n;
+	p->sock_1905 = -1;
+	p->sock_lldp = -1;
+
+	cmdu_queue_init(&p->rxqueue);
+
+	fprintf(stderr, "%s: starting rx worker...\n", __func__);
+	p->rxwork.data = p;
+	p->rxwork.func = i1905_cmdu_rxq_handler;
+	worker_init(&p->rxwork);
+
+	i1905_init_interface_socket_1905(n, p);
+	i1905_init_interface_socket_lldp(n, p);
+
+	return 0;
+}
+
+static int i1905_init_interface(struct i1905_interface *n,
+				int (*setup_priv)(struct i1905_interface *n))
+{
+	int ret = 0;
+
+	if (setup_priv)
+		ret = setup_priv(n);
 
 	return 0;
 }
@@ -527,9 +563,10 @@ static int i1905_init_interfaces(struct i1905_private *p)
 		struct i1905_interface *iface;
 
 		fprintf(stderr, "%s: ifname = %s\n", __func__, f->ifname);
-		iface = i1905_alloc_interface(f->ifname);
+		iface = i1905_alloc_interface(f->ifname,
+				sizeof(struct i1905_interface_private));
 		if (iface) {
-			i1905_init_interface(p, iface);
+			i1905_init_interface(iface, i1905_setup_interface_priv);
 			memcpy(iface->aladdr, cfg->macaddr, 6);
 			fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 				__func__, MAC2STR(cfg->macaddr));
@@ -631,7 +668,7 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 			return -1;
 		}
 
-		ret = i1905_send_cmdu(&iface->priv, MCAST_LLDP, iface->aladdr,
+		ret = i1905_send_cmdu(iface->priv, MCAST_LLDP, iface->aladdr,
 				      ETHERTYPE_LLDP, frm);
 		if (ret) {
 			fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");
@@ -706,7 +743,7 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 			return -1;
 		}
 
-		ret = i1905_send_cmdu(&iface->priv, MCAST_1905, iface->aladdr,
+		ret = i1905_send_cmdu(iface->priv, MCAST_1905, iface->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");

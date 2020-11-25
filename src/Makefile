@@ -13,7 +13,9 @@ OBJS = cmdu.o \
        main.o \
        timer.o \
        util.o \
-       cmduqueue.o
+       cmduqueue.o \
+       worker.o
+
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -leasy

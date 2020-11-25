@@ -25,6 +25,7 @@
 
 
 #include "timer.h"
+#include "worker.h"
 #include "config.h"
 #include "cmdu.h"
 #include "i1905_dm.h"
