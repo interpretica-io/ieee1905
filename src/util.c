@@ -1,0 +1,302 @@
+
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <time.h>
+#include <stdarg.h>
+#include <ctype.h>
+#include <string.h>
+#include <signal.h>
+#include <errno.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <net/if.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <netlink/genl/genl.h>
+#include <netlink/genl/ctrl.h>
+#include <netlink/route/link.h>
+
+
+#include "util.h"
+
+/* TODO: move following two functions to separate file */
+void get_random_bytes(int num, uint8_t *buf)
+{
+	unsigned int seed = (unsigned int)time(NULL);
+	int i;
+
+	srand(seed);
+	for (i = 0; i < num; i++)
+		buf[i] = rand_r(&seed) & 0xff;
+}
+
+void bufprintf(uint8_t *buf, int len, const char *label)
+{
+	int i;
+
+	if (label)
+		fprintf(stderr, "---- %s ----", label);
+
+	for (i = 0; i < len; i++) {
+		if (!(i % 4))
+			fprintf(stderr, "  ");
+		if (!(i % 16))
+			fprintf(stderr, "\n ");
+		fprintf(stderr, "%02x ", buf[i] & 0xff);
+	}
+
+	if (label)
+		fprintf(stderr, "\n--------------\n");
+}
+
+
+int if_openlink(const char *ifname, struct nl_sock **s, struct rtnl_link **l)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	int ret = 0;
+
+	sk = nl_socket_alloc();
+	if (sk == NULL) {
+		ret = -errno;
+		return ret;
+	}
+
+	nl_connect(sk, NETLINK_ROUTE);
+	link = rtnl_link_alloc();
+	if (link == NULL) {
+		ret = -errno;
+		nl_socket_free(sk);
+		return ret;
+	}
+
+	if (rtnl_link_get_kernel(sk, 0, ifname, &link) < 0) {
+		ret = -1;
+		goto out;
+	}
+
+	*l = link;
+	*s = sk;
+	return 0;
+
+out:
+	rtnl_link_put(link);
+	nl_socket_free(sk);
+	return ret;
+}
+
+int if_closelink(struct nl_sock *s, struct rtnl_link *l)
+{
+	rtnl_link_put(l);
+	nl_socket_free(s);
+
+	return 0;
+}
+
+int if_getoperstate(const char *ifname, ifopstatus_t *opstatus)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	int ret = 0;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	*opstatus = rtnl_link_get_operstate(link);
+
+	if_closelink(sk, link);
+
+	return 0;
+}
+
+int if_setoperstate(const char *ifname, ifopstatus_t opstatus)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	uint8_t opp = 0;
+	int ret = 0;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	opp = rtnl_link_get_operstate(link);
+	opp |= opstatus;
+	rtnl_link_set_operstate(link, opp);
+
+	if_closelink(sk, link);
+
+	return 0;
+}
+
+int if_gethwaddr(const char *ifname, uint8_t *hwaddr)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	struct nl_addr *a;
+	int ret = 0;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	a = rtnl_link_get_addr(link);
+	memcpy(hwaddr, nl_addr_get_binary_addr(a), nl_addr_get_len(a));
+
+	if_closelink(sk, link);
+
+	return 0;
+}
+
+int if_sethwaddr(const char *ifname, uint8_t *hwaddr)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	struct nl_addr *a;
+	int ret = 0;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	a = nl_addr_alloc(6);
+	if (a) {
+		ret = nl_addr_set_binary_addr(a, hwaddr, 6);
+		if (!ret) {
+			rtnl_link_set_addr(link, a);
+		}
+		nl_addr_put(a);
+	}
+
+	if_closelink(sk, link);
+
+	return 0;
+}
+
+int if_getflags(const char *ifname, uint32_t *flags)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	int ret = 0;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	*flags = rtnl_link_get_flags(link);
+
+	if_closelink(sk, link);
+
+	return 0;
+}
+
+int if_isloopback(const char *ifname)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	unsigned int f = 0;
+	int ret = 0;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	f = rtnl_link_get_flags(link);
+	if_closelink(sk, link);
+
+	return !!(f & IFF_LOOPBACK);
+}
+
+int if_setflags(const char *ifname, uint32_t flags)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	unsigned int f = 0;
+	int ret = 0;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	f = rtnl_link_get_flags(link);
+	f |= flags;
+	rtnl_link_set_flags(link, f);
+
+	if_closelink(sk, link);
+
+	return 0;
+}
+
+int if_isbridge(const char *ifname)
+{
+	DIR *dir;
+	char path[512] = { 0 };
+
+	snprintf(path, 512, "/sys/class/net/%s/bridge", ifname);
+	dir = opendir(path);
+	if (dir) {
+		closedir(dir);
+		return 1;
+	}
+
+	return 0;
+}
+
+int br_get_iflist(const char *brname, int *num, char ifs[][16])
+{
+	char path[512] = { 0 };
+	struct dirent **namelist;
+	int i = 0;
+	int n;
+
+	snprintf(path, 512, "/sys/class/net/%s/brif", brname);
+	n = scandir(path, &namelist, NULL, alphasort);
+	if (n < 0) {
+		printf("scandir error\n");
+		return -1;
+	} else {
+		printf("n = %d\n", n);
+		*num = 0;
+		for (i = 0; i < n; i++) {
+			if (namelist[i]->d_name[0] == '.' &&
+			    (namelist[i]->d_name[1] == '\0' ||
+			     (namelist[i]->d_name[1] == '.' &&
+			      namelist[i]->d_name[2] == '\0')))
+				continue;
+
+
+			printf("%s\n", namelist[i]->d_name);
+			snprintf(ifs[*num], 15, "%s", namelist[i]->d_name);
+			*num += 1;
+			free(namelist[i]);
+		}
+		free(namelist);
+	}
+
+	return 0;
+}
+
+int test_util()
+{
+	ifopstatus_t op;
+	char buf[128] = { 0 };
+	uint8_t mac[6] = { 0 };
+	char names[32][16] = {0};
+	int n = 32;
+
+	if_getoperstate("enx18d6c71f5b64", &op);
+
+	printf("operstate: %s\n", rtnl_link_operstate2str(op, buf, 128));
+
+	if_gethwaddr("enx18d6c71f5b64", mac);
+	printf("mac: %02x:%02x:%02x:%02x:%02x:%02x\n",
+			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+
+	br_get_iflist("br-lan", &n, names);
+
+	return 0;
+}

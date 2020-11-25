@@ -1,0 +1,805 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <net/if_arp.h>
+#include <linux/if_packet.h>
+#include <net/ethernet.h>
+#include <net/if.h>
+#include <arpa/inet.h>
+
+#include <json-c/json.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+
+#include <easy/easy.h>
+
+#include "bufutil.h"
+#include "util.h"
+#include "timer.h"
+#include "config.h"
+#include "cmdu.h"
+#include "i1905_dm.h"
+#include "i1905.h"
+#include "i1905_extension.h"
+
+
+// TODO: combine 3 following headers into one
+#include "1905_defs.h"
+#include "i1905_tlvs.h"
+#include "lldp_tlvs.h"
+
+
+#define ETHERTYPE_1905		0x893a
+#define ETHERTYPE_LLDP		0x88cc
+
+#define MCAST_1905		"\x01\x80\xC2\x00\x00\x13"
+#define MCAST_LLDP		"\x01\x80\xC2\x00\x00\x0E"
+
+
+static void i1905_load_extensions(struct i1905_private *p)
+{
+	struct i1905_extension_config *e;
+
+
+	list_for_each_entry(e, &p->cfg.extlist, list) {
+		struct i1905_extmodule *mod = NULL;
+
+		fprintf(stderr, "load extension '%s'\n", e->name);
+		mod = i1905_load_extmodule(e->name);
+		if (mod)
+			list_add_tail(&mod->list, &p->extlist);
+	}
+}
+
+int i1905_extension_register(struct i1905_private *p, char *name)
+{
+
+	//TODO
+	return 0;
+}
+
+int i1905_extension_unregister(struct i1905_private *p, char *name)
+{
+	//TODO
+	return 0;
+}
+
+int i1905_extension_start(struct i1905_private *p, char *name)
+{
+	struct i1905_extmodule *m;
+	int ret = -1;
+
+	list_for_each_entry(m, &p->extlist, list) {
+		if (strncmp(m->name, name, 127))
+			continue;
+
+		if (m->ops[EXTMODULE_START]) {
+			ret = m->ops[EXTMODULE_START](m->priv);
+			return ret;
+		}
+	}
+
+	return ret;
+}
+
+int i1905_extension_stop(struct i1905_private *p, char *name)
+{
+	struct i1905_extmodule *m;
+	int ret = -1;
+
+	list_for_each_entry(m, &p->extlist, list) {
+		if (strncmp(m->name, name, 127))
+			continue;
+
+		if (m->ops[EXTMODULE_STOP]) {
+			ret = m->ops[EXTMODULE_STOP](m->priv);
+			return ret;
+		}
+	}
+
+	return ret;
+}
+
+int i1905_start()
+{
+	fprintf(stderr, "TODO\n");
+	return 0;
+}
+
+int i1905_stop(struct i1905_private *p)
+{
+	fprintf(stderr, "TODO\n");
+	return 0;
+}
+
+int i1905_get_dm(struct i1905_private *p)
+{
+	//TODO
+	return 0;
+}
+
+int i1905_free_dm(struct i1905_private *p)
+{
+	//TODO
+	return 0;
+}
+
+static struct i1905_interface *i1905_alloc_interface(const char *ifname)
+{
+	struct i1905_interface *n = NULL;
+
+	n = calloc(1, sizeof(struct i1905_interface));
+	if (!n)
+		return NULL;
+
+	snprintf(n->ifname, 15, "%s", ifname);
+	n->ifindex = if_nametoindex(ifname);
+	if_gethwaddr(ifname, n->macaddr);
+	if_getflags(ifname, &n->ifstatus);
+	//if_getmediatype(ifname, n->media);		// TODO
+	n->allow_ifpower = true;
+	n->power = I1905_IFPOWER_ON;			// FIXME
+
+	//n->genphy.	// TODO
+
+	INIT_LIST_HEAD(&n->vendorlist);
+	INIT_LIST_HEAD(&n->nbrlist);
+	INIT_LIST_HEAD(&n->iflinklist);
+
+
+	n->priv.sock_1905 = -1;
+	n->priv.sock_lldp = -1;
+
+	cmdu_queue_init(&n->priv.rxqueue);
+
+	fprintf(stderr, "%s: %d\n", __func__, __LINE__);
+
+	return n;
+}
+
+static void i1905_free_interface(struct i1905_interface *iface)
+{
+	if (iface) {
+		//i1905_free_interface_neighbors	// TODO
+		//i1905_free_interface_links
+		//i1905_free_interface_vendors
+		free(iface);
+	}
+}
+
+int i1905_cmdu_tx(struct i1905_interface_private *ifp,
+		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
+		  uint8_t *data, int datalen)
+{
+	struct i1905_interface *iface =
+			container_of(ifp, struct i1905_interface, priv);
+	struct ether_header *eh;
+	struct sockaddr_ll sa;
+	int ret;
+
+
+	/* TODO: if data = NULL or datalen = 0, assume 1905 ACK */
+	if (!data) {
+		fprintf(stderr, "%s: %d: TODO\n", __func__, __LINE__);
+		return -1;
+	}
+
+
+	data += 18;
+	datalen -= 18;
+	eh = (struct ether_header *)data;
+
+	if (hwaddr_is_zero(src))
+		memcpy(eh->ether_shost, iface->macaddr, 6);
+	else
+		memcpy(eh->ether_shost, src, 6);
+
+
+	if (hwaddr_is_zero(dst))
+		memcpy(eh->ether_dhost, iface->aladdr, 6);
+	else
+		memcpy(eh->ether_dhost, dst, 6);
+
+	eh->ether_type = htons(ETHERTYPE_1905);
+	sa.sll_ifindex = iface->ifindex;
+	sa.sll_halen = ETH_ALEN;
+	memcpy(sa.sll_addr, dst, 6);
+
+
+	bufprintf(data, datalen, "i1905_cmdu_tx");
+
+	ret = sendto(ifp->sock_1905, data, datalen, 0, (struct sockaddr*)&sa,
+		     sizeof(struct sockaddr_ll));
+	if (ret < 0) {
+		printf("%s: failed!!!!!!!\n", __func__);
+		return -1;
+	}
+
+	*mid = 1000;	/* TODO: generate mid */
+
+	return 0;
+}
+
+
+int i1905_send_cmdu(struct i1905_interface_private *ifp,
+		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
+		    struct cmdu_buff *frm)
+{
+	struct i1905_interface *iface =
+			container_of(ifp, struct i1905_interface, priv);
+	struct ether_header *eh;
+	struct sockaddr_ll sa;
+	int ret;
+
+
+	/* TODO: if data = NULL or datalen = 0, assume 1905 ACK */
+
+	if (!frm)
+		return -1;
+
+	if (frm->cdata && frm->cdata->hdr.mid == 0)
+		frm->cdata->hdr.mid = cmdu_get_next_mid();
+
+
+	/* copy ethhdr + vlan tag? */
+	frm->head += 4;		// TODO: vlan
+
+	eh = (struct ether_header *)frm->head;
+	frm->len = frm->datalen + sizeof(struct ether_header) + sizeof(struct cmdu_header);
+	if (hwaddr_is_zero(src))
+		memcpy(eh->ether_shost, iface->macaddr, 6);
+	else
+		memcpy(eh->ether_shost, src, 6);
+
+
+	if (hwaddr_is_zero(dst))
+		memcpy(eh->ether_dhost, iface->aladdr, 6);
+	else
+		memcpy(eh->ether_dhost, dst, 6);
+
+	eh->ether_type = htons(ethtype);
+	sa.sll_ifindex = iface->ifindex;
+	sa.sll_halen = ETH_ALEN;
+	memcpy(sa.sll_addr, dst, 6);
+
+	bufprintf(frm->head, frm->len, "i1905_send_cmdu");
+
+	ret = sendto(ifp->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
+		     sizeof(struct sockaddr_ll));
+	if (ret < 0) {
+		printf("%s: failed to send!!!!!!!\n", __func__);
+		return -1;
+	}
+
+	return 0;
+}
+
+
+static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
+{
+	int res;
+	struct i1905_interface_private *pif =
+		container_of(fd, struct i1905_interface_private, uloop_1905);
+
+	struct i1905_interface *iface =
+		container_of(pif, struct i1905_interface, priv);
+
+	for (;;) {
+		struct cmdu_buff *rxf = NULL;
+		int eth_hdrsize = 14;
+
+
+		rxf = cmdu_alloc_default();
+		if (!rxf) {
+			printf("%s: error -ENOMEM\n", __func__);  //TODO
+			return;
+		}
+
+		fprintf(stderr, "%s: before receive\n", __func__);
+		res = recvfrom(pif->sock_1905, rxf->head, 1518,
+				0, NULL, NULL);
+		if (res == -1) {
+			fprintf(stderr, "1905 recv error\n");
+			break;
+		}
+
+		bufprintf(rxf->head, res, "Received data");
+
+		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
+			/* vlan tagged */
+			eth_hdrsize += 4;
+		}
+		rxf->len = res;
+		rxf->cdata = (struct cmdu_linear *)(rxf->head + eth_hdrsize);
+		rxf->data = (uint8_t *)(rxf->cdata + 1);
+		rxf->datalen = res - eth_hdrsize - sizeof(struct cmdu_header);
+		rxf->tail = rxf->data + rxf->datalen;
+		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+
+		cmdu_enqueue(&pif->rxqueue, rxf);
+	}
+}
+
+static int i1905_init_interface_socket_1905(struct i1905_interface *n)
+{
+	unsigned int ifindex = 0;
+	struct sockaddr_ll sa;
+	struct packet_mreq mr;
+	int reuse = 1;
+	int flags;
+	int ret;
+	int sk;
+
+
+	sk = socket(AF_PACKET, SOCK_RAW, htons(ETHERTYPE_1905));
+	if (sk < 0) {
+		fprintf(stderr, "packet socket err\n");
+		return -1;
+	}
+
+	flags = fcntl(sk, F_GETFL, 0);
+	if (flags != -1) {
+		fcntl(sk, F_SETFL, flags | O_NONBLOCK);
+	}
+
+	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
+		fprintf(stderr, "reuseaddr err\n");
+		close(sk);
+		return -1;
+	}
+
+	ifindex = if_nametoindex(n->ifname);
+	fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex);
+	sa.sll_family = PF_PACKET;
+	sa.sll_protocol = htons(ETHERTYPE_1905);
+	sa.sll_halen = ETH_ALEN;
+	sa.sll_ifindex = ifindex;
+	if ((bind(sk, (struct sockaddr *)&sa, sizeof(struct sockaddr_ll))) != 0) {
+		fprintf(stderr, "bind() error\n");
+		close(sk);
+		return -1;
+	}
+
+	/* subscribe to 1905 multicast */
+	memset(&mr,0,sizeof(mr));
+	mr.mr_ifindex = sa.sll_ifindex;
+	mr.mr_type = PACKET_MR_MULTICAST;
+	mr.mr_alen = 6;
+	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x13", 6);
+	if (setsockopt(sk, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr)) < 0) {
+		fprintf(stderr, "%s: setsockopt error (%s)\n", __func__,
+			strerror(errno));
+		close(sk);
+		return -1;
+	}
+
+
+	n->priv.sock_1905 = sk;
+	n->priv.uloop_1905.fd = sk;
+	n->priv.uloop_1905.cb = i1905_recv_1905;
+	ret = uloop_fd_add(&n->priv.uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
+	if (ret) {
+		close(sk);
+		n->priv.sock_1905 = -1;
+		return -1;
+	}
+
+	return 0;
+}
+
+static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
+{
+	int res;
+	struct i1905_interface_private *pif =
+		container_of(fd, struct i1905_interface_private, uloop_lldp);
+
+	struct i1905_interface *iface =
+		container_of(pif, struct i1905_interface, priv);
+
+
+	for (;;) {
+		struct cmdu_buff *rxf = NULL;
+		int eth_hdrsize = 14;
+
+
+		rxf = cmdu_alloc_default();
+		if (!rxf) {
+			printf("%s: error -ENOMEM\n", __func__);  //TODO
+			return;
+		}
+
+
+		fprintf(stderr, "%s: before receive\n", __func__);
+		res = recvfrom(pif->sock_lldp, rxf->head, 1518,
+				0, NULL, NULL);
+		if (res == -1) {
+			fprintf(stderr, "lldp recv error\n");
+			break;
+		}
+
+		bufprintf(rxf->head, res, "Received lldp data");
+
+		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
+			/* vlan tagged */
+			eth_hdrsize += 4;
+		}
+		rxf->len = res;
+		rxf->data = rxf->head + eth_hdrsize;
+		rxf->cdata = NULL;
+		rxf->datalen = res - eth_hdrsize;
+		rxf->tail = rxf->data + rxf->datalen;
+		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+
+		cmdu_enqueue(&pif->rxqueue, rxf);
+	}
+}
+
+static int i1905_init_interface_socket_lldp(struct i1905_interface *n)
+{
+	unsigned int ifindex = 0;
+	struct sockaddr_ll sa;
+	struct packet_mreq mr;
+	int reuse = 1;
+	int flags;
+	int ret;
+	int sk;
+
+
+	sk = socket(AF_PACKET, SOCK_RAW, htons(ETHERTYPE_LLDP));
+	if (sk < 0) {
+		fprintf(stderr, "socket err\n");
+		return -1;
+	}
+
+	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
+		fprintf(stderr, "reuseaddr err\n");
+		close(sk);
+		return -1;
+	}
+
+	ifindex = if_nametoindex(n->ifname);
+	fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex);
+	sa.sll_family = PF_PACKET;
+	sa.sll_protocol = htons(ETHERTYPE_LLDP);
+	sa.sll_halen = ETH_ALEN;
+	sa.sll_ifindex = ifindex;
+	if ((bind(sk, (struct sockaddr *)&sa, sizeof(struct sockaddr_ll))) != 0) {
+		fprintf(stderr, "bind() error\n");
+		close(sk);
+		return -1;
+	}
+
+	/* subscribe to lldp multicast */
+	memset(&mr,0,sizeof(mr));
+	mr.mr_ifindex = sa.sll_ifindex;
+	mr.mr_type = PACKET_MR_MULTICAST;
+	mr.mr_alen = ETH_ALEN;
+	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x0E", ETH_ALEN);
+	if (setsockopt(sk, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr)) < 0) {
+		fprintf(stderr, "%s: setsockopt error (%s)\n", __func__,
+			strerror(errno));
+		close(sk);
+		return -1;
+	}
+
+
+	n->priv.sock_lldp = sk;
+	n->priv.uloop_lldp.fd = sk;
+	n->priv.uloop_lldp.cb = i1905_recv_lldp;
+	ret = uloop_fd_add(&n->priv.uloop_lldp, ULOOP_READ | ULOOP_EDGE_TRIGGER);
+	if (ret) {
+		close(sk);
+		n->priv.sock_lldp = -1;
+		return -1;
+	}
+
+	return 0;
+}
+
+static int i1905_init_interface(struct i1905_private *p,
+				struct i1905_interface *n)
+{
+
+	i1905_init_interface_socket_1905(n);
+	i1905_init_interface_socket_lldp(n);
+
+	return 0;
+}
+
+static int i1905_init_interfaces(struct i1905_private *p)
+{
+	struct i1905_config *cfg = &p->cfg;
+	struct i1905_iface_config *f;
+
+	list_for_each_entry(f, &cfg->iflist, list) {
+		struct i1905_interface *iface;
+
+		fprintf(stderr, "%s: ifname = %s\n", __func__, f->ifname);
+		iface = i1905_alloc_interface(f->ifname);
+		if (iface) {
+			i1905_init_interface(p, iface);
+			memcpy(iface->aladdr, cfg->macaddr, 6);
+			fprintf(stderr, "%s: aladdr = " MACFMT "\n",
+				__func__, MAC2STR(cfg->macaddr));
+
+			list_add_tail(&iface->list, &p->iflist);
+		}
+	}
+
+	return 0;
+}
+
+
+static int i1905_init_al()
+{
+	return 0;
+}
+
+void heartbeat_timer_cb(atimer_t *t)
+{
+	struct i1905_private *p = container_of(t, struct i1905_private, hbtimer);
+
+	timer_set(t, 1000);
+}
+
+int i1905_run_bridge_discovery(struct i1905_private *p)
+{
+	struct i1905_interface *iface;
+
+	list_for_each_entry(iface, &p->iflist, list) {
+		struct cmdu_buff *frm = NULL;
+		uint8_t *lldpbuf;
+		int ret = 0;
+
+
+		fprintf(stderr, "%s: %d  ifname = %s\n", __func__, __LINE__,
+			iface->ifname);
+
+		frm = cmdu_alloc_default();
+		if (!frm) {
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		frm->data = (uint8_t *)(frm->head + 18);
+		frm->tail = frm->data;
+
+		fprintf(stderr, "%s: head = %p data = %p  tail = %p  end = %p\n",
+			__func__, frm->head, frm->data, frm->tail, frm->end);
+
+		/* prepare and append TLVs */
+
+		/* XXX: lldp tlvs are not compatible with 1905's.
+		 * So, the same struct tlv cannot be used here.
+		 */
+		lldpbuf = calloc(1, 256 * sizeof(uint8_t));
+		if (!lldpbuf) {
+			cmdu_free(frm);
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		lldpbuf[0] = (TLV_TYPE_CHASSIS_ID << 1) | ((7 & 0x80) >> 7);
+		lldpbuf[1] = 7 & 0x7f;
+		lldpbuf[2] = CHASSIS_ID_TLV_SUBTYPE_MAC_ADDRESS;
+		memcpy(&lldpbuf[3], iface->aladdr, 6);
+
+		ret = cmdu_put(frm, lldpbuf, 9);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			free(lldpbuf);
+			return -1;
+		}
+
+		memset(lldpbuf, 0, 256);
+		lldpbuf[0] = (TLV_TYPE_PORT_ID << 1) | ((7 & 0x80) >> 7);
+		lldpbuf[1] = 7 & 0x7f;
+		lldpbuf[2] = PORT_ID_TLV_SUBTYPE_MAC_ADDRESS;
+		memcpy(&lldpbuf[3], iface->macaddr, 6);
+
+		ret = cmdu_put(frm, lldpbuf, 9);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			free(lldpbuf);
+			return -1;
+		}
+
+		memset(lldpbuf, 0, 256);
+		lldpbuf[0] = (TLV_TYPE_TIME_TO_LIVE << 1) | ((2 & 0x80) >> 7);
+		lldpbuf[1] = 2 & 0x7f;
+		buf_put_be16(&lldpbuf[2], TIME_TO_LIVE_TLV_1905_DEFAULT_VALUE);
+
+		ret = cmdu_put(frm, lldpbuf, 4);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			free(lldpbuf);
+			return -1;
+		}
+
+		ret = i1905_send_cmdu(&iface->priv, MCAST_LLDP, iface->aladdr,
+				      ETHERTYPE_LLDP, frm);
+		if (ret) {
+			fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");
+		}
+
+		free(lldpbuf);
+		cmdu_free(frm);
+	}
+
+	return 0;
+}
+
+int i1905_run_topology_discovery(struct i1905_private *p)
+{
+	struct i1905_interface *iface;
+
+	list_for_each_entry(iface, &p->iflist, list) {
+		struct cmdu_buff *frm = NULL;
+		struct tlv *t;
+		int ret = 0;
+
+
+		fprintf(stderr, "%s: %d  ifname = %s\n", __func__, __LINE__,
+			iface->ifname);
+
+		frm = cmdu_alloc_default();
+		if (!frm) {
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		frm->cdata = (struct cmdu_linear *)(frm->head + 18);
+		frm->cdata->hdr.type = CMDU_TYPE_TOPOLOGY_DISCOVERY;
+		frm->cdata->hdr.mid = cmdu_get_next_mid();
+
+		frm->data = (uint8_t *)(frm->cdata + 1);
+		frm->tail = frm->data;
+
+
+		/* fprintf(stderr, "%s: head = %p data = %p  tail = %p  end = %p\n",
+			__func__, frm->head, frm->data, frm->tail, frm->end); */
+
+		/* prepare and append TLVs */
+		t = tlv_alloc(6);
+		if (!t) {
+			cmdu_free(frm);
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+		t->len = 6;
+		memcpy(t->data, iface->aladdr, 6);
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			tlv_free_linear(t);
+			return -1;
+		}
+
+		tlv_zero(t);	/* reuse the tlv buffer */
+
+		t->type = TLV_TYPE_MAC_ADDRESS_TYPE;
+		t->len = 6;
+		memcpy(t->data, iface->macaddr, 6);
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			tlv_free_linear(t);
+			return -1;
+		}
+
+		ret = i1905_send_cmdu(&iface->priv, MCAST_1905, iface->aladdr,
+				      ETHERTYPE_1905, frm);
+		if (ret) {
+			fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");
+		}
+
+
+		tlv_free_linear(t);
+		cmdu_free(frm);
+	}
+
+
+	return 0;
+}
+
+
+void topology_timer_cb(atimer_t *t)
+{
+	struct i1905_private *p = container_of(t, struct i1905_private, topotimer);
+
+	i1905_run_topology_discovery(p);
+	i1905_run_bridge_discovery(p);
+
+	timer_set(t, 60000);
+}
+
+
+int i1905_init(void **priv, void *cfg)
+{
+	struct i1905_private *p;
+	int ret;
+
+	*priv = NULL;
+	p = calloc(1, sizeof(struct i1905_private));
+	if (!p)
+		return -1;
+
+
+	INIT_LIST_HEAD(&p->iflist);
+	INIT_LIST_HEAD(&p->extlist);
+
+	p->ctx = ubus_connect(NULL);
+	if (!p->ctx) {
+		fprintf(stderr, "Failed to connect to ubus\n");
+		return -1;
+	}
+
+	ubus_add_uloop(p->ctx);
+
+	/* read from config */
+	i1905_config_defaults(&p->cfg);
+	i1905_reconfig(&p->cfg, NULL);
+
+	fprintf(stderr, "%s:  priv = %p  registrar (2G = %d, 5G = %d))\n",
+		__func__, p, p->cfg.registrar_2g, p->cfg.registrar_5g);
+
+
+	ret = i1905_init_interfaces(p);
+	if (ret)
+		goto out_err;
+
+
+	ret = i1905_publish_object(p, "i1905");
+	if (ret)
+		goto out_err;
+
+#if 0
+	ret = i1905_register_nlevents(p);
+	if (ret)
+		goto out_err;
+#endif
+
+	//i1905_load_extensions(p);
+
+
+	timer_init(&p->hbtimer, heartbeat_timer_cb);
+	timer_init(&p->topotimer, topology_timer_cb);
+
+	timer_set(&p->hbtimer, 1000);
+	timer_set(&p->topotimer, 1500);
+
+
+	*priv = p;
+	return 0;
+
+out_err:
+	free(p);
+	return -1;
+}
+
+
+int i1905_exit(void *ctx)
+{
+
+	fprintf(stderr, "TODO\n");
+	return 0;
+}

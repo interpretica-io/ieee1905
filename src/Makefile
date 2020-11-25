@@ -1,0 +1,38 @@
+EXECS = i1905d
+CFLAGS+=-I. -D_GNU_SOURCE
+CFLAGS+= -g -Wall
+
+OBJS = cmdu.o \
+       cmdu_input.o  \
+       cmdu_output.o \
+       config.o \
+       i1905.o \
+       i1905_dm.o \
+       i1905_extension.o \
+       i1905_ubus.o \
+       main.o \
+       timer.o \
+       util.o \
+       cmduqueue.o
+
+LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
+LIBS += -leasy
+#LIBS += -lwifi-6
+LIBS += -rdynamic -ldl
+LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
+
+
+.PHONY: all clean
+
+all: i1905d
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+i1905d: $(OBJS)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+
+clean:
+	rm -f *.o $(EXECS)
+

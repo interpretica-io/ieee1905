@@ -1,0 +1,124 @@
+
+
+
+#ifndef CMDU_H
+#define CMDU_H
+
+#include <stdint.h>
+#include <pthread.h>
+#include <libubox/list.h>
+
+
+struct cmdu_header {
+	uint8_t version;
+	uint8_t rsvd;
+	uint16_t type;
+	uint16_t mid;
+	uint8_t fid;
+	uint8_t flag;
+} __attribute__ ((packed));
+
+#define IS_CMDU_LAST_FRAGMENT(c)	!!((c)->hdr.flag & 0x80)
+#define IS_CMDU_RELAY_MCAST(c)		!!((c)->hdr.flag & 0x40)
+
+#define CMDU_SET_LAST_FRAGMENT(c)	(c)->hdr.flag |= 0x80
+#define CMDU_SET_RELAY_MCAST(c)		(c)->hdr.flag |= 0x40
+
+
+struct cmdu_linear {
+	struct cmdu_header hdr;
+	uint8_t data[];
+} __attribute__ ((packed));
+
+
+struct cmdu_buff {
+	uint8_t *head;
+	uint8_t *data;
+	uint8_t *tail;
+	uint8_t *end;
+	uint8_t dev_macaddr[6];
+	uint16_t datalen;
+	uint16_t len;
+	struct cmdu_linear *cdata;
+	uint32_t num_frags;
+	struct list_head fraglist;
+	struct list_head list;
+};
+
+
+struct tlv_policy {
+	uint8_t type;
+	uint16_t minlen;
+	uint16_t maxlen;
+};
+
+struct tlv {
+	uint8_t type;
+	uint16_t len;
+	uint8_t data[];
+} __attribute__ ((packed));
+
+
+
+struct tlv *tlv_alloc(uint16_t datalen);
+void tlv_zero(struct tlv *t);
+int tlv_ok(struct tlv *t, int rem);
+struct tlv *tlv_next(struct tlv *t, int *rem);
+uint16_t tlv_length(struct tlv *t);
+uint16_t tlv_total_length(struct tlv *t);
+void tlv_free_linear(struct tlv *t);
+
+
+
+struct cmdu_buff *cmdu_alloc(int size);
+struct cmdu_buff *cmdu_alloc_default(void);
+void cmdu_free(struct cmdu_buff *c);
+
+int cmdu_size(struct cmdu_buff *c);
+uint16_t cmdu_get_next_mid(void);
+
+int cmdu_validate(struct cmdu_buff *c, int max_tlvtype,
+		       struct tlv_policy *policy);
+
+int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[],
+		    struct tlv_policy *policy, int policy_len);
+
+
+int cmdu_copy_tlvs_linear(struct cmdu_buff *c, uint8_t *tlvs, uint32_t tlvslen);
+int cmdu_copy_tlvs(struct cmdu_buff *c, struct tlv *tv[], int tv_arrsize);
+
+int cmdu_put_tlv(struct cmdu_buff *c, struct tlv *t);
+int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len);
+
+struct tlv *cmdu_get_tlv(struct cmdu_buff *c, uint8_t tlv_type);
+struct tlv *cmdu_peek_tlv(struct cmdu_buff *c, uint8_t tlv_type);
+int cmdu_reserve(struct cmdu_buff *c, size_t s);
+int cmdu_expand(struct cmdu_buff *c, size_t newsize);
+int cmdu_send(struct cmdu_buff *c);
+
+
+
+#define cmdu_for_each_tlv(pos, tlvs, rem)	\
+	for (pos = (struct tlv *) tlvs;		\
+	     tlv_ok(pos, rem);			\
+	     pos = tlv_next(pos, &rem))
+
+
+
+
+struct cmdu_queue {
+	struct list_head q;
+	pthread_mutex_t lock;
+	pthread_cond_t empty;
+};
+
+extern int cmdu_queue_init(struct cmdu_queue *q);
+extern int cmdu_queue_destroy(struct cmdu_queue *q);
+extern void cmdu_queue_flush(struct cmdu_queue *q);
+extern void cmdu_queue_wait(struct cmdu_queue *q);
+extern void cmdu_queue_signal(struct cmdu_queue *q);
+extern void cmdu_enqueue(struct cmdu_queue *q, struct cmdu_buff *c);
+extern struct cmdu_buff *cmdu_dequeue(struct cmdu_queue *q);
+
+
+#endif /* CMDU_H */

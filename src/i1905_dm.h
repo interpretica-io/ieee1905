@@ -1,0 +1,214 @@
+
+#ifndef I1905_DM_H
+#define I1905_DM_H
+
+
+#include <stdint.h>
+#include <stdbool.h>
+
+
+enum i1905_version {
+	I1905_VERSION_DOT_1,
+	I1905_VERSION_DOT_1A,
+	I1905_VERSION_INVALID,
+};
+
+enum i1905_registrar_type {
+	I1905_REGISTRAR_2G,
+	I1905_REGISTRAR_5G,
+	I1905_REGISTRAR_60G,
+
+	_I1905_REGISTRAR_MAX,
+	I1905_NUM_REGISTRAR = _I1905_REGISTRAR_MAX,
+};
+
+enum i1905_security_method {
+	I1905_SECURITY_UCPK,
+	I1905_SECURITY_PBC,
+	I1905_SECURITY_NFC,
+	I1905_SECURITY_INVALID,
+};
+
+enum i1905_ifpowerstate {
+	I1905_IFPOWER_ON,
+	I1905_IFPOWER_PS,
+	I1905_IFPOWER_OFF,
+	I1905_IFPOWER_NOTSUPP,
+	I1905_IFPOWER_INVALID,
+};
+
+
+struct i1905_registrar {
+	uint8_t type;
+	uint8_t macaddr[6];
+	struct list_head list;
+};
+
+/* remote interface */
+struct i1905_rinterface {
+	uint8_t macaddr[6];
+	uint32_t tsp_topology;
+	uint32_t tsp_bpdu;
+	struct list_head list;
+};
+
+struct i1905_neighbor {
+	uint8_t macaddr[6];
+	uint8_t num_ifaces;
+	struct list_head riflist;	/* list of struct i1905_rinterface */
+	struct list_head list;
+};
+
+
+struct i1905_genphy {
+	uint8_t oui[3];
+	uint8_t variant;
+	char *url;
+};
+
+struct i1905_vendor_info {
+	uint8_t oui[3];
+	uint8_t *data;
+	struct list_head list;
+};
+
+struct i1905_metric {
+	bool br_present;
+	uint32_t tx_errors;
+	uint32_t rx_errors;
+	uint32_t tx;
+	uint32_t rx;
+	uint32_t available;		/* in percentage */
+	uint32_t max_rate;		/* max throughput at MAC layer */
+	uint32_t max_phyrate;
+	uint8_t rssi;			/* FIXME: average rssi */
+};
+
+enum i1905_fwdrule_mask {
+	I1905_FWDRULE_SRC     = 1 << 0,
+	I1905_FWDRULE_DST     = 1 << 1,
+	I1905_FWDRULE_TYPE    = 1 << 2,
+	I1905_FWDRULE_VID     = 1 << 3,
+	I1905_FWDRULE_PCP     = 1 << 4,
+	I1905_FWDRULE_UNVALID = 1 << 5,
+};
+
+enum i1905_mediatype {
+	I1905_802_3U_FAST_ETHERNET       = (0x0000),
+	I1905_802_3AB_GIGABIT_ETHERNET   = (0x0001),
+	I1905_802_11B_2_4_GHZ            = (0x0100),
+	I1905_802_11G_2_4_GHZ            = (0x0101),
+	I1905_802_11A_5_GHZ              = (0x0102),
+	I1905_802_11N_2_4_GHZ            = (0x0103),
+	I1905_802_11N_5_GHZ              = (0x0104),
+	I1905_802_11AC_5_GHZ             = (0x0105),
+	I1905_802_11AD_60_GHZ            = (0x0106),
+	I1905_802_11AF_GHZ               = (0x0107),
+	I1905_1901_WAVELET               = (0x0200),
+	I1905_1901_FFT                   = (0x0201),
+	I1905_MOCA_V1_1                  = (0x0300),
+	I1905_MEDIA_UNKNOWN              = (0xFFFF),
+};
+
+struct i1905_fwdrule {
+	struct list_head iflist;	/* list of ifnames/macaddres FIXME */
+	uint32_t mask;			/* bitmap of I1905_FWDRULE_* */
+	uint8_t dst[6];
+	uint8_t src[6];
+	uint16_t ethtype;
+	uint16_t vid;
+	uint8_t pcp;
+	struct list_head list;
+};
+
+
+struct i1905_fwdtable {
+	bool allow;
+	struct list_head rulelist;
+};
+
+
+struct i1905_iflink {
+	uint8_t nbr_macaddr[6];
+	uint8_t nbr_aladdr[6];
+	enum i1905_mediatype media;
+	struct i1905_genphy genphy;
+	struct i1905_metric metric;
+};
+
+
+/* TODO: move priv struct to i1905.h */
+struct i1905_interface_private {
+	int sock_1905;
+	int sock_lldp;
+	uint32_t flags;
+	struct uloop_fd uloop_1905;
+	struct uloop_fd uloop_lldp;
+	struct cmdu_queue rxqueue;
+
+	struct ubus_object obj;
+	struct ubus_object_type obj_type;
+};
+
+struct i1905_interface {
+	char ifname[16];
+	uint32_t ifindex;
+	uint8_t macaddr[6];
+	uint8_t aladdr[6];		/* FIXME: or have i1905_device ptr? */
+	uint32_t ifstatus;
+	enum i1905_mediatype media;	/* media type */
+	struct i1905_genphy genphy;
+	bool allow_ifpower;		/* allow set power state ? */
+	enum i1905_ifpowerstate power;
+
+	struct list_head vendorlist;	/* list of vendor properties */
+	struct list_head iflinklist;	/* list of interface links */
+	struct list_head nbrlist;       /* list of struct i1905_neighbor */
+	struct list_head list;
+	struct i1905_interface_private priv;
+};
+
+
+struct i1905_security {
+	//enum i1905_sectype method;	//TODO
+	uint8_t password[64];
+};
+
+struct i1905_device {
+	//uint32_t tsp;
+	uint8_t macaddr[6];
+	enum i1905_version version;
+	struct list_head reglist;	/* list of struct i1905_registrar */
+	char name[128];			/* friendly name */
+	char manufacturer[128];
+	char model[128];
+	char *url;
+
+	uint32_t num_vendor;
+	uint32_t num_ipv4;
+	uint32_t num_ipv6;
+	uint32_t num_interface;
+	uint32_t num_neighbor_non1905;
+	uint32_t num_neighbor_1905;
+	uint32_t num_neighbor_l2;
+	uint32_t num_brtuple;
+
+	//TODO ptrs to structs
+
+	struct i1905_security security;	// FIXME: needed ?
+};
+
+
+/* 1905 data model */
+struct i1905_dm {
+	bool enabled;
+	enum i1905_version version;
+	uint8_t macaddr[6];		/* AL macaddress */
+	struct list_head reglist;	/* list of struct i1905_registrar */
+	struct list_head iflist;	/* list of struct i1905_interface */
+	struct list_head devlist;	/* list of struct i1905_device */
+	struct i1905_fwdtable fwd;
+};
+
+
+#endif /* I1905_DM_H */
