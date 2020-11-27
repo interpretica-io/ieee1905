@@ -45,11 +45,18 @@ struct cmdu_buff {
 	struct list_head list;
 };
 
+enum tlv_presence {
+	TLV_PRESENT_UNDEFINED,
+	TLV_PRESENT_ONE,
+	TLV_PRESENT_MORE,
+	TLV_PRESENT_NUM,
+};
 
 struct tlv_policy {
 	uint8_t type;
 	uint16_t minlen;
 	uint16_t maxlen;
+	enum tlv_presence present;
 };
 
 struct tlv {
@@ -80,7 +87,7 @@ uint16_t cmdu_get_next_mid(void);
 int cmdu_validate(struct cmdu_buff *c, int max_tlvtype,
 		       struct tlv_policy *policy);
 
-int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[],
+int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 		    struct tlv_policy *policy, int policy_len);
 
 

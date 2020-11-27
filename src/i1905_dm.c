@@ -30,6 +30,19 @@
 
 
 
+int i1905_dm_neighour_update(struct i1905_interface *iface, uint8_t *aladdr,
+			     uint8_t *macaddr)
+{
+
+	//TODO: lookup aladdr/macaddr in DM
+	//	if not available, add to DM
+	//	if available, update tsp
+	//
+	//	if tsp_lastupdated = 0 or > 10 secs, send topo query
+
+	return 0;
+}
+
 int i1905_dm_init(struct i1905_dm *dm)
 {
 

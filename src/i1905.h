@@ -71,6 +71,7 @@ extern struct i1905_dm *i1905_dm_get();
 extern int i1905_dm_init(struct i1905_dm *dm);
 extern int i1905_dm_free(struct i1905_dm *dm);
 
-
+extern int i1905_dm_neighour_update(struct i1905_interface *iface,
+				    uint8_t *aladdr, uint8_t *macaddr);
 
 #endif /* I1905_H */

@@ -261,9 +261,10 @@ int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len)
 	return 0;
 }
 
-int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[],
+int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 		    struct tlv_policy *policy, int policy_len)
 {
+	int idx[policy_len];
 	struct tlv *t;
 	int len;
 	int i;
@@ -272,7 +273,10 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[],
 	if (!c)
 		return -1;
 
-	memset(tv, 0, policy_len * sizeof(struct tlv *));
+	for (i = 0; i < policy_len; i++) {
+		memset(tv[i], 0, 16 * sizeof(struct tlv *));
+		idx[i] = 0;
+	}
 	len = c->datalen;
 
 	cmdu_for_each_tlv(t, c->data, len) {
@@ -288,10 +292,12 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[],
 			    tlv_length(t) > policy[i].maxlen)
 				continue;
 
-			if (tv[i])
-				continue;
+			if (tv[i][0]) {
+				if (policy[i].present == TLV_PRESENT_ONE)
+					continue;
+			}
 
-			tv[i] = t;
+			tv[i][idx[i]++] = t;
 		}
 	}
 
