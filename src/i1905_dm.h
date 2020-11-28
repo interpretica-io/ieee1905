@@ -6,6 +6,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include <netinet/in.h>
+#include <arpa/inet.h>
+
 
 enum i1905_version {
 	I1905_VERSION_DOT_1,
@@ -14,15 +17,17 @@ enum i1905_version {
 };
 
 enum i1905_registrar_type {
-	I1905_REGISTRAR_2G,
-	I1905_REGISTRAR_5G,
-	I1905_REGISTRAR_60G,
+	I1905_REGISTRAR_NONE,
+	I1905_REGISTRAR_2G    = 1 << 0,
+	I1905_REGISTRAR_5G    = 1 << 1,
+	I1905_REGISTRAR_60G   = 1 << 2,
 
-	_I1905_REGISTRAR_MAX,
-	I1905_NUM_REGISTRAR = _I1905_REGISTRAR_MAX,
+	//_I1905_REGISTRAR_MAX,
+	//I1905_NUM_REGISTRAR = _I1905_REGISTRAR_MAX,
 };
 
 enum i1905_security_method {
+	I1905_SECURITY_UNKNOWN,
 	I1905_SECURITY_UCPK,
 	I1905_SECURITY_PBC,
 	I1905_SECURITY_NFC,
@@ -52,7 +57,7 @@ struct i1905_rinterface {
 	struct list_head list;
 };
 
-struct i1905_neighbor {
+struct i1905_net_neighbor {
 	uint8_t macaddr[6];
 	uint8_t num_ifaces;
 	struct list_head riflist;	/* list of struct i1905_rinterface */
@@ -143,29 +148,75 @@ struct i1905_interface {
 	uint8_t macaddr[6];
 	uint8_t aladdr[6];		/* FIXME: or have i1905_device ptr? */
 	uint32_t ifstatus;
+	void *device;			/* points to device it belongs */
+
 	enum i1905_mediatype media;	/* media type */
+	uint8_t *mediainfo;		/* ieee80211_info, ieee1901_info etc. */
+
 	struct i1905_genphy genphy;
+
 	bool allow_ifpower;		/* allow set power state ? */
 	enum i1905_ifpowerstate power;
 
+	uint32_t num_vendor;
 	struct list_head vendorlist;	/* list of vendor properties */
+
+	uint32_t num_links;
 	struct list_head iflinklist;	/* list of interface links */
-	struct list_head nbrlist;       /* list of struct i1905_neighbor */
+
+
+	struct list_head nbrlist;       /* TODO: needed ? */
+
 	struct list_head list;
 	void *priv;			/* interface private data */
 };
 
-
 struct i1905_security {
-	//enum i1905_sectype method;	//TODO
+	enum i1905_security_method method;
 	uint8_t password[64];
 };
 
-struct i1905_device {
-	//uint32_t tsp;
+
+enum ip4addr_type {
+	IP4_TYPE_UNKNOWN,
+	IP4_TYPE_DHCP,
+	IP4_TYPE_STATIC,
+	IP4_TYPE_AUTOIP,
+};
+
+struct i1905_ipv4 {
 	uint8_t macaddr[6];
+	struct in_addr addr;
+	enum ip4addr_type type;
+	struct in_addr dhcpserver;
+	struct list_head list;
+};
+
+enum ip6addr_type {
+	IP6_TYPE_UNKNOWN,
+	IP6_TYPE_LINKLOCAL,
+	IP6_TYPE_DHCP,
+	IP6_TYPE_STATIC,
+	IP6_TYPE_SLAAC,
+};
+
+struct i1905_ipv6 {
+	uint8_t macaddr[6];
+	struct in6_addr addr;
+	enum ip6addr_type type;
+	struct in6_addr origin;
+	struct list_head list;
+};
+
+/* represents another 1905 device in the network */
+struct i1905_device {
+	uint32_t tsp;
+	bool changed;			/* flag topo change notification */
+	bool enabled;
+	uint8_t aladdr[6];		/* AL macaddress */
 	enum i1905_version version;
-	struct list_head reglist;	/* list of struct i1905_registrar */
+	uint8_t regband;		/* bitmap of i1905_registrar_type */
+
 	char name[128];			/* friendly name */
 	char manufacturer[128];
 	char model[128];
@@ -180,21 +231,52 @@ struct i1905_device {
 	uint32_t num_neighbor_l2;
 	uint32_t num_brtuple;
 
-	//TODO ptrs to structs
+	struct list_head ipv4list;	/* list of i1905_ipv4 */
+	struct list_head ipv6list;	/* list of i1905_ipv6 */
+	struct list_head vendorlist;	/* list of i1905_vendor_info */
+	struct list_head iflist;	/* list of i1905_interface */
+	struct list_head non1905_nbrlist;
+	struct list_head nbrlist;       /* list of struct i1905_net_neighbor */
+	struct list_head l2_nbrlist;
+	struct list_head brlist;	/* list of  */
 
-	struct i1905_security security;	// FIXME: needed ?
+	struct i1905_security security;
+	struct list_head reglist;	/* list of i1905_registrar in network */
+
+	struct list_head list;
+};
+
+
+struct i1905_topology {
+	bool enable;
+	uint8_t status;
+	//TODO: changelog table
+	uint32_t num_devices;
+	struct list_head devlist;	/* list of i1905_device */
+};
+
+/* represents own 1905 device */
+struct i1905_selfdevice {
+	uint32_t tsp;
+	bool enabled;
+	uint8_t aladdr[6];		/* AL macaddress */
+	enum i1905_version version;
+	uint8_t regband;		/* bitmap of i1905_registrar_type */
+
+	uint32_t num_interface;
+	struct list_head iflist;	/* list of i1905_interface */
+
+	struct i1905_fwdtable fwd;
+	struct i1905_topology topology;
+
+	struct i1905_security security;
+	struct list_head reglist;	/* list of i1905_registrar in network */
 };
 
 
 /* 1905 data model */
 struct i1905_dm {
-	bool enabled;
-	enum i1905_version version;
-	uint8_t macaddr[6];		/* AL macaddress */
-	struct list_head reglist;	/* list of struct i1905_registrar */
-	struct list_head iflist;	/* list of struct i1905_interface */
-	struct list_head devlist;	/* list of struct i1905_device */
-	struct i1905_fwdtable fwd;
+	struct i1905_selfdevice self;
 };
 
 

@@ -6,6 +6,8 @@
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <net/if_arp.h>
+#include <net/if.h>
+#include <arpa/inet.h>
 
 #include <json-c/json.h>
 #include <libubox/blobmsg.h>
@@ -338,7 +340,7 @@ int i1905_publish_interface_objects(struct i1905_private *p)
 	int ret = 0;
 
 
-	list_for_each_entry(iface, &p->iflist, list) {
+	list_for_each_entry(iface, &p->dm.self.iflist, list) {
 
 		priv = (struct i1905_interface_private *)iface->priv;
 		snprintf(objname, 63, "i1905.al.%s", iface->ifname);

@@ -46,7 +46,7 @@
 #define TLV_TYPE_LAST                                (30)
 
 
-// Media types as detailed in "Table 6-12"
+/* Media types */
 #define MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET       (0x0000)
 #define MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET   (0x0001)
 #define MEDIA_TYPE_IEEE_802_11B_2_4_GHZ            (0x0100)
@@ -63,51 +63,241 @@
 #define MEDIA_TYPE_UNKNOWN                         (0xFFFF)
 
 
-// IEEE802.11 frequency bands used in "Tables 6-22 and 6-24"
-#define IEEE80211_ROLE_REGISTRAR                   (0x00)
 
-// IEEE802.11 frequency bands used in "Tables 6-23 and 6-25"
+/* IEEE802.11 frequency bands */
 #define IEEE80211_FREQUENCY_BAND_2_4_GHZ           (0x00)
 #define IEEE80211_FREQUENCY_BAND_5_GHZ             (0x01)
 #define IEEE80211_FREQUENCY_BAND_60_GHZ            (0x02)
 
 
-// Media type structures detailed in "Tables 6-12 and 6-13"
-struct _ieee80211SpecificInformation {
-	uint8_t network_membership[6];	// BSSID
+/* IEEE80211 roles */
+#define IEEE80211_ROLE_REGISTRAR                   (0x00)
 
-#define IEEE80211_SPECIFIC_INFO_ROLE_AP                   (0x0)
-#define IEEE80211_SPECIFIC_INFO_ROLE_NON_AP_NON_PCP_STA   (0x4)
-#define IEEE80211_SPECIFIC_INFO_ROLE_WIFI_P2P_CLIENT      (0x8)
-#define IEEE80211_SPECIFIC_INFO_ROLE_WIFI_P2P_GROUP_OWNER (0x9)
-#define IEEE80211_SPECIFIC_INFO_ROLE_AD_PCP               (0xa)
-	uint8_t role;		// One of the values from above
+#define IEEE80211_ROLE_AP                          (0x0)
+#define IEEE80211_ROLE_STA                         (0x4)
+#define IEEE80211_ROLE_P2P_CLIENT                  (0x8)
+#define IEEE80211_ROLE_P2P_GO                      (0x9)
+#define IEEE80211_ROLE_AD_PCP                      (0xa)
 
-	uint8_t ap_channel_band;	// Hex value of dot11CurrentChannelBandwidth
-	// (see "IEEE P802.11ac/D3.0" for description)
 
-	uint8_t ap_channel_center_frequency_index_1;
-	// Hex value of
-	// dot11CurrentChannelCenterFrequencyIndex1
-	// (see "IEEE P802.11ac/D3.0" for description)
+typedef uint8_t macaddr_t[6];
 
-	uint8_t ap_channel_center_frequency_index_2;
-	// Hex value of
-	// dot11CurrentChannelCenterFrequencyIndex2
-	// (see "IEEE P802.11ac/D3.0" for description)
+
+
+/* TLV: End of message */
+struct tlv_eom {
 };
 
-struct _ieee1901SpecificInformation {
-	uint8_t network_identifier[7];	// Network membership
+/* TLV: Vendor specific info */
+struct tlv_vendor_specific {
+	uint8_t oui[3];
+	uint16_t num_bytes;
+	uint8_t bytes[];
+} __attribute__((packed));
+
+
+/* TLV: AL mac-address */
+struct tlv_aladdr {
+	uint8_t macaddr[6];
+} __attribute__ ((packed));
+
+
+/* TLV: mac-address */
+struct tlv_macaddr {
+	uint8_t macaddr[6];
+} __attribute__((packed));
+
+
+/* IEEE 802.11 media specific info */
+struct ieee80211_info {
+	uint8_t bssid[6];
+	uint8_t role;
+	uint8_t ap_bandwidth;
+	uint8_t ap_channel_seg0_idx;
+	uint8_t ap_channel_seg1_idx;
+} __attribute__ ((packed));
+
+/* IEEE 1901 media specific info */
+struct ieee1901_info {
+	uint8_t netid[7];
+} __attribute__((packed));
+
+struct local_interface {
+	uint8_t macaddr[6];
+	uint16_t mediatype;	/* One of the MEDIA_TYPE_* values */
+	uint8_t sizeof_mediainfo;
+	uint8_t mediainfo[];	/* ieee80211_info, ieee1901_info etc. */
+}__attribute__((packed));
+
+/* TLV: device information */
+struct tlv_device_info {
+	uint8_t aladdr[6];
+	uint8_t num_interface;
+	struct local_interface interface[];
+} __attribute__((packed));
+
+
+struct device_bridge_tuple_macaddr {
+	uint8_t macaddr[6];
+} __attribute__ ((packed));
+
+struct device_bridge_tuple {
+	uint8_t num_macaddrs;
+	struct device_bridge_tuple_macaddr addr[];
+} __attribute__ ((packed));
+
+/* TLV: Device bridging capability */
+struct tlv_device_bridge_caps {
+	uint8_t num_tuples;
+	struct device_bridge_tuple tuple[];
+} __attribute__((packed));
+
+
+
+struct non1905_neighbor {
+	uint8_t macaddr[6];
 };
 
-union _mediaSpecificData {
-	uint8_t dummy;		// Empty placeholder
-	struct _ieee80211SpecificInformation ieee80211;
-	struct _ieee1901SpecificInformation ieee1901;
+/* TLV: non-1905 neighbor devices */
+struct tlv_non1905_neighbor {
+	uint8_t local_macaddr[6];
+	uint8_t num_non1905_nbrs;
+	struct non1905_neighbor non1905_nbr[];
+} __attribute__((packed));
 
+
+struct i1905_neighbor {
+	uint8_t aladdr[6];
+	uint8_t has_bridge;
+} __attribute__((packed));
+
+/* TLV: 1905 neighbor devices */
+struct tlv_1905neighbor {
+	uint8_t local_macaddr[6];
+	uint8_t num_1905nbrs;
+	struct i1905_neighbor nbr[];
+} __attribute__((packed));
+
+
+
+#define LINKMETRIC_QUERY_NEIGHBOR_ALL		(0x00)
+#define LINKMETRIC_QUERY_NEIGHBOR_SPECIFIC	(0x01)
+
+#define LINKMETRIC_QUERY_TYPE_TX		(0x00)
+#define LINKMETRIC_QUERY_TYPE_RX		(0x01)
+#define LINKMETRIC_QUERY_TYPE_BOTH		(0x02)
+
+/* TLV: link metric query */
+struct tlv_linkmetric_query {
+	uint8_t nbr_type;
+	uint8_t nbr_macaddr[6];
+	uint8_t query_type;
 };
 
+struct tx_link_info {
+	uint8_t local_macaddr[6];
+	uint8_t neighbor_macaddr[6];
+	uint16_t mediatype;		/* one of MEDIA_TYPE_* */
+	uint8_t has_bridge;
+	uint32_t errors;
+	uint32_t packets;
+	uint16_t max_throughput;	/* estimated mac thput in Mbps */
+	uint16_t availability;		/* in %age */
+	uint16_t phyrate;		/* estimated phy rate in Mbps */
+} __attribute__((packed));
+
+/* TLV: transmitter link metric */
+struct tlv_tx_linkmetric {
+	uint8_t aladdr[6];
+	uint8_t neighbor_aladdr[6];
+
+	uint8_t num_tx_links;
+	struct tx_link_info link[];
+} __attribute__((packed));
+
+
+
+struct rx_link_info {
+	uint8_t local_macaddr[6];
+	uint8_t neighbor_macaddr[6];
+	uint16_t mediatype;
+	uint32_t errors;
+	uint32_t packets;
+	int8_t rssi;			/* in dBm */
+} __attribute__((packed));
+
+/* TLV: receiver link metric */
+struct receiverLinkMetricTLV {
+	uint8_t aladdr[6];
+	uint8_t neighbor_aladdr[6];
+	uint8_t num_rx_links;
+	struct rx_link_info link[];
+} __attribute__((packed));
+
+
+#define LINKMETRIC_RESULT_INVALID_NEIGHBOR  (0x00)
+
+/* TLV: link metric result code */
+struct tlv_linkmetric_result {
+	uint8_t code;
+} __attribute__((packed));
+
+/* TLV: searched role */
+struct tlv_searched_role {
+	uint8_t role;		/* one of IEEE80211_ROLE_* */
+} __attribute__((packed));
+
+/* TLV: autoconfig frequency band */
+struct tlv_autoconfig_band {
+	uint8_t band;		/* one of IEEE80211_FREQUENCY_BAND_* */
+} __attribute__((packed));
+
+/* TLV: supported role */
+struct tlv_supported_role {
+	uint8_t role;		/* one of IEEE80211_ROLE_* */
+} __attribute__((packed));
+
+/* TLV: supported frequency band */
+struct tlv_supported_band {
+	uint8_t band;		/* one of IEEE80211_FREQUENCY_BAND_* */
+} __attribute__((packed));
+
+
+/* TLV: wsc */
+struct tlv_wsc {
+	uint16_t framelen;
+	uint8_t frame[];
+} __attribute__((packed));
+
+
+struct media_info {
+	uint16_t type;
+	uint8_t sizeof_info;
+	uint8_t info[];		/* ieee80211_info, ieee1901_info etc. */
+} __attribute__((packed));
+
+/* TLV: push button event notification */
+struct tlv_pbc_notification {
+	uint8_t num_media;
+	struct media_info media[];
+} __attribute__((packed));
+
+
+/* TLV: push button join notification */
+struct tlv_pbc_join_notification {
+	uint8_t aladdr[6];
+	uint16_t mid;
+	uint8_t macaddr[6];
+	uint8_t new_macaddr[6];
+} __attribute__((packed));
+
+
+
+
+////////////////////////////////////////////////////////////////////////////////
+// Generic PHY device information TLV associated structures ("Section 6.4.21")
+////////////////////////////////////////////////////////////////////////////////
+//
 /* Generic phy common structure used in "Tables 6.29, 6.36 and 6.38" */
 struct _genericPhyCommonData {
 	uint8_t oui[3];
@@ -116,306 +306,6 @@ struct _genericPhyCommonData {
 	uint8_t *media_specific_bytes;
 };
 
-/* End of message TLV ("Section 6.4.1") */
-struct endOfMessageTLV {
-};
-
-/* Vendor specific TLV ("Section 6.4.2") */
-struct vendorSpecificTLV {
-	uint8_t vendorOUI[3];
-	uint16_t m_nr;
-	uint8_t *m;
-};
-
-/* AL MAC address type TLV ("Section 6.4.3") */
-struct alMacAddressTypeTLV {
-	uint8_t al_mac_address[6];
-};
-
-
-/* MAC address type TLV ("Section 6.4.4") */
-struct macAddressTypeTLV {
-	uint8_t mac_address[6];
-};
-
-
-/* Device information type TLV ("Section 6.4.5") */
-struct _localInterfaceEntries {
-	uint8_t mac_address[6];
-	uint16_t media_type;	/* One of the MEDIA_TYPE_* values */
-	uint8_t media_specific_data_size;
-	// Number of bytes in ensuing field
-	// Its value is '10' when 'media_type' is one
-	// of the valid MEDIA_TYPE_IEEE_802_11*
-	// values.
-	// Its value is '7' when 'media_type' is one
-	// of the valid MEDIA_TYPE_IEEE_1901* values.
-
-	union _mediaSpecificData media_specific_data;
-	// Media specific data
-	// It will contain a IEEE80211 structure
-	// when 'media_type' is one of the valid
-	// MEDIA_TYPE_IEEE_802_11* values
-	// It will contain a IEE1905 structure
-	// when 'media_type' is one of the valid
-	// MEDIA_TYPE_IEEE_1901* values
-	// It will be empty in the rest of cases
-};
-
-struct deviceInformationTypeTLV {
-	uint8_t al_mac_address[6];
-	uint8_t local_interfaces_nr;
-	struct _localInterfaceEntries *local_interfaces;
-};
-
-
-
-/* Device bridging capability TLV associated structures ("Section 6.4.6") */
-struct _bridgingTupleMacEntries {
-	uint8_t mac_address[6];	// MAC address of a 1905 device's network
-	// interface that belongs to a bridging tuple
-};
-
-struct _bridgingTupleEntries {
-	uint8_t bridging_tuple_macs_nr;	// Number of MAC addresses in this bridging
-	struct _bridgingTupleMacEntries *bridging_tuple_macs;
-	// List of 'mac_nr' elements, each one
-	// representing a MAC. All these MACs are
-	// bridged together.
-};
-
-struct deviceBridgingCapabilityTLV {
-	uint8_t bridging_tuples_nr;
-	struct _bridgingTupleEntries *bridging_tuples;
-
-};
-
-/* Non-1905 neighbor device list TLV ("Section 6.4.8") */
-struct _non1905neighborEntries {
-	uint8_t mac_address[6];
-};
-
-struct non1905NeighborDeviceListTLV {
-	uint8_t local_mac_address[6];
-	uint8_t non_1905_neighbors_nr;
-	struct _non1905neighborEntries *non_1905_neighbors;
-};
-
-
-/* Neighbor device TLV ("Section 6.4.9") */
-struct _neighborEntries {
-	uint8_t mac_address[6];	// AL MAC address of the 1905 neighbor
-	uint8_t bridge_flag;	// "0" --> no IEEE 802.1 bridge exists
-	// "1" --> at least one IEEE 802.1 bridge
-	//         exists between this device and the
-	//         neighbor
-};
-
-struct neighborDeviceListTLV {
-	uint8_t local_mac_address[6];
-	uint8_t neighbors_nr;
-	struct _neighborEntries *neighbors;
-};
-
-
-/* Link metric query TLV ("Section 6.4.10") */
-struct linkMetricQueryTLV {
-#define LINK_METRIC_QUERY_TLV_ALL_NEIGHBORS      (0x00)
-#define LINK_METRIC_QUERY_TLV_SPECIFIC_NEIGHBOR  (0x01)
-	uint8_t destination;	// One of the values from above
-	uint8_t specific_neighbor[6];
-
-#define LINK_METRIC_QUERY_TLV_TX_LINK_METRICS_ONLY         (0x00)
-#define LINK_METRIC_QUERY_TLV_RX_LINK_METRICS_ONLY         (0x01)
-#define LINK_METRIC_QUERY_TLV_BOTH_TX_AND_RX_LINK_METRICS  (0x02)
-	uint8_t link_metrics_type;
-};
-
-/* Transmitter link metric TLV ("Section 6.4.11") */
-struct _transmitterLinkMetricEntries {
-	uint8_t local_interface_address[6];	// MAC address of an interface in
-	// the receiving AL, which connects
-	// to an interface in the neighbor
-	// AL
-
-	uint8_t neighbor_interface_address[6];	// MAC addres of an interface in a
-	// neighbor AL, which connects to
-	// an interface in the receiving
-	// AL
-
-	uint16_t intf_type;	// Underlaying network technology
-	// One of the MEDIA_TYPE_* values.
-
-	uint8_t bridge_flag;	// Indicates whether or not the 1905 link
-	// includes one or more IEEE 802.11
-	// bridges
-
-	uint32_t packet_errors;	// Estimated number of lost packets on the
-	// transmitting side of the link during
-	// the measurement period (5 seconds??)
-
-	uint32_t transmitted_packets;	// Estimated number of packets transmitted
-	// on the same measurement period used to
-	// estimate 'packet_errors'
-
-	uint16_t mac_throughput_capacity;	// The maximum MAC throughput of the link
-	// estimated at the transmitter and
-	// expressed in Mb/s
-
-	uint16_t link_availability;	// The estimated average percentage of
-	// time that the link is available for
-	// data transmissions
-
-	uint16_t phy_rate;	// This value is the PHY rate estimated at
-	// the transmitter of the link expressed
-	// in Mb/s
-};
-
-struct transmitterLinkMetricTLV {
-	uint8_t tlv_type;		// Must always be set to
-	// TLV_TYPE_TRANSMITTER_LINK_METRIC
-
-	uint8_t local_al_address[6];	// AL MAC address of the device that
-	// transmits the response message that
-	// contains this TLV
-
-	uint8_t neighbor_al_address[6];	// AL MAC address of the neighbor whose
-	// link metric is reported in this TLV
-
-	uint8_t transmitter_link_metrics_nr;
-	struct _transmitterLinkMetricEntries *transmitter_link_metrics;
-	// Link metric information for the above
-	// interface pair between the receiving AL
-	// and the neighbor AL
-};
-
-////////////////////////////////////////////////////////////////////////////////
-// Receiver link metric TLV associated structures ("Section 6.4.12")
-////////////////////////////////////////////////////////////////////////////////
-struct _receiverLinkMetricEntries {
-	uint8_t local_interface_address[6];	// MAC address of an interface in
-	// the receiving AL, which connects
-	// to an interface in the neighbor
-	// AL
-
-	uint8_t neighbor_interface_address[6];	// MAC addres of an interface in a
-	// neighbor AL, which connects to
-	// an interface in the receiving
-	// AL
-
-	uint16_t intf_type;	// Underlaying network technology
-
-	uint32_t packet_errors;	// Estimated number of lost packets on the
-	// receiving side of the link during
-	// the measurement period (5 seconds??)
-
-	uint32_t packets_received;	// Estimated number of packets received on
-	// the same measurement period used to
-	// estimate 'packet_errors'
-
-	uint8_t rssi;		// This value is the estimated RSSI at the
-	// receive side of the link expressed in
-	// dB
-};
-
-struct receiverLinkMetricTLV {
-	uint8_t tlv_type;		// Must always be set to
-	// TLV_TYPE_RECEIVER_LINK_METRIC
-
-	uint8_t local_al_address[6];	// AL MAC address of the device that
-	// transmits the response message that
-	// contains this TLV
-
-	uint8_t neighbor_al_address[6];	// AL MAC address of the neighbor whose
-	// link metric is reported in this TLV
-
-	uint8_t receiver_link_metrics_nr;
-	struct _receiverLinkMetricEntries *receiver_link_metrics;
-	// Link metric information for the above
-	// interface pair between the receiving AL
-	// and the neighbor AL
-};
-
-////////////////////////////////////////////////////////////////////////////////
-// Link metric result code TLV associated structures ("Section 6.4.13")
-////////////////////////////////////////////////////////////////////////////////
-struct linkMetricResultCodeTLV {
-	uint8_t tlv_type;		// Must always be set to
-	// TLV_TYPE_LINK_METRIC_RESULT_CODE
-
-#define LINK_METRIC_RESULT_CODE_TLV_INVALID_NEIGHBOR  (0x00)
-	uint8_t result_code;	// One of the values from above
-};
-
-// Searched role TLV ("Section 6.4.14")
-struct searchedRoleTLV {
-	uint8_t role;		// One of IEEE80211_ROLE_*
-};
-
-// Autoconfig frequency band TLV ("Section 6.4.15")
-struct autoconfigFreqBandTLV {
-	uint8_t freq_band;	// one of IEEE80211_FREQUENCY_BAND_*
-};
-
-// Supported role TLV ("Section 6.4.16")
-struct supportedRoleTLV {
-	uint8_t role;		// One of IEEE80211_ROLE_*
-};
-
-// Supported frequency band TLV ("Section 6.4.17")
-struct supportedFreqBandTLV {
-	uint8_t freq_band;	// one of IEEE80211_FREQUENCY_BAND_*
-};
-
-
-// Supported frequency band TLV ("Section 6.4.18")
-struct wscTLV {
-	uint16_t wsc_frame_size;
-	uint8_t *wsc_frame;
-};
-
-// Push button event notification TLV ("Section 6.4.19")
-struct _mediaTypeEntries {
-	uint16_t media_type;	// One of the MEDIA_TYPE_* values
-
-	uint8_t media_specific_data_size;
-	union _mediaSpecificData media_specific_data;
-	// Media specific data
-	// It will contain a IEEE80211 structure
-	// when 'media_type' is one of the valid
-	// MEDIA_TYPE_IEEE_802_11* values
-	// It will contain a IEE1905 structure
-	// when 'media_type' is one of the valid
-	// MEDIA_TYPE_IEEE_1901* values
-	// It will be empty in the rest of cases
-};
-
-struct pushButtonEventNotificationTLV {
-	uint8_t media_types_nr;
-	struct _mediaTypeEntries *media_types;
-};
-
-
-// Push button join notification TLV ("Section 6.4.20")
-struct pushButtonJoinNotificationTLV {
-	uint8_t al_mac_address[6];
-	uint16_t message_identifier;	// The message identifier (MID) of the push
-	// button event notification message
-
-	uint8_t mac_address[6];	// Interface specific MAC address of the
-	// interface of the transmitting device
-	// belonging to the medium on which a new
-	// device joined
-
-	uint8_t new_mac_address[6];	// Interface specific MAC address of the
-	// interface of the new device that was joined
-	// to the network as a result of the push
-	// button configuration sequence
-};
-
-////////////////////////////////////////////////////////////////////////////////
-// Generic PHY device information TLV associated structures ("Section 6.4.21")
-////////////////////////////////////////////////////////////////////////////////
 struct _genericPhyDeviceEntries {
 	uint8_t local_interface_address[6];
 	// MAC address of the local interface

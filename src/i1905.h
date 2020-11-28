@@ -14,6 +14,7 @@ struct i1905_private {
 	atimer_t topotimer;
 	struct list_head extlist;
 	struct list_head iflist;
+	struct i1905_dm dm;
 
 	struct ubus_context *ctx;
 	struct ubus_object obj;
@@ -29,7 +30,7 @@ struct i1905_interface_private {
 	struct cmdu_queue rxqueue;
 	struct worker rxwork;
 
-	void *iface;
+	void *iface;	/* points to i1905_interface */
 	struct ubus_object obj;
 	struct ubus_object_type obj_type;
 };
@@ -71,7 +72,14 @@ extern struct i1905_dm *i1905_dm_get();
 extern int i1905_dm_init(struct i1905_dm *dm);
 extern int i1905_dm_free(struct i1905_dm *dm);
 
+extern int i1905_dm_neighour_discovered(struct i1905_interface *iface,
+					uint8_t *aladdr, uint8_t *macaddr);
+
+
+extern int i1905_dm_neighour_changed(struct i1905_interface *iface,
+				     uint8_t *aladdr);
+
 extern int i1905_dm_neighour_update(struct i1905_interface *iface,
-				    uint8_t *aladdr, uint8_t *macaddr);
+				    uint8_t *aladdr, struct tlv *t);
 
 #endif /* I1905_H */

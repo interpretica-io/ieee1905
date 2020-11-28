@@ -567,21 +567,27 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				sizeof(struct i1905_interface_private));
 		if (iface) {
 			i1905_init_interface(iface, i1905_setup_interface_priv);
+			iface->device = &p->dm.self;
 			memcpy(iface->aladdr, cfg->macaddr, 6);
 			fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 				__func__, MAC2STR(cfg->macaddr));
 
-			list_add_tail(&iface->list, &p->iflist);
+			list_add_tail(&iface->list, &p->dm.self.iflist);
 		}
 	}
 
 	return 0;
 }
 
-
-static int i1905_init_al()
+static int i1905_init_al(struct i1905_private *p)
 {
-	return 0;
+	int ret;
+
+	i1905_dm_init(&p->dm);
+
+	ret = i1905_init_interfaces(p);
+
+	return ret;
 }
 
 void heartbeat_timer_cb(atimer_t *t)
@@ -595,7 +601,8 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 {
 	struct i1905_interface *iface;
 
-	list_for_each_entry(iface, &p->iflist, list) {
+
+	list_for_each_entry(iface, &p->dm.self.iflist, list) {
 		struct cmdu_buff *frm = NULL;
 		uint8_t *lldpbuf;
 		int ret = 0;
@@ -685,7 +692,8 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 {
 	struct i1905_interface *iface;
 
-	list_for_each_entry(iface, &p->iflist, list) {
+
+	list_for_each_entry(iface, &p->dm.self.iflist, list) {
 		struct cmdu_buff *frm = NULL;
 		struct tlv *t;
 		int ret = 0;
@@ -781,7 +789,6 @@ int i1905_init(void **priv, void *cfg)
 		return -1;
 
 
-	INIT_LIST_HEAD(&p->iflist);
 	INIT_LIST_HEAD(&p->extlist);
 
 	p->ctx = ubus_connect(NULL);
@@ -800,7 +807,7 @@ int i1905_init(void **priv, void *cfg)
 		__func__, p, p->cfg.registrar_2g, p->cfg.registrar_5g);
 
 
-	ret = i1905_init_interfaces(p);
+	ret = i1905_init_al(p);
 	if (ret)
 		goto out_err;
 

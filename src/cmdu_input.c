@@ -41,7 +41,7 @@
 
 // TODO: combine 3 following headers into one
 #include "1905_defs.h"
-#include "i1905_tlvs.h"
+#include "1905_tlvs.h"
 #include "lldp_tlvs.h"
 
 
@@ -72,16 +72,18 @@ int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
 
 
 	if (hwaddr_is_zero(macaddr_origin)) {
-		fprintf(stderr, "%s: Discard topo discovery from src = 0!\n",
+		fprintf(stderr,
+			"%s: Discard topo discovery from src = 0!\n",
 			__func__);
 
 		return -1;
 	}
 
-	ret = i1905_dm_neighour_update(i1905_interface_priv(pif),
+	ret = i1905_dm_neighbor_discovered(i1905_interface_priv(pif),
 					   aladdr_origin, macaddr_origin);
 	if (ret) {
-		fprintf(stderr, "%s: Error updating DM for neighbor " MACFMT"\n",
+		fprintf(stderr,
+			"%s: Error updating DM for discovered neighbor " MACFMT"\n",
 			__func__, MAC2STR(macaddr_origin));
 
 		return -1;
@@ -108,16 +110,18 @@ int i1905_handle_topology_notification(struct i1905_interface_private *pif,
 
 
 	if (hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr, "%s: Discard topo notification from aladdr = 0!\n",
+		fprintf(stderr,
+			"%s: Discard topo notification from aladdr = 0!\n",
 			__func__);
 
 		return -1;
 	}
 
-	ret = i1905_dm_neighour_update(i1905_interface_priv(pif),
-					   aladdr_origin, NULL);
+	ret = i1905_dm_neighbor_changed(i1905_interface_priv(pif),
+					aladdr_origin);
 	if (ret) {
-		fprintf(stderr, "%s: Error updating DM for neighbor " MACFMT"\n",
+		fprintf(stderr,
+			"%s: Error handling neighbor " MACFMT" change notification\n",
 			__func__, MAC2STR(aladdr_origin));
 
 		return -1;
@@ -146,31 +150,61 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 	};
 	struct tlv *tv[6][16];
 	uint8_t aladdr_origin[6] = {0};
-	uint8_t macaddr_origin[6] = {0};
 	int ret;
 
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 6);
 
 
-#if 0
-	if (hwaddr_is_zero(macaddr_origin)) {
-		fprintf(stderr, "%s: Discard topo discovery from src = 0!\n",
-			__func__);
+	if (tv[0][0]) {
+		struct tlv_device_info *devinfo =
+				(struct tlv_device_info *)tv[0][0]->data;
 
-		return -1;
+		if (hwaddr_is_zero(devinfo->aladdr)) {
+			fprintf(stderr, "%s: Discard topo response from aladdr = 0!\n",
+				__func__);
+
+			return -1;
+		}
 	}
 
-	ret = i1905_dm_neighour_update(i1905_interface_priv(pif),
-					   aladdr_origin, macaddr_origin);
-	if (ret) {
-		fprintf(stderr, "%s: Error updating DM for neighbor " MACFMT"\n",
-			__func__, MAC2STR(macaddr_origin));
+	if (tv[1][0]) {
+		int num = 0;
 
-		return -1;
+		while (tv[1][num]) {
+			struct tlv_device_bridge_caps *brcaps =
+				(struct tlv_device_bridge_caps *)tv[1][num]->data;
+
+			//i1905_dm_neighbor_update(pif, );	//TODO
+			num++;
+		}
 	}
-#endif
 
+	if (tv[2][0]) {
+		int num = 0;
+
+		while (tv[2][num]) {
+			struct tlv_non1905_neighbor *non1905 =
+				(struct tlv_non1905_neighbor *)tv[2][num]->data;
+
+			//i1905_dm_neighbor_update(pif, );	//TODO
+			num++;
+		}
+	}
+
+	if (tv[3][0]) {
+		int num = 0;
+
+		while (tv[3][num]) {
+			struct tlv_1905neighbor *nbrs =
+				(struct tlv_1905neighbor *)tv[3][num]->data;
+
+			//i1905_dm_neighbor_update(pif, );	//TODO
+			num++;
+		}
+	}
+
+	//TODO: tv[4], tv[5]
 
 	return 0;
 }
@@ -317,7 +351,7 @@ int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rx
 
 	// TODO: discard duplicates
 
-	type = buf_get_be16(rxf->cdata->hdr.type);
+	type = buf_get_be16((uint8_t *)&rxf->cdata->hdr.type);
 
 	if (i1905ftable[type]) {
 		ret = i1905ftable[type](pif, rxf);
