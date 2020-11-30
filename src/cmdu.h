@@ -24,6 +24,8 @@ struct cmdu_header {
 #define CMDU_SET_LAST_FRAGMENT(c)	(c)->hdr.flag |= 0x80
 #define CMDU_SET_RELAY_MCAST(c)		(c)->hdr.flag |= 0x40
 
+#define CMDU_DEFAULT_TIMEOUT		2000
+
 
 struct cmdu_linear {
 	struct cmdu_header hdr;
@@ -83,6 +85,11 @@ void cmdu_free(struct cmdu_buff *c);
 
 int cmdu_size(struct cmdu_buff *c);
 uint16_t cmdu_get_next_mid(void);
+uint16_t cmdu_init_mid(void);
+uint16_t cmdu_expect_response(uint16_t req_type);
+int cmdu_should_relay(uint16_t type);
+int is_cmdu_type_valid(uint16_t type);
+int is_cmdu_type_response(uint16_t type);
 
 int cmdu_validate(struct cmdu_buff *c, int max_tlvtype,
 		       struct tlv_policy *policy);

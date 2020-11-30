@@ -34,13 +34,13 @@
 #include "timer.h"
 #include "config.h"
 #include "cmdu.h"
+#include "cmdu_ackq.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 #include "i1905_extension.h"
 
 
-// TODO: combine 3 following headers into one
-#include "1905_defs.h"
+// TODO: combine following headers into one
 #include "1905_tlvs.h"
 #include "lldp_tlvs.h"
 
@@ -166,6 +166,10 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 
 			return -1;
 		}
+
+		memcpy(aladdr_origin, devinfo->aladdr, 6);
+		ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
+					       aladdr_origin, tv[0][0]);
 	}
 
 	if (tv[1][0]) {
@@ -175,7 +179,10 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 			struct tlv_device_bridge_caps *brcaps =
 				(struct tlv_device_bridge_caps *)tv[1][num]->data;
 
-			//i1905_dm_neighbor_update(pif, );	//TODO
+			ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
+						       aladdr_origin, tv[1][num]);
+			if (ret)
+				break;
 			num++;
 		}
 	}
@@ -187,7 +194,11 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 			struct tlv_non1905_neighbor *non1905 =
 				(struct tlv_non1905_neighbor *)tv[2][num]->data;
 
-			//i1905_dm_neighbor_update(pif, );	//TODO
+
+			ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
+						       aladdr_origin, tv[2][num]);
+			if (ret)
+				break;
 			num++;
 		}
 	}
@@ -199,7 +210,11 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 			struct tlv_1905neighbor *nbrs =
 				(struct tlv_1905neighbor *)tv[3][num]->data;
 
-			//i1905_dm_neighbor_update(pif, );	//TODO
+
+			ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
+						       aladdr_origin, tv[3][num]);
+			if (ret)
+				break;
 			num++;
 		}
 	}
@@ -343,23 +358,39 @@ static const cmdu_handler_t i1905ftable[] = {
 
 int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rxf)
 {
-	uint16_t type;
+	uint16_t type, mid;
+	uint8_t *src;
 	int ret;
+
 
 	if (!rxf->cdata)
 		return -1;
 
-	// TODO: discard duplicates
-
 	type = buf_get_be16((uint8_t *)&rxf->cdata->hdr.type);
+	mid = buf_get_be16((uint8_t *)&rxf->cdata->hdr.mid);
+	src = rxf->head + 6;
 
-	if (i1905ftable[type]) {
-		ret = i1905ftable[type](pif, rxf);
+	fprintf(stderr, "%s: from src " MACFMT ", type = %hu\n",
+			__func__, MAC2STR(src), type);
+
+	if (type >= CMDU_TYPE_1905_END) {
+		fprintf(stderr, "%s: Unknown cmdu!\n", __func__);
+		return -1;
 	}
 
-	fprintf(stderr, "%s: ----->\n", __func__);
+	if (is_cmdu_type_response(type)) {
+		/* discard responses with no matching request awaiting */
+		ret = cmdu_ackq_dequeue(&pif->txack_q, type, mid, src);
+		if (ret) {
+			fprintf(stderr, "%s: drop unexpected CMDU (mid = %d)\n",
+				__func__, mid);
+			return -1;
+		}
+	}
+
+	if (i1905ftable[type])
+		ret = i1905ftable[type](pif, rxf);
+
 
 	return ret;
 }
-
-

@@ -8,7 +8,8 @@
 
 #include "util.h"
 #include "bufutil.h"
-#include "1905_defs.h"
+//#include "1905_defs.h"
+#include "1905_tlvs.h"
 #include "cmdu.h"
 
 
@@ -61,10 +62,20 @@ uint16_t tlv_total_length(struct tlv *t)
 
 uint16_t g_mid;
 
+uint16_t cmdu_init_mid(void)
+{
+	uint8_t b[2];
+
+	get_random_bytes(2, b);
+	g_mid = *(uint16_t *)b;
+
+	return (g_mid == 0) ? g_mid = 1 : g_mid; 
+}
+
 
 uint16_t cmdu_get_next_mid(void)
 {
-	return g_mid++;
+	return (g_mid % 0xffff == 0) ? g_mid += 2: g_mid++;
 }
 
 int is_cmdu_type_valid(uint16_t type)
@@ -73,13 +84,48 @@ int is_cmdu_type_valid(uint16_t type)
 		type <= CMDU_TYPE_MAX);
 }
 
-static int cmdu_should_relay(uint16_t type)
+int cmdu_should_relay(uint16_t type)
 {
 	return (type == CMDU_TYPE_TOPOLOGY_NOTIFICATION ||
 		type == CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH ||
 		type == CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW ||
 		type == CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION ||
 		type == CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION);
+}
+
+int is_cmdu_type_response(uint16_t type)
+{
+	return (type == CMDU_TYPE_TOPOLOGY_RESPONSE ||
+		type == CMDU_TYPE_LINK_METRIC_RESPONSE ||
+		type == CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE ||
+		type == CMDU_TYPE_HIGHER_LAYER_RESPONSE ||
+		type == CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE);
+}
+
+uint16_t cmdu_expect_response(uint16_t req_type)
+{
+	switch (req_type) {
+		case CMDU_TYPE_TOPOLOGY_QUERY:
+			return CMDU_TYPE_TOPOLOGY_RESPONSE;
+		case CMDU_TYPE_LINK_METRIC_QUERY:
+			return CMDU_TYPE_LINK_METRIC_RESPONSE;
+		case CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH:
+			return CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE;
+		case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC:
+			return CMDU_TYPE_AP_AUTOCONFIGURATION_WSC;
+		case CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW:
+			return CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE;
+		case CMDU_TYPE_HIGHER_LAYER_QUERY:
+			return CMDU_TYPE_HIGHER_LAYER_RESPONSE;
+		case CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST:
+			return CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE;
+		case CMDU_TYPE_GENERIC_PHY_QUERY:
+			return CMDU_TYPE_GENERIC_PHY_RESPONSE;
+		default:
+			break;
+	}
+
+	return CMDU_TYPE_NONE;
 }
 
 struct cmdu_buff *cmdu_alloc(int size)

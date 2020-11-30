@@ -29,6 +29,7 @@ struct i1905_interface_private {
 	struct uloop_fd uloop_lldp;
 	struct cmdu_queue rxqueue;
 	struct worker rxwork;
+	struct cmdu_ackq txack_q;
 
 	void *iface;	/* points to i1905_interface */
 	struct ubus_object obj;
@@ -72,14 +73,14 @@ extern struct i1905_dm *i1905_dm_get();
 extern int i1905_dm_init(struct i1905_dm *dm);
 extern int i1905_dm_free(struct i1905_dm *dm);
 
-extern int i1905_dm_neighour_discovered(struct i1905_interface *iface,
+extern int i1905_dm_neighbor_discovered(struct i1905_interface *iface,
 					uint8_t *aladdr, uint8_t *macaddr);
 
 
-extern int i1905_dm_neighour_changed(struct i1905_interface *iface,
+extern int i1905_dm_neighbor_changed(struct i1905_interface *iface,
 				     uint8_t *aladdr);
 
-extern int i1905_dm_neighour_update(struct i1905_interface *iface,
+extern int i1905_dm_neighbor_update(struct i1905_interface *iface,
 				    uint8_t *aladdr, struct tlv *t);
 
 #endif /* I1905_H */

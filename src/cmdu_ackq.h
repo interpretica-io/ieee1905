@@ -1,0 +1,55 @@
+/*
+ * cmdu_ackq.h
+ * CMDU pending response and ack queue management
+ *
+ * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
+
+#ifndef CMDU_ACKQ_H
+#define CMDU_ACKQ_H
+
+
+#include "hlist.h"
+
+#define CMDU_BACKLOG_MAX	128
+#define MAC_ADDR_HASH(a)	(a[0] ^ a[1] ^ a[2] ^ a[3] ^ a[4] ^ a[5])
+// TODO: improve hash func
+#define cmdu_ackq_hash(t, m, o)		\
+	((MAC_ADDR_HASH(o) ^ (t) ^ (m)) & (CMDU_BACKLOG_MAX - 1))
+
+/* struct holds a pending cmdu with 'mid' from 'origin' */
+struct cmdu_ackq_entry {
+	uint16_t type;
+	uint16_t mid;
+	uint8_t origin[6];
+	struct hlist_node hlist;
+
+	uint32_t ageing_time;    /* in msecs */
+	struct timeval ageing_tmo;
+};
+
+/* queue of cmdus for which response is pending */
+struct cmdu_ackq {
+	pthread_mutex_t qlock;
+
+	/* hashtable of pending cmdu_ackq_entry */
+	struct hlist_head table[CMDU_BACKLOG_MAX];
+
+	int pending_cnt;
+	atimer_t ageing_timer;
+	struct timeval next_tmo;
+};
+
+extern int cmdu_ackq_init(void *q);
+extern void cmdu_ackq_reset(void *q);
+extern int cmdu_ackq_dequeue(void *q, uint16_t type, uint16_t mid, uint8_t *src);
+extern int cmdu_ackq_enqueue(void *q, uint16_t type, uint16_t mid, uint8_t *dest,
+			     uint32_t timeout);
+
+
+#endif /* CMDU_ACKQ_H */

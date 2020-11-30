@@ -3,6 +3,7 @@
 #define NETIF_UTIL_H
 
 
+#include <libubox/list.h>
 
 void get_random_bytes(int num, uint8_t *buf);
 void bufprintf(uint8_t *buf, int len, const char *label);
@@ -38,5 +39,20 @@ extern int br_get_iflist(const char *brname, int *num, char ifs[][16]);
 #define MACFMT		"%02x:%02x:%02x:%02x:%02x:%02x"
 #define MAC2STR(_m)	(_m)[0], (_m)[1], (_m)[2], (_m)[3], (_m)[4], (_m)[5]
 
+
+
+
+#ifndef list_flush
+#define list_flush(head, type, member)					\
+do {									\
+	type *__p, *__tmp;						\
+									\
+	if (!list_empty(head))						\
+		list_for_each_entry_safe(__p, __tmp, head, member) {	\
+			list_del(&__p->member);				\
+			free(__p);					\
+		}							\
+} while (0)
+#endif
 
 #endif /* NETIF_UTIL_H */

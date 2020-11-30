@@ -49,6 +49,18 @@ struct i1905_registrar {
 	struct list_head list;
 };
 
+struct i1905_metric {
+	bool br_present;
+	uint32_t tx_errors;
+	uint32_t rx_errors;
+	uint32_t tx_packets;
+	uint32_t rx_packets;
+	uint32_t available;		/* in percentage */
+	uint32_t max_rate;		/* max throughput at MAC layer */
+	uint32_t max_phyrate;
+	uint8_t rssi;			/* FIXME: average rssi */
+};
+
 /* remote interface */
 struct i1905_rinterface {
 	uint8_t macaddr[6];
@@ -57,13 +69,28 @@ struct i1905_rinterface {
 	struct list_head list;
 };
 
-struct i1905_net_neighbor {
-	uint8_t macaddr[6];
-	uint8_t num_ifaces;
-	struct list_head riflist;	/* list of struct i1905_rinterface */
+struct i1905_net_neighbor_metric {
+	uint8_t peer_macaddr[6];
+	struct i1905_metric m;
 	struct list_head list;
 };
 
+struct i1905_net_neighbor {
+	uint8_t local_macaddr[6];
+	uint8_t aladdr[6];
+	bool br_present;
+	uint8_t num_ifaces;
+	//struct list_head riflist;	/* list of struct i1905_rinterface */
+	uint8_t num_metrics;
+	struct list_head metriclist;	/* list of i1905_net_neighbor_metric*/
+	struct list_head list;
+};
+
+struct i1905_net_non1905_neighbor {
+	//uint8_t local_macaddr[6];
+	uint8_t macaddr[6];
+	struct list_head list;
+};
 
 struct i1905_genphy {
 	uint8_t oui[3];
@@ -77,17 +104,6 @@ struct i1905_vendor_info {
 	struct list_head list;
 };
 
-struct i1905_metric {
-	bool br_present;
-	uint32_t tx_errors;
-	uint32_t rx_errors;
-	uint32_t tx;
-	uint32_t rx;
-	uint32_t available;		/* in percentage */
-	uint32_t max_rate;		/* max throughput at MAC layer */
-	uint32_t max_phyrate;
-	uint8_t rssi;			/* FIXME: average rssi */
-};
 
 enum i1905_fwdrule_mask {
 	I1905_FWDRULE_SRC     = 1 << 0,
@@ -165,6 +181,7 @@ struct i1905_interface {
 	struct list_head iflinklist;	/* list of interface links */
 
 
+	struct list_head non1905_nbrlist; // XXX: moved from device due to TLV
 	struct list_head nbrlist;       /* TODO: needed ? */
 
 	struct list_head list;
@@ -208,6 +225,12 @@ struct i1905_ipv6 {
 	struct list_head list;
 };
 
+struct i1905_bridge_tuple {
+	uint8_t num_macs;
+	uint8_t *macaddrs;	/* array of interface macaddress */
+	struct list_head list;
+};
+
 /* represents another 1905 device in the network */
 struct i1905_device {
 	uint32_t tsp;
@@ -235,10 +258,10 @@ struct i1905_device {
 	struct list_head ipv6list;	/* list of i1905_ipv6 */
 	struct list_head vendorlist;	/* list of i1905_vendor_info */
 	struct list_head iflist;	/* list of i1905_interface */
-	struct list_head non1905_nbrlist;
+	//struct list_head non1905_nbrlist;
 	struct list_head nbrlist;       /* list of struct i1905_net_neighbor */
 	struct list_head l2_nbrlist;
-	struct list_head brlist;	/* list of  */
+	struct list_head brlist;	/* list of i1905_bridge_tuple */
 
 	struct i1905_security security;
 	struct list_head reglist;	/* list of i1905_registrar in network */

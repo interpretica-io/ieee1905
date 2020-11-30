@@ -31,14 +31,14 @@
 #include "timer.h"
 #include "config.h"
 #include "cmdu.h"
+#include "cmdu_ackq.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 #include "i1905_extension.h"
 
 
-// TODO: combine 3 following headers into one
-#include "1905_defs.h"
-#include "i1905_tlvs.h"
+// TODO: combine following headers into one
+#include "1905_tlvs.h"
 #include "lldp_tlvs.h"
 
 
@@ -125,18 +125,6 @@ int i1905_stop(struct i1905_private *p)
 	return 0;
 }
 
-int i1905_get_dm(struct i1905_private *p)
-{
-	//TODO
-	return 0;
-}
-
-int i1905_free_dm(struct i1905_private *p)
-{
-	//TODO
-	return 0;
-}
-
 int i1905_cmdu_rxq_handler(void *data)
 {
 	struct i1905_interface_private *pif =
@@ -173,11 +161,10 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 
 	INIT_LIST_HEAD(&n->vendorlist);
 	INIT_LIST_HEAD(&n->nbrlist);
+	INIT_LIST_HEAD(&n->non1905_nbrlist);
 	INIT_LIST_HEAD(&n->iflinklist);
 
 	n->priv = (void *)(n + 1);
-
-	fprintf(stderr, "%s: %d\n", __func__, __LINE__);
 
 	return n;
 }
@@ -199,6 +186,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 	struct i1905_interface *iface = i1905_interface_priv(ifp);
 	struct ether_header *eh;
 	struct sockaddr_ll sa;
+	uint16_t resp_type;
 	int ret;
 
 
@@ -235,11 +223,18 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 	ret = sendto(ifp->sock_1905, data, datalen, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
 	if (ret < 0) {
-		printf("%s: failed!!!!!!!\n", __func__);
+		fprintf(stderr, "%s: failed!!!!!!!\n", __func__);
 		return -1;
 	}
 
-	*mid = 1000;	/* TODO: generate mid */
+	if (*mid == 0)
+		*mid = cmdu_get_next_mid();
+
+	resp_type = cmdu_expect_response(type);
+	if (resp_type != CMDU_TYPE_NONE) {
+		cmdu_ackq_enqueue(&ifp->txack_q, resp_type, *mid, dst,
+				  CMDU_DEFAULT_TIMEOUT);
+	}
 
 	return 0;
 }
@@ -317,7 +312,6 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			return;
 		}
 
-		fprintf(stderr, "%s: before receive\n", __func__);
 		res = recvfrom(pif->sock_1905, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
@@ -431,7 +425,6 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		}
 
 
-		fprintf(stderr, "%s: before receive\n", __func__);
 		res = recvfrom(pif->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
@@ -537,6 +530,8 @@ static int i1905_setup_interface_priv(struct i1905_interface *n)
 	p->rxwork.func = i1905_cmdu_rxq_handler;
 	worker_init(&p->rxwork);
 
+	cmdu_ackq_init(&p->txack_q);
+
 	i1905_init_interface_socket_1905(n, p);
 	i1905_init_interface_socket_lldp(n, p);
 
@@ -635,9 +630,9 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 			return -1;
 		}
 
-		lldpbuf[0] = (TLV_TYPE_CHASSIS_ID << 1) | ((7 & 0x80) >> 7);
+		lldpbuf[0] = (LLDP_TLV_CHASSIS_ID << 1) | ((7 & 0x80) >> 7);
 		lldpbuf[1] = 7 & 0x7f;
-		lldpbuf[2] = CHASSIS_ID_TLV_SUBTYPE_MAC_ADDRESS;
+		lldpbuf[2] = LLDP_CHASSIS_ID_SUBTYPE_MAC_ADDRESS;
 		memcpy(&lldpbuf[3], iface->aladdr, 6);
 
 		ret = cmdu_put(frm, lldpbuf, 9);
@@ -649,9 +644,9 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 		}
 
 		memset(lldpbuf, 0, 256);
-		lldpbuf[0] = (TLV_TYPE_PORT_ID << 1) | ((7 & 0x80) >> 7);
+		lldpbuf[0] = (LLDP_TLV_PORT_ID << 1) | ((7 & 0x80) >> 7);
 		lldpbuf[1] = 7 & 0x7f;
-		lldpbuf[2] = PORT_ID_TLV_SUBTYPE_MAC_ADDRESS;
+		lldpbuf[2] = LLDP_PORT_ID_SUBTYPE_MAC_ADDRESS;
 		memcpy(&lldpbuf[3], iface->macaddr, 6);
 
 		ret = cmdu_put(frm, lldpbuf, 9);
@@ -663,9 +658,9 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 		}
 
 		memset(lldpbuf, 0, 256);
-		lldpbuf[0] = (TLV_TYPE_TIME_TO_LIVE << 1) | ((2 & 0x80) >> 7);
+		lldpbuf[0] = (LLDP_TLV_TTL << 1) | ((2 & 0x80) >> 7);
 		lldpbuf[1] = 2 & 0x7f;
-		buf_put_be16(&lldpbuf[2], TIME_TO_LIVE_TLV_1905_DEFAULT_VALUE);
+		buf_put_be16(&lldpbuf[2], LLDP_TTL_1905_DEFAULT_VALUE);
 
 		ret = cmdu_put(frm, lldpbuf, 4);
 		if (ret) {

@@ -26,13 +26,56 @@
 #include <easy/easy.h>
 
 
+#include "util.h"
+#include "bufutil.h"
 #include "cmdu.h"
 #include "i1905_dm.h"
 
-#include "1905_defs.h"
-#include "i1905_tlvs.h"
+#include "1905_tlvs.h"
 #include "lldp_tlvs.h"
 
+
+struct i1905_bridge_tuple *i1905_dm_neighbor_brtuple_create(void)
+{
+	struct i1905_bridge_tuple *br;
+
+	br = calloc(1, sizeof(*br));
+	if (!br) {
+		fprintf(stderr, "-ENOMEM\n");
+		return NULL;
+	}
+
+	return br;
+}
+
+struct i1905_net_non1905_neighbor *i1905_dm_neighbor_non1905_nbr_create(void)
+{
+	struct i1905_net_non1905_neighbor *xnbr;
+
+	xnbr = calloc(1, sizeof(*xnbr));
+	if (!xnbr) {
+		fprintf(stderr, "-ENOMEM\n");
+		return NULL;
+	}
+
+	return xnbr;
+}
+
+struct i1905_net_neighbor *i1905_dm_neighbor_nbr_create(void)
+{
+	struct i1905_net_neighbor *rnbr;
+
+	rnbr = calloc(1, sizeof(*rnbr));
+	if (!rnbr) {
+		fprintf(stderr, "-ENOMEM\n");
+		return NULL;
+	}
+
+	//INIT_LIST_HEAD(&rnbr->riflist);
+	INIT_LIST_HEAD(&rnbr->metriclist);
+
+	return rnbr;
+}
 
 struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 {
@@ -46,6 +89,7 @@ struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 
 	INIT_LIST_HEAD(&rif->vendorlist);
 	INIT_LIST_HEAD(&rif->nbrlist);
+	INIT_LIST_HEAD(&rif->non1905_nbrlist);
 	INIT_LIST_HEAD(&rif->iflinklist);
 
 	return rif;
@@ -65,7 +109,7 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	INIT_LIST_HEAD(&rdev->ipv6list);
 	INIT_LIST_HEAD(&rdev->vendorlist);
 	INIT_LIST_HEAD(&rdev->iflist);
-	INIT_LIST_HEAD(&rdev->non1905_nbrlist);
+	//INIT_LIST_HEAD(&rdev->non1905_nbrlist);
 	INIT_LIST_HEAD(&rdev->nbrlist);
 	INIT_LIST_HEAD(&rdev->l2_nbrlist);
 	INIT_LIST_HEAD(&rdev->brlist);
@@ -74,6 +118,19 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	return rdev;
 }
 
+struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *rdev,
+							   uint8_t *ifmacaddr)
+{
+	struct i1905_interface *rif = NULL;
+
+
+	list_for_each_entry(rif, &rdev->iflist, list) {
+		if (hwaddr_equal(rif->macaddr, ifmacaddr))
+			break;
+	}
+
+	return rif;
+}
 
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 					      uint8_t *aladdr)
@@ -91,15 +148,184 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	return rdev;
 }
 
+
+
+
+int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_non1905_neighbor *non1905_nbr =
+				(struct tlv_non1905_neighbor *)t->data;
+	struct i1905_interface *rif;
+	int j;
+
+
+	rif = i1905_dm_neighbor_interface_lookup(rdev, non1905_nbr->local_macaddr);
+	if (!rif) {
+		rif = i1905_dm_neighbor_interface_create();
+		if (!rif) {
+			fprintf(stderr, "-ENOMEM\n");
+			return -1;
+		}
+
+		memcpy(rif->macaddr, non1905_nbr->local_macaddr, 6);
+		memcpy(rif->aladdr, rdev->aladdr, 6);
+		rif->device = rdev;
+		rif->priv = NULL;
+		list_add_tail(&rif->list, &rdev->iflist);
+	}
+
+	/* XXX: replace old non-1905 nbrlist with this one */
+	list_flush(&rif->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
+
+	for (j = 0; j < non1905_nbr->num_non1905_nbrs; j++) {
+		struct i1905_net_non1905_neighbor *rdev_xnbr = NULL;
+
+		rdev_xnbr = i1905_dm_neighbor_non1905_nbr_create();
+		if (rdev_xnbr) {
+			memcpy(rdev_xnbr->macaddr, non1905_nbr->non1905_nbr[j].macaddr, 6);
+			list_add_tail(&rdev_xnbr->list, &rif->non1905_nbrlist);
+		}
+	}
+
+	return 0;
+}
+
+int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_1905neighbor *nbr =
+				(struct tlv_1905neighbor *)t->data;
+	struct i1905_interface *rif;
+	int j;
+
+
+	rif = i1905_dm_neighbor_interface_lookup(rdev, nbr->local_macaddr);
+	if (!rif) {
+		rif = i1905_dm_neighbor_interface_create();
+		if (!rif) {
+			fprintf(stderr, "-ENOMEM\n");
+			return -1;
+		}
+
+		memcpy(rif->macaddr, nbr->local_macaddr, 6);
+		memcpy(rif->aladdr, rdev->aladdr, 6);
+		rif->device = rdev;
+		rif->priv = NULL;
+		list_add_tail(&rif->list, &rdev->iflist);
+	}
+
+	/* XXX: quickest way is to replace old nbrlist with this one */
+	list_flush(&rif->nbrlist, struct i1905_net_neighbor, list);
+
+	for (j = 0; j < nbr->num_1905nbrs; j++) {
+		struct i1905_net_neighbor *rdev_nbr = NULL;
+
+		rdev_nbr = i1905_dm_neighbor_nbr_create();
+		if (rdev_nbr) {
+			memcpy(rdev_nbr->aladdr, nbr->nbr[j].aladdr, 6);
+			rdev_nbr->br_present = nbr->nbr[j].has_bridge;
+			list_add_tail(&rdev_nbr->list, &rif->nbrlist);
+		}
+	}
+
+	return 0;
+}
+
+int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_device_bridge_caps *brcaps =
+				(struct tlv_device_bridge_caps *)t->data;
+	struct i1905_bridge_tuple *bp, *tmp;
+	int i;
+
+
+
+	/* replace old brlist with this one */
+	list_for_each_entry_safe(bp, tmp, &rdev->brlist, list) {
+		list_del(&bp->list);
+		if (bp->num_macs)
+			free(bp->macaddrs);
+		free(bp);
+	}
+
+	for (i = 0; i < brcaps->num_tuples; i++) {
+		struct i1905_bridge_tuple *br = NULL;
+
+		br = i1905_dm_neighbor_brtuple_create();
+		if (!br) {
+			fprintf(stderr, "-ENOMEM\n");
+			return -1;
+		}
+
+		br->num_macs = brcaps->tuple[i].num_macaddrs;
+		memcpy(br->macaddrs, brcaps->tuple[i].addr, brcaps->tuple[i].num_macaddrs);
+		list_add_tail(&br->list, &rdev->brlist);
+	}
+
+	return 0;
+}
+
+int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_device_info *devinfo =
+				(struct tlv_device_info *)t->data;
+	int i;
+
+
+	for (i = 0; i < devinfo->num_interface; i++) {
+		struct local_interface *tif = devinfo->interface;
+		struct i1905_interface *rif;
+
+		rif = i1905_dm_neighbor_interface_lookup(rdev, tif->macaddr);
+		if (!rif) {
+			rif = i1905_dm_neighbor_interface_create();
+			if (!rif) {
+				fprintf(stderr, "-ENOMEM\n");
+				return -1;
+			}
+
+			memcpy(rif->macaddr, tif->macaddr, 6);
+			memcpy(rif->aladdr, rdev->aladdr, 6);
+			rif->device = rdev;
+			rif->priv = NULL;
+			rif->media = buf_get_be16((uint8_t *)&tif->mediatype);
+			if (tif->sizeof_mediainfo > 0) {
+				rif->mediainfo = calloc(1, tif->sizeof_mediainfo);
+				if (!rif->mediainfo) {
+					fprintf(stderr, "-ENOMEM\n");
+				}
+
+				memcpy(rif->mediainfo, tif->mediainfo,
+							tif->sizeof_mediainfo);
+			}
+
+			list_add_tail(&rif->list, &rdev->iflist);
+		} else {
+			memcpy(rif->aladdr, rdev->aladdr, 6);
+			rif->media = buf_get_be16((uint8_t *)&tif->mediatype);
+			if (tif->sizeof_mediainfo > 0) {
+				if (rif->mediainfo)
+					free(rif->mediainfo);
+
+				rif->mediainfo = calloc(1, tif->sizeof_mediainfo);
+				if (!rif->mediainfo) {
+					fprintf(stderr, "-ENOMEM\n");
+				}
+
+				memcpy(rif->mediainfo, tif->mediainfo,
+							tif->sizeof_mediainfo);
+			}
+		}
+	}
+
+	return 0;
+}
+
 int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 			     struct tlv *t)
 {
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
-	struct i1905_interface *rif = NULL;
 	struct i1905_device *rdev = NULL;
-	int origin = 0;
-	int found = 0;
-	int ret;
+	int ret = 0;
 
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
@@ -109,12 +335,16 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 
 	switch (t->type) {
 	case TLV_TYPE_DEVICE_INFORMATION_TYPE:
+		ret = i1905_dm_neighbor_update_devinfo(rdev, t);
 		break;
 	case TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES:
+		ret = i1905_dm_neighbor_update_brlist(rdev, t);
 		break;
 	case TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST:
+		ret = i1905_dm_neighbor_update_non1905_nbrlist(rdev, t);
 		break;
 	case TLV_TYPE_NEIGHBOR_DEVICE_LIST:
+		ret = i1905_dm_neighbor_update_nbrlist(rdev, t);
 		break;
 	case TLV_TYPE_POWER_OFF_INTERFACE:
 		break;
@@ -125,7 +355,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 		break;
 	}
 
-	return 0;
+	return ret;
 }
 
 int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,

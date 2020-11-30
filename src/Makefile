@@ -13,6 +13,7 @@ OBJS = cmdu.o \
        main.o \
        timer.o \
        util.o \
+       cmdu_ackq.o \
        cmduqueue.o \
        worker.o
 
