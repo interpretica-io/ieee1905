@@ -24,6 +24,7 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
+#include <wifi.h>
 
 #include "worker.h"
 #include "bufutil.h"
@@ -113,7 +114,7 @@ int i1905_extension_stop(struct i1905_private *p, char *name)
 	return ret;
 }
 
-int i1905_start()
+int i1905_start(struct i1905_private *p)
 {
 	fprintf(stderr, "TODO\n");
 	return 0;
@@ -144,6 +145,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 						     int sizeof_ifpriv)
 {
 	struct i1905_interface *n = NULL;
+	enum if_mediatype mtype;
 
 	n = calloc(1, sizeof(struct i1905_interface) + sizeof_ifpriv);
 	if (!n)
@@ -153,7 +155,39 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 	n->ifindex = if_nametoindex(ifname);
 	if_gethwaddr(ifname, n->macaddr);
 	if_getflags(ifname, &n->ifstatus);
-	//if_getmediatype(ifname, n->media);		// TODO
+	if_getmediatype(ifname, &mtype);		//TODO: move to init
+	if (mtype == IF_MEDIA_WIFI) {
+		/* get standard implemented by it */
+		uint8_t s = 0;
+		int ret;
+
+		fprintf(stderr, "Interface type is WiFi ");
+		ret = wifi_get_oper_stds(ifname, &s);
+		if (!ret) {
+			if (!!(s & WIFI_AX)) {
+				n->media = I1905_802_11AX;
+				fprintf(stderr, "802.11ax\n");
+			} else if (!!(s & WIFI_AC)) {
+				n->media = I1905_802_11AC_5_GHZ;
+				fprintf(stderr, "802.11ac\n");
+			} else if (!!(s & WIFI_N)) {
+				n->media = I1905_802_11N_5_GHZ;	//FIXME: 2.4
+				fprintf(stderr, "802.11n\n");
+			} else if (!!(s & WIFI_A)) {
+				n->media = I1905_802_11AC_5_GHZ;
+				fprintf(stderr, "802.11a\n");
+			} else if (!!(s & WIFI_G)) {
+				n->media = I1905_802_11G_2_4_GHZ;
+				fprintf(stderr, "802.11g\n");
+			} else {
+				n->media = I1905_802_11B_2_4_GHZ;
+				fprintf(stderr, "802.11b\n");
+			}
+		}
+	} else {
+		fprintf(stderr, "Interface type is Ethernet\n");
+	}
+
 	n->allow_ifpower = true;
 	n->power = I1905_IFPOWER_ON;			// FIXME
 
@@ -568,6 +602,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				__func__, MAC2STR(cfg->macaddr));
 
 			list_add_tail(&iface->list, &p->dm.self.iflist);
+			p->dm.self.num_interface++;
 		}
 	}
 
@@ -581,6 +616,10 @@ static int i1905_init_al(struct i1905_private *p)
 	i1905_dm_init(&p->dm);
 
 	ret = i1905_init_interfaces(p);
+	if (ret)
+		return -1;
+
+	//ret = i1905_dm_refresh_self(p);
 
 	return ret;
 }

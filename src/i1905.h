@@ -52,7 +52,7 @@ extern int i1905_init(void **priv, void *config);
 extern int i1905_exit(void *priv);
 extern int i1905_start();
 extern int i1905_stop(struct i1905_private *p);
-//extern int i1905_reconfig(struct i1905_private *p);
+extern int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
 
 extern int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,

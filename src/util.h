@@ -26,7 +26,16 @@ extern int if_setoperstate(const char *ifname, ifopstatus_t opstatus);
 extern int if_isloopback(const char *ifname);
 extern int if_isbridge(const char *ifname);
 
-extern int if_getmediatype(const char *ifname, char *mtype);
+
+enum if_mediatype {
+	IF_MEDIA_ETH,
+	IF_MEDIA_WIFI,
+	IF_MEDIA_PLD,
+	IF_MEDIA_MOCA,
+	IF_MEDIA_UNKNOWN,
+};
+
+extern int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
 extern int br_add(const char *brname);
 extern int br_del(const char *brname);

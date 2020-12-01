@@ -20,7 +20,7 @@ OBJS = cmdu.o \
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -leasy
-#LIBS += -lwifi-6
+LIBS += -lwifi-6
 LIBS += -rdynamic -ldl
 LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
 
