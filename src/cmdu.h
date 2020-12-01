@@ -111,6 +111,8 @@ int cmdu_expand(struct cmdu_buff *c, size_t newsize);
 int cmdu_send(struct cmdu_buff *c);
 
 
+const char *cmdu_type2str(uint16_t type);
+
 
 #define cmdu_for_each_tlv(pos, tlvs, rem)	\
 	for (pos = (struct tlv *) tlvs;		\
