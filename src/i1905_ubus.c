@@ -376,9 +376,10 @@ int i1905_publish_interface_objects(struct i1905_private *p)
 				ubus_strerror(ret), objname);
 			goto out_rollback;
 		}
+
+		fprintf(stderr, "Added object '%s'\n", objname);
 	}
 
-	fprintf(stderr, "Added object '%s'\n", objname);
 	return ret;
 
 out_rollback:
@@ -392,7 +393,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[8] = {
+	struct ubus_method m[7] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
@@ -426,8 +427,10 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		return -1;
 	}
 
-	obj->name = objname;
+	obj->name = strdup(objname);
 	memcpy(obj_methods, m, num_methods * sizeof(struct ubus_method));
+
+
 	obj->methods = obj_methods;
 	obj->n_methods = num_methods;
 
