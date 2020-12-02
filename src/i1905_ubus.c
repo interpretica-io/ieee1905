@@ -187,11 +187,28 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 {
 	struct i1905_interface_private *ifp =
 			container_of(obj, struct i1905_interface_private, obj);
-	int ret = 0;
+	struct i1905_interface *iface = i1905_interface_priv(ifp);
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_device *rdev = NULL;
+	char almacstr[16] = {0};
+	struct blob_buf bb;
+	void *a;
 
-	//ret = i1905_get_interface_neighbors(ifp);	// TODO
 
-	return ret;
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+	a = blobmsg_open_array(&bb, "neighbors");
+
+	list_for_each_entry(rdev, &self->topology.devlist, list) {
+		hwaddr_ntoa(rdev->aladdr, almacstr);
+		blobmsg_add_string(&bb, "aladdr", almacstr);
+	}
+
+	blobmsg_close_array(&bb, a);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return 0;
 }
 
 
