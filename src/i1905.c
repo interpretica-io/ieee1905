@@ -190,11 +190,25 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 	if_getflags(ifname, &n->ifstatus);
 	if_getmediatype(ifname, &mtype);		//TODO: move to init
 	if (mtype == IF_MEDIA_WIFI) {
-		/* get standard implemented by it */
+		struct ieee80211_info *wifi;
+		enum wifi_mode mode;
+		enum wifi_bw bw;
+		uint8_t bssid[6] = {0};
 		uint8_t s = 0;
 		int ret;
 
 		fprintf(stderr, "Interface type is WiFi ");
+
+		n->mediainfo = calloc(1, sizeof(struct ieee80211_info));
+		if (!n->mediainfo) {
+			fprintf(stderr, "-ENOMEM\n");
+			free(n);
+			return NULL;
+		}
+
+		wifi = (struct ieee80211_info *)n->mediainfo;
+
+		/* get standard */
 		ret = wifi_get_oper_stds(ifname, &s);
 		if (!ret) {
 			if (!!(s & WIFI_AX)) {
@@ -217,8 +231,53 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 				fprintf(stderr, "802.11b\n");
 			}
 		}
+
+		/* get bssid */
+		ret = wifi_get_bssid(ifname, wifi->bssid);
+		if (!ret)
+			fprintf(stderr, "error wifi_get_bssid()\n");
+
+		/* get role/mode */
+		ret = wifi_get_mode(ifname, &mode);
+		if (!ret) {
+			if (mode == WIFI_MODE_AP || mode == WIFI_MODE_AP_VLAN)
+				wifi->role = IEEE80211_ROLE_AP;
+			else if (mode == WIFI_MODE_STA)
+				wifi->role = IEEE80211_ROLE_STA;
+			else
+				wifi->role = IEEE80211_ROLE_UNKNOWN;
+		}
+
+		/* get ap bandwidth */
+		ret = wifi_get_bandwidth(ifname, &bw);
+		if (!ret) {
+			switch (bw) {
+			case BW20:
+				wifi->ap_bandwidth = 20;
+				break;
+			case BW40:
+				wifi->ap_bandwidth = 40;
+				break;
+			case BW80:
+				wifi->ap_bandwidth = 80;
+				break;
+			case BW160:
+			case BW8080:
+				wifi->ap_bandwidth = 160;
+				break;
+			default:
+				break;
+			}
+		}
+
+		/* get channel seg0, seg1 */
+		if (bw == BW8080) {
+			//TODO
+		}
 	} else {
 		fprintf(stderr, "Interface type is Ethernet\n");
+		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
+		n->mediainfo = NULL;
 	}
 
 	n->allow_ifpower = true;
