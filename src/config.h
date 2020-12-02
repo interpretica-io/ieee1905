@@ -13,7 +13,7 @@ struct i1905_extension_config {
 
 struct i1905_iface_config {
 	char ifname[16];
-	bool is_bridge;
+	bool is_bridge;			/* whether a bridged interface */
 	struct list_head list;
 };
 

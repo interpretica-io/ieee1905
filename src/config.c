@@ -116,38 +116,25 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 		{ .name = "type", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_IFACE_ATTRS];
+	struct i1905_iface_config *ifcfg = NULL;
 
 
 	uci_parse_section(s, opts, NUM_IFACE_ATTRS, tb);
 
+
 	if (tb[I1905_IFACE_NAME]) {
 		const char *val = tb[I1905_IFACE_NAME]->v.string;
 
-		if (!if_isbridge(val)) {
-			struct i1905_iface_config *ifcfg =
-					i1905_config_alloc_iface(val);
+		ifcfg = i1905_config_alloc_iface(val);
+		if (ifcfg)
+			list_add_tail(&ifcfg->list, &cfg->iflist);
+	}
 
-			if (ifcfg)
-				list_add_tail(&ifcfg->list, &cfg->iflist);
-		} else {
-			char ifnames[32][16] = {0};
-			int n = 32;
-			int ret;
-			int i;
+	if (ifcfg && tb[I1905_IFACE_TYPE]) {
+		const char *val = tb[I1905_IFACE_TYPE]->v.string;
 
-			ret = br_get_iflist(val, &n, ifnames);
-			if (ret)
-				return -1;
-
-			fprintf(stderr, "%s: bridge: num-ports = %d\n", __func__, n);
-			for (i = 0; i < n; i++) {
-				struct i1905_iface_config *ifcfg =
-					i1905_config_alloc_iface(ifnames[i]);
-
-				if (ifcfg)
-					list_add_tail(&ifcfg->list, &cfg->iflist);
-			}
-		}
+		if (!strncmp(val, "bridge", 6))
+			ifcfg->is_bridge = true;
 	}
 
 	return 0;
