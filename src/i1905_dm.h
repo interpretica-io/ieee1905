@@ -165,6 +165,10 @@ struct i1905_interface {
 	uint8_t macaddr[6];
 	uint8_t aladdr[6];		/* FIXME: or have i1905_device ptr? */
 	uint32_t ifstatus;
+
+	bool is_brif;			/* whether a bridged interface */
+	uint32_t brport;
+
 	void *device;			/* points to device it belongs */
 
 	enum i1905_mediatype media;	/* media type */

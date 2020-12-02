@@ -193,7 +193,6 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 		struct ieee80211_info *wifi;
 		enum wifi_mode mode;
 		enum wifi_bw bw;
-		uint8_t bssid[6] = {0};
 		uint8_t s = 0;
 		int ret;
 
@@ -675,6 +674,20 @@ static int i1905_init_interface(struct i1905_interface *n,
 	return 0;
 }
 
+struct i1905_interface *i1905_lookup_interface(struct i1905_private *p,
+					       char *ifname)
+{
+	struct i1905_interface *iface = NULL;
+
+
+	list_for_each_entry(iface, &p->dm.self.iflist, list) {
+		if (!strncmp(iface->ifname, ifname, 15))
+			return iface;
+	}
+
+	return NULL;
+}
+
 static int i1905_init_interfaces(struct i1905_private *p)
 {
 	struct i1905_config *cfg = &p->cfg;
@@ -683,18 +696,66 @@ static int i1905_init_interfaces(struct i1905_private *p)
 	list_for_each_entry(f, &cfg->iflist, list) {
 		struct i1905_interface *iface;
 
-		fprintf(stderr, "%s: ifname = %s\n", __func__, f->ifname);
-		iface = i1905_alloc_interface(f->ifname,
-				sizeof(struct i1905_interface_private));
-		if (iface) {
-			i1905_init_interface(iface, i1905_setup_interface_priv);
-			iface->device = &p->dm.self;
-			memcpy(iface->aladdr, cfg->macaddr, 6);
-			fprintf(stderr, "%s: aladdr = " MACFMT "\n",
-				__func__, MAC2STR(cfg->macaddr));
 
-			list_add_tail(&iface->list, &p->dm.self.iflist);
-			p->dm.self.num_interface++;
+		fprintf(stderr, "%s: ifname = %s\n", __func__, f->ifname);
+
+		if (f->is_bridge && if_isbridge(f->ifname)) {
+			char cmd[512] = {0};
+			char ifnames[32][16] = {0};
+			int n = 32;
+			int ret;
+			int i;
+
+			ret = br_get_iflist(f->ifname, &n, ifnames);
+			if (ret)
+				return -1;
+
+			fprintf(stderr, "%s: bridge: num-ports = %d\n", __func__, n);
+			for (i = 0; i < n; i++) {
+				iface = i1905_alloc_interface(ifnames[i],
+						sizeof(struct i1905_interface_private));
+
+
+				i1905_init_interface(iface, i1905_setup_interface_priv);
+				iface->device = &p->dm.self;
+				iface->is_brif = true;
+				iface->brport = 0xffffffff;	//TODO
+				memcpy(iface->aladdr, cfg->macaddr, 6);
+				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
+					__func__, MAC2STR(cfg->macaddr));
+
+
+				list_add_tail(&iface->list, &p->dm.self.iflist);
+				p->dm.self.num_interface++;
+			}
+
+			fprintf(stderr, "bypass bridge flow for 1905 frames destined to us...\n");
+			snprintf(cmd, 511,
+				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
+				MAC2STR(cfg->macaddr));
+			system(cmd);
+
+		} else {
+			/* config cannot be trusted; ensure that ifname is not added
+			 * more than ones.
+			 */
+			if (i1905_lookup_interface(p, f->ifname) != NULL)
+				continue;
+
+			iface = i1905_alloc_interface(f->ifname,
+					sizeof(struct i1905_interface_private));
+			if (iface) {
+				i1905_init_interface(iface, i1905_setup_interface_priv);
+				iface->device = &p->dm.self;
+				iface->is_brif = false;
+				iface->brport = 0xffffffff;
+				memcpy(iface->aladdr, cfg->macaddr, 6);
+				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
+					__func__, MAC2STR(cfg->macaddr));
+
+				list_add_tail(&iface->list, &p->dm.self.iflist);
+				p->dm.self.num_interface++;
+			}
 		}
 	}
 
