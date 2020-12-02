@@ -234,7 +234,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 
 		/* get bssid */
 		ret = wifi_get_bssid(ifname, wifi->bssid);
-		if (!ret)
+		if (ret)
 			fprintf(stderr, "error wifi_get_bssid()\n");
 
 		/* get role/mode */
