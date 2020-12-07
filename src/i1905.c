@@ -89,10 +89,8 @@ static struct i1905_extmodule *i1905_lookup_extension(struct i1905_private *p,
 	struct i1905_extmodule *m;
 
 	list_for_each_entry(m, &p->extlist, list) {
-		if (!strncmp(m->name, name, strlen(m->name))) {
-			fprintf(stderr, "'%s' already registered\n", name);
+		if (!strncmp(m->name, name, strlen(m->name)))
 			return m;
-		}
 	}
 
 	return NULL;
@@ -121,8 +119,10 @@ int i1905_extension_register(struct i1905_private *p, char *name)
 	struct i1905_extmodule *m;
 
 
-	if (i1905_lookup_extension(p, name))
+	if (i1905_lookup_extension(p, name)) {
+		fprintf(stderr, "extension '%s' already registered\n", name);
 		return 0;
+	}
 
 	m = i1905_load_extmodule(name);
 	if (m) {
@@ -142,6 +142,11 @@ int i1905_extension_unregister(struct i1905_private *p, char *name)
 	if (!m)
 		return -1;
 
+	if (!m->paused && m->stop) {
+		m->stop(m->priv);
+		m->paused = 1;
+	}
+
 	return i1905_unload_extmodule(m);
 }
 
@@ -154,8 +159,11 @@ int i1905_extension_start(struct i1905_private *p, char *name)
 	if (!m)
 		return -1;
 
-	if (m->paused && m->start)
+
+	if (m->paused && m->start) {
+		m->paused = 0;
 		return m->start(m->priv);
+	}
 
 	return 0;
 }
@@ -169,8 +177,10 @@ int i1905_extension_stop(struct i1905_private *p, char *name)
 	if (!m)
 		return -1;
 
-	if (!m->paused && m->stop)
-		return m->stop(m->priv);
+	if (!m->paused && m->stop) {
+		m->stop(m->priv);
+		m->paused = 1;
+	}
 
 	return 0;
 }

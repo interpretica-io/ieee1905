@@ -55,7 +55,7 @@ void timer_cb(atimer_t *t)
 	fprintf(stderr, "In timer_cb ---\n");
 	fprintf(stderr, "In timer_cb: priv: buf = '%s'\n\n", p->buf);
 
-	timer_set(t, 1000);
+	timer_set(t, 3000);
 }
 
 int map_start(void *priv)
@@ -98,7 +98,7 @@ struct i1905_cmdu_extension i1905_map_extension[] = {
 extern struct i1905_extmodule map;
 struct i1905_extmodule map = {
 	.id = "\x11\x22\x33\x44",
-	.name = "map2",
+	.name = "map",
 	.init = map_init,
 	.exit = map_exit,
 	.start = map_start,
@@ -127,6 +127,7 @@ int map_init(void **priv, void *cfg)
 
 	fprintf(stderr, "Init timer ............\n");
 	timer_init(&p->t, timer_cb);
+	timer_set(&p->t, 1000);
 
 	return 0;
 }

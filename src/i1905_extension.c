@@ -48,6 +48,7 @@ int i1905_unload_extmodule(struct i1905_extmodule *mod)
 	if (mod) {
 		extmodule_unload(mod->handle);
 		list_del(&mod->list);
+		fprintf(stderr, "Unloaded extension\n");
 
 		return 0;
 	}
@@ -83,6 +84,8 @@ struct i1905_extmodule *i1905_load_extmodule(const char *name)
 	memcpy(p, pp, sizeof(struct i1905_extmodule));
 	if (p->init)
 		p->init(&p->priv, NULL);
+
+	fprintf(stderr, "Loaded extension %s\n", name);
 
 	return p;
 }
