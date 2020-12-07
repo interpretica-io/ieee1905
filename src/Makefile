@@ -25,9 +25,16 @@ LIBS += -rdynamic -ldl
 LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
 
 
+extmod_subdirs ?= $(wildcard extmodules/*)
+extmod_sofile = $(wildcard $(d)/*.so)
+extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
+LIBS += -rdynamic -ldl
+
+
+
 .PHONY: all clean
 
-all: i1905d
+all: i1905d extmods
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -36,6 +43,14 @@ i1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 
+
+extmods:
+	@echo "$(extmod_subdirs)"
+	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
+
+
+
 clean:
 	rm -f *.o $(EXECS)
+	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done
 

@@ -1,9 +1,13 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <dlfcn.h>
 
+#include "bufutil.h"
+#include "cmdu.h"
+#include "1905_tlvs.h"
 #include "i1905_extension.h"
 
 #define I1905_EXTMODULE_PATH	"./"
@@ -39,6 +43,17 @@ static int extmodule_unload(void *handle)
 	return dlclose(handle);
 }
 
+int i1905_unload_extmodule(struct i1905_extmodule *mod)
+{
+	if (mod) {
+		extmodule_unload(mod->handle);
+		list_del(&mod->list);
+
+		return 0;
+	}
+
+	return -1;
+}
 
 struct i1905_extmodule *i1905_load_extmodule(const char *name)
 {
@@ -121,6 +136,37 @@ int extmodules_unload(struct list_head *extensions)
 		list_del(&p->list);
 		ret |= extmodule_unload(p->handle);
 		free(p);
+	}
+
+	return ret;
+}
+
+int extmodule_maybe_process_cmdu(struct list_head *extensions, struct cmdu_buff *rxf)
+{
+	struct i1905_extmodule *e;
+	int ret = CMDU_OK;
+	uint16_t type;
+	int i;
+
+	type = buf_get_be16((uint8_t *)&rxf->cdata->hdr.type);
+
+	list_for_each_entry(e, extensions, list) {
+		//if (!e->active)
+		//	continue;
+
+		if (e->from_newtype <= type && type <= e->to_newtype
+		    && e->process_cmdu) {
+			ret = e->process_cmdu(e->handle, rxf);
+			return ret;
+		}
+
+		if (type >= CMDU_TYPE_TOPOLOGY_DISCOVERY && type <= CMDU_TYPE_MAX) {
+			for (i = 0; i < e->num_ext; i++)
+				if (e->ext[i].type == type) {
+					ret = e->process_cmdu(e->handle, rxf);
+					return ret;
+				}
+		}
 	}
 
 	return ret;

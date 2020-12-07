@@ -153,16 +153,14 @@ int i1905_ubus_extension(struct ubus_context *ctx, struct ubus_object *obj,
 	if (tb[I1905_EXT_CMD]) {
 		strncpy(cmd, blobmsg_data(tb[I1905_EXT_CMD]), 63);
 
-#if 0	//TODO
 		if (!strcmp(cmd, "load"))
-			ret = i1905_extension_load(p, extname);
+			ret = i1905_extension_register(p, extname);
 		else if (!strcmp(cmd, "unload"))
-			ret = i1905_extension_unload(p, extname);
+			ret = i1905_extension_unregister(p, extname);
 		else if (!strcmp(cmd, "start"))
 			ret = i1905_extension_start(p, extname);
 		else if (!strcmp(cmd, "stop"))
 			ret = i1905_extension_stop(p, extname);
-#endif
 	}
 
 	return ret;

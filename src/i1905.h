@@ -30,10 +30,16 @@ struct i1905_interface_private {
 	struct cmdu_queue rxqueue;
 	struct worker rxwork;
 	struct cmdu_ackq txack_q;
+	void *i1905private;
 
 	void *iface;	/* points to i1905_interface */
 	struct ubus_object obj;
 	struct ubus_object_type obj_type;
+};
+
+struct i1905_context {
+	struct i1905_private *priv;
+	struct i1905_interface_private *ifpriv;
 };
 
 
@@ -43,44 +49,50 @@ static inline void *i1905_interface_priv(struct i1905_interface_private *p)
 }
 
 
-#if 0
-i1905_register_extension();
-i1905_unregister_extension();
-#endif
+int i1905_extension_register(struct i1905_private *p, char *name);
+int i1905_extension_unregister(struct i1905_private *p, char *name);
+int i1905_extension_start(struct i1905_private *p, char *name);
+int i1905_extension_stop(struct i1905_private *p, char *name);
 
-extern int i1905_init(void **priv, void *config);
-extern int i1905_exit(void *priv);
-extern int i1905_start();
-extern int i1905_stop(struct i1905_private *p);
-extern int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
 
-extern int i1905_cmdu_tx(struct i1905_interface_private *ifp,
+int i1905_init(void **priv, void *config);
+int i1905_exit(void *priv);
+int i1905_start();
+int i1905_stop(struct i1905_private *p);
+int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
+
+int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,
 			 uint16_t *mid, uint8_t *data, int datalen);
 
 
-extern int i1905_process_cmdu(struct i1905_interface_private *pif,
+int i1905_process_cmdu(struct i1905_interface_private *pif,
 			      struct cmdu_buff *rxf);
 
 
-extern int i1905_publish_object(struct i1905_private *p, const char *objname);
-extern int i1905_remove_object(struct i1905_private *p);
+int extmodule_maybe_process_cmdu(struct list_head *extensions,
+					struct cmdu_buff *rxf);
 
 
-extern struct i1905_extmodule *i1905_load_extmodule(const char *name);
+int i1905_publish_object(struct i1905_private *p, const char *objname);
+int i1905_remove_object(struct i1905_private *p);
 
-extern struct i1905_dm *i1905_dm_get();
-extern int i1905_dm_init(struct i1905_dm *dm);
-extern int i1905_dm_free(struct i1905_dm *dm);
 
-extern int i1905_dm_neighbor_discovered(struct i1905_interface *iface,
+struct i1905_extmodule *i1905_load_extmodule(const char *name);
+int i1905_unload_extmodule(struct i1905_extmodule *mod);
+
+struct i1905_dm *i1905_dm_get();
+int i1905_dm_init(struct i1905_dm *dm);
+int i1905_dm_free(struct i1905_dm *dm);
+
+int i1905_dm_neighbor_discovered(struct i1905_interface *iface,
 					uint8_t *aladdr, uint8_t *macaddr);
 
 
-extern int i1905_dm_neighbor_changed(struct i1905_interface *iface,
+int i1905_dm_neighbor_changed(struct i1905_interface *iface,
 				     uint8_t *aladdr);
 
-extern int i1905_dm_neighbor_update(struct i1905_interface *iface,
+int i1905_dm_neighbor_update(struct i1905_interface *iface,
 				    uint8_t *aladdr, struct tlv *t);
 
 #endif /* I1905_H */

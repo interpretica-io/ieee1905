@@ -37,12 +37,13 @@
 #include "cmdu_ackq.h"
 #include "i1905_dm.h"
 #include "i1905.h"
-#include "i1905_extension.h"
 
 
 // TODO: combine following headers into one
 #include "1905_tlvs.h"
 #include "lldp_tlvs.h"
+
+#include "i1905_extension.h"
 
 
 #define CMDU_TYPE_1905_START	0x0001
@@ -358,13 +359,17 @@ static const cmdu_handler_t i1905ftable[] = {
 
 int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rxf)
 {
+	struct i1905_private *priv;
 	uint16_t type, mid;
 	uint8_t *src;
+	cmdu_res_t res;
 	int ret;
 
 
 	if (!rxf->cdata)
 		return -1;
+
+	priv = pif->i1905private;	//TODO: improve
 
 	type = buf_get_be16((uint8_t *)&rxf->cdata->hdr.type);
 	mid = buf_get_be16((uint8_t *)&rxf->cdata->hdr.mid);
@@ -372,6 +377,20 @@ int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rx
 
 	fprintf(stderr, "%s: from src " MACFMT ", type = %hu\n",
 			__func__, MAC2STR(src), type);
+
+
+	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);
+	switch (res) {
+	case CMDU_NOK:
+		break;
+	case CMDU_DROP:
+		break;
+	case CMDU_OK:
+		break;
+	default:
+		break;
+	}
+
 
 	if (type >= CMDU_TYPE_1905_END) {
 		fprintf(stderr, "%s: Unknown cmdu!\n", __func__);

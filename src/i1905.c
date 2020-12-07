@@ -83,6 +83,21 @@ const char *cmdu_type2str(uint16_t type)
 }
 
 
+static struct i1905_extmodule *i1905_lookup_extension(struct i1905_private *p,
+						      const char *name)
+{
+	struct i1905_extmodule *m;
+
+	list_for_each_entry(m, &p->extlist, list) {
+		if (!strncmp(m->name, name, strlen(m->name))) {
+			fprintf(stderr, "'%s' already registered\n", name);
+			return m;
+		}
+	}
+
+	return NULL;
+}
+
 static void i1905_load_extensions(struct i1905_private *p)
 {
 	struct i1905_extension_config *e;
@@ -90,6 +105,9 @@ static void i1905_load_extensions(struct i1905_private *p)
 
 	list_for_each_entry(e, &p->cfg.extlist, list) {
 		struct i1905_extmodule *mod = NULL;
+
+		if (i1905_lookup_extension(p, e->name))
+			continue;
 
 		fprintf(stderr, "load extension '%s'\n", e->name);
 		mod = i1905_load_extmodule(e->name);
@@ -100,51 +118,61 @@ static void i1905_load_extensions(struct i1905_private *p)
 
 int i1905_extension_register(struct i1905_private *p, char *name)
 {
+	struct i1905_extmodule *m;
 
-	//TODO
-	return 0;
+
+	if (i1905_lookup_extension(p, name))
+		return 0;
+
+	m = i1905_load_extmodule(name);
+	if (m) {
+		list_add_tail(&m->list, &p->extlist);
+		return 0;
+	}
+
+	return -1;
 }
 
 int i1905_extension_unregister(struct i1905_private *p, char *name)
 {
-	//TODO
-	return 0;
+	struct i1905_extmodule *m;
+
+
+	m = i1905_lookup_extension(p, name);
+	if (!m)
+		return -1;
+
+	return i1905_unload_extmodule(m);
 }
 
 int i1905_extension_start(struct i1905_private *p, char *name)
 {
 	struct i1905_extmodule *m;
-	int ret = -1;
 
-	list_for_each_entry(m, &p->extlist, list) {
-		if (strncmp(m->name, name, 127))
-			continue;
 
-		if (m->ops[EXTMODULE_START]) {
-			ret = m->ops[EXTMODULE_START](m->priv);
-			return ret;
-		}
-	}
+	m = i1905_lookup_extension(p, name);
+	if (!m)
+		return -1;
 
-	return ret;
+	if (m->paused && m->start)
+		return m->start(m->priv);
+
+	return 0;
 }
 
 int i1905_extension_stop(struct i1905_private *p, char *name)
 {
 	struct i1905_extmodule *m;
-	int ret = -1;
 
-	list_for_each_entry(m, &p->extlist, list) {
-		if (strncmp(m->name, name, 127))
-			continue;
 
-		if (m->ops[EXTMODULE_STOP]) {
-			ret = m->ops[EXTMODULE_STOP](m->priv);
-			return ret;
-		}
-	}
+	m = i1905_lookup_extension(p, name);
+	if (!m)
+		return -1;
 
-	return ret;
+	if (!m->paused && m->stop)
+		return m->stop(m->priv);
+
+	return 0;
 }
 
 int i1905_start(struct i1905_private *p)
@@ -671,7 +699,7 @@ static int i1905_init_interface(struct i1905_interface *n,
 	if (setup_priv)
 		ret = setup_priv(n);
 
-	return 0;
+	return ret;
 }
 
 struct i1905_interface *i1905_lookup_interface(struct i1905_private *p,
@@ -721,6 +749,8 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				iface->is_brif = true;
 				iface->brport = 0xffffffff;	//TODO
 				memcpy(iface->aladdr, cfg->macaddr, 6);
+				//TODO: improve following assignment
+				((struct i1905_interface_private *)iface->priv)->i1905private = p;
 				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr));
 
@@ -750,6 +780,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				iface->is_brif = false;
 				iface->brport = 0xffffffff;
 				memcpy(iface->aladdr, cfg->macaddr, 6);
+				((struct i1905_interface_private *)iface->priv)->i1905private = p;
 				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr));
 
@@ -1009,7 +1040,7 @@ int i1905_init(void **priv, void *cfg)
 		goto out_err;
 #endif
 
-	//i1905_load_extensions(p);
+	i1905_load_extensions(p);
 
 
 	timer_init(&p->hbtimer, heartbeat_timer_cb);
