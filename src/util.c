@@ -280,6 +280,102 @@ int br_get_iflist(const char *brname, int *num, char ifs[][16])
 	return 0;
 }
 
+extern int rtnl_link_bridge_add(struct nl_sock *sk, const char *name);
+
+int br_add(const char *brname)
+{
+	struct nl_sock *sk;
+	int ret = 0;
+
+	sk = nl_socket_alloc();
+	if (sk == NULL) {
+		ret = -errno;
+		return ret;
+	}
+
+	nl_connect(sk, NETLINK_ROUTE);
+	ret = rtnl_link_bridge_add(sk, brname);
+	nl_socket_free(sk);
+
+	return ret;
+}
+
+int br_del(const char *brname)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	int ret = 0;
+
+	sk = nl_socket_alloc();
+	if (sk == NULL) {
+		ret = -errno;
+		return ret;
+	}
+
+	nl_connect(sk, NETLINK_ROUTE);
+	ret = rtnl_link_get_kernel(sk, 0, brname, &link);
+	if (ret)
+		goto out;
+
+	rtnl_link_delete(sk, link);
+out:
+	nl_socket_free(sk);
+	return ret;
+}
+
+int br_addif(const char *brname, const char *ifname)
+{
+	struct rtnl_link *brlink, *link;
+	struct nl_sock *sk;
+	int ret = 0;
+
+
+	ret = if_openlink(brname, &sk, &brlink);
+	if (ret)
+		return -1;
+
+	ret = rtnl_link_get_kernel(sk, 0, ifname, &link);
+	if (ret)
+		goto out;
+
+	ret = rtnl_link_enslave(sk, brlink, link);
+	if (ret)
+		goto out;
+
+	rtnl_link_put(link);
+
+out:
+	if_closelink(sk, brlink);
+	return ret;
+}
+
+int br_delif(const char *brname, const char *ifname)
+{
+	struct rtnl_link *brlink, *link;
+	struct nl_sock *sk;
+	int ret = 0;
+
+
+	ret = if_openlink(brname, &sk, &brlink);
+	if (ret)
+		return -1;
+
+	ret = rtnl_link_get_kernel(sk, 0, ifname, &link);
+	if (ret)
+		goto out;
+
+	ret = rtnl_link_release(sk, link);
+	if (ret)
+		goto out;
+
+	rtnl_link_put(link);
+
+out:
+	if_closelink(sk, brlink);
+	return ret;
+}
+
+
 /* This function checks only if interface is of 802.11 type.
  * By default an interface is otherwise assumed to be 802.3 ethernet.
  * TODO: for PLD, MOCA etc.

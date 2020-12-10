@@ -39,8 +39,8 @@ extern int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
 extern int br_add(const char *brname);
 extern int br_del(const char *brname);
-extern int br_add_if(const char *brname, const char *ifname);
-extern int br_del_if(const char *brname, const char *ifname);
+extern int br_addif(const char *brname, const char *ifname);
+extern int br_delif(const char *brname, const char *ifname);
 extern int br_get_iflist(const char *brname, int *num, char ifs[][16]);
 
 
