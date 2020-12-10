@@ -24,7 +24,7 @@ struct cmdu_header {
 #define CMDU_SET_LAST_FRAGMENT(c)	(c)->hdr.flag |= 0x80
 #define CMDU_SET_RELAY_MCAST(c)		(c)->hdr.flag |= 0x40
 
-#define CMDU_DEFAULT_TIMEOUT		2000
+#define CMDU_DEFAULT_TIMEOUT		1000
 
 
 struct cmdu_linear {
@@ -32,6 +32,16 @@ struct cmdu_linear {
 	uint8_t data[];
 } __attribute__ ((packed));
 
+
+#define TLV_HLEN		3
+#define FRAG_DATA_SIZE_TLV	1492
+#define FRAG_DATA_SIZE		(FRAG_DATA_SIZE_TLV - TLV_HLEN)
+
+struct cmdu_frag {
+	uint8_t *data;
+	uint16_t len;
+	struct list_head list;
+};
 
 struct cmdu_buff {
 	uint8_t *head;
@@ -110,6 +120,7 @@ int cmdu_reserve(struct cmdu_buff *c, size_t s);
 int cmdu_expand(struct cmdu_buff *c, size_t newsize);
 int cmdu_send(struct cmdu_buff *c);
 
+struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen);
 
 const char *cmdu_type2str(uint16_t type);
 
