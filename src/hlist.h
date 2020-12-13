@@ -52,7 +52,7 @@ static inline void hlist_del(struct hlist_node *n, struct hlist_head *h)
 	struct hlist_node *p;
 
 	if (h->first == n) {
-		h->first = NULL;
+		h->first = n->next;
 		n->next = NULL;
 		return;
 	}
