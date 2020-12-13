@@ -6,7 +6,11 @@
 
 #include <stdint.h>
 #include <pthread.h>
+#include <sys/time.h>
 #include <libubox/list.h>
+
+#include "bufutil.h"
+#include "hlist.h"
 
 
 struct cmdu_header {
@@ -49,6 +53,7 @@ struct cmdu_buff {
 	uint8_t *tail;
 	uint8_t *end;
 	uint8_t dev_macaddr[6];
+	uint8_t origin[6];
 	uint16_t datalen;
 	uint16_t len;
 	struct cmdu_linear *cdata;
@@ -92,6 +97,28 @@ void tlv_free_linear(struct tlv *t);
 struct cmdu_buff *cmdu_alloc(int size);
 struct cmdu_buff *cmdu_alloc_default(void);
 void cmdu_free(struct cmdu_buff *c);
+
+static inline uint16_t cmdu_get_type(struct cmdu_buff *c)
+{
+	return (c && c->cdata) ?
+		buf_get_be16((uint8_t *)&c->cdata->hdr.type) : 0xffff;
+}
+
+static inline uint16_t cmdu_get_mid(struct cmdu_buff *c)
+{
+	return (c && c->cdata) ?
+		buf_get_be16((uint8_t *)&c->cdata->hdr.mid) : 0xffff;
+}
+
+static inline uint8_t cmdu_get_fid(struct cmdu_buff *c)
+{
+	return (c && c->cdata) ? c->cdata->hdr.fid : 0xff;
+}
+
+static inline uint8_t *cmdu_get_origin(struct cmdu_buff *c)
+{
+	return c ? c->origin : NULL;
+}
 
 int cmdu_size(struct cmdu_buff *c);
 uint16_t cmdu_get_next_mid(void);
@@ -147,5 +174,43 @@ extern void cmdu_queue_signal(struct cmdu_queue *q);
 extern void cmdu_enqueue(struct cmdu_queue *q, struct cmdu_buff *c);
 extern struct cmdu_buff *cmdu_dequeue(struct cmdu_queue *q);
 
+
+struct cmdu_frag_rx {
+	struct cmdu_buff *cmdu;
+	uint16_t type;
+	uint16_t mid;
+	uint8_t fid;
+	bool last_frag;
+	uint8_t origin[6];
+	struct cmdu_frag_rx *next, *last;
+	uint32_t tlen;
+	uint16_t numfrags;
+	struct hlist_node hlist;
+	uint32_t ageing_time;    /* in msecs */
+	struct timeval ageing_tmo;
+};
+
+#ifndef MAC_ADDR_HASH
+#define MAC_ADDR_HASH(_a)	(_a[0] ^ _a[1] ^ _a[2] ^ _a[3] ^ _a[4] ^ _a[5])
+#endif
+
+#define NUM_FRAGMENTS	128
+
+// TODO: improve func
+#define cmdu_frag_hash(t, m, o)		\
+		((MAC_ADDR_HASH(o) ^ (t) ^ (m)) & (NUM_FRAGMENTS - 1))
+
+struct cmdufrag_queue {
+	pthread_mutex_t qlock;
+	struct hlist_head table[NUM_FRAGMENTS];
+	int pending_cnt;
+	atimer_t ageing_timer;
+	struct timeval next_tmo;
+};
+
+int cmdufrag_queue_init(void *rxfq);
+int cmdufrag_queue_destroy(void *rxfq);
+int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *frag, uint32_t timeout);
+struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag);
 
 #endif /* CMDU_H */

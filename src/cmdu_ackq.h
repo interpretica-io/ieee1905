@@ -17,7 +17,11 @@
 #include "hlist.h"
 
 #define CMDU_BACKLOG_MAX	128
+
+#ifndef MAC_ADDR_HASH
 #define MAC_ADDR_HASH(a)	(a[0] ^ a[1] ^ a[2] ^ a[3] ^ a[4] ^ a[5])
+#endif
+
 // TODO: improve hash func
 #define cmdu_ackq_hash(t, m, o)		\
 	((MAC_ADDR_HASH(o) ^ (t) ^ (m)) & (CMDU_BACKLOG_MAX - 1))

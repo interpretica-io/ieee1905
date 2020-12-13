@@ -4,7 +4,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <dlfcn.h>
+#include <sys/time.h>
 
+#include "timer.h"
 #include "bufutil.h"
 #include "cmdu.h"
 #include "1905_tlvs.h"

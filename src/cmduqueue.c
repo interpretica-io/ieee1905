@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <pthread.h>
 
+#include "timer.h"
+#include "bufutil.h"
 #include "cmdu.h"
 
 int cmdu_queue_init(struct cmdu_queue *q)

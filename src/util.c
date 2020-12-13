@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
+#include <sys/time.h>
 #include <netlink/genl/genl.h>
 #include <netlink/genl/ctrl.h>
 #include <netlink/route/link.h>
@@ -22,7 +23,26 @@
 
 #include "util.h"
 
-/* TODO: move following two functions to separate file */
+/* TODO: move following three functions to separate file */
+int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res)
+{
+	if (res) {
+		struct timeval t = { 0 };
+
+		if (msecs > 1000) {
+			t.tv_sec += msecs / 1000;
+			t.tv_usec = (msecs % 1000) * 1000;
+		} else {
+			t.tv_usec = msecs * 1000;
+		}
+
+		timeradd(a, &t, res);
+		return 0;
+	}
+
+	return -1;
+}
+
 void get_random_bytes(int num, uint8_t *buf)
 {
 	unsigned int seed = (unsigned int)time(NULL);

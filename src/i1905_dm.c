@@ -26,6 +26,7 @@
 #include <easy/easy.h>
 
 
+#include "timer.h"
 #include "util.h"
 #include "bufutil.h"
 #include "cmdu.h"

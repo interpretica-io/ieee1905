@@ -28,6 +28,7 @@ struct i1905_interface_private {
 	struct uloop_fd uloop_1905;
 	struct uloop_fd uloop_lldp;
 	struct cmdu_queue rxqueue;
+	struct cmdufrag_queue rxfrag_queue;
 	struct worker rxwork;
 	struct cmdu_ackq txack_q;
 	void *i1905private;

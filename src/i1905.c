@@ -494,9 +494,24 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		rxf->datalen = res - eth_hdrsize - sizeof(struct cmdu_header);
 		rxf->tail = rxf->data + rxf->datalen;
 		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+		memcpy(rxf->origin, rxf->head + 6, 6);
 
-		cmdu_enqueue(&pif->rxqueue, rxf);
-		cmdu_queue_signal(&pif->rxqueue);
+		if (!IS_CMDU_LAST_FRAGMENT(rxf->cdata)) {
+			cmdufrag_queue_enqueue(&pif->rxfrag_queue, rxf, 1000);
+		} else {
+			if (rxf->cdata->hdr.fid == 0) {
+				cmdu_enqueue(&pif->rxqueue, rxf);
+			} else {
+				struct cmdu_buff *rxff;
+
+				cmdufrag_queue_enqueue(&pif->rxfrag_queue, rxf, 1000);
+				rxff = cmdu_defrag(&pif->rxfrag_queue, rxf);
+				if (rxff)
+					cmdu_enqueue(&pif->rxqueue, rxf);
+			}
+
+			cmdu_queue_signal(&pif->rxqueue);
+		}
 	}
 }
 
@@ -607,6 +622,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		rxf->datalen = res - eth_hdrsize;
 		rxf->tail = rxf->data + rxf->datalen;
 		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+		memcpy(rxf->origin, rxf->head + 6, 6);
 
 		cmdu_enqueue(&pif->rxqueue, rxf);
 		cmdu_queue_signal(&pif->rxqueue);
@@ -687,6 +703,7 @@ static int i1905_setup_interface_priv(struct i1905_interface *n)
 	p->sock_lldp = -1;
 
 	cmdu_queue_init(&p->rxqueue);
+	cmdufrag_queue_init(&p->rxfrag_queue);
 
 	fprintf(stderr, "%s: starting rx worker...\n", __func__);
 	p->rxwork.data = p;
