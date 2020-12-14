@@ -266,6 +266,43 @@ int if_isbridge(const char *ifname)
 	return 0;
 }
 
+extern int rtnl_link_is_bridge(struct rtnl_link *link);
+
+/* Returns 0 if not; else ifindex of master interface.
+ * On error, returns -1.
+ */
+int if_isbridge_interface(const char *ifname)
+{
+	struct rtnl_link *link, *mlink;
+	struct nl_sock *sk;
+	int ret = 0;
+	int mifindex;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	mifindex = rtnl_link_get_master(link);
+	if (!mifindex)
+		goto out;
+
+	ret = rtnl_link_get_kernel(sk, mifindex, NULL, &mlink);
+	if (ret)
+		goto out;
+
+	/* if (!strncmp(rtnl_link_get_type(mlink), "bridge", 6)) */
+
+	ret = rtnl_link_is_bridge(mlink);
+	if (ret == 1)
+		ret = mifindex;
+
+	rtnl_link_put(mlink);
+
+out:
+	if_closelink(sk, link);
+	return ret;
+}
+
 int br_get_iflist(const char *brname, int *num, char ifs[][16])
 {
 	char path[512] = { 0 };
