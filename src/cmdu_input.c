@@ -46,8 +46,8 @@
 #include "i1905_extension.h"
 
 
-#define CMDU_TYPE_1905_START	0x0001
-#define CMDU_TYPE_1905_END	0x0009
+#define CMDU_TYPE_1905_START	0x0000
+#define CMDU_TYPE_1905_END	0x0012
 
 
 int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
@@ -134,7 +134,162 @@ int i1905_handle_topology_notification(struct i1905_interface_private *pif,
 int i1905_handle_topology_query(struct i1905_interface_private *pif,
 				struct cmdu_buff *rxf)
 {
-	//TODO
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_interface *ifs;
+	struct cmdu_buff *resp;
+	struct tlv_device_info *devinfo;
+	struct tlv_device_bridge_caps *brcaps;
+	struct tlv_non1905_neighbor *non1905;
+	struct tlv_1905neighbor *nbrs;
+	struct i1905_device *rdev = NULL;
+	struct tlv *t;
+	int ret = 0;
+	int i = 0;
+
+
+	fprintf(stderr, "%s >>>>>>>>>>>>>>>>>>>>>>>>\n", __func__);
+
+	resp = cmdu_alloc_default();
+	if (!resp) {
+		fprintf(stderr, "-ENOMEM\n");
+		return -1;
+	}
+
+	resp->cdata = (struct cmdu_linear *)(resp->head + 18);
+	cmdu_set_type(resp, CMDU_TYPE_TOPOLOGY_RESPONSE);
+	cmdu_set_mid(resp, cmdu_get_mid(rxf));
+	CMDU_SET_LAST_FRAGMENT(resp->cdata);
+
+	resp->data = (uint8_t *)(resp->cdata + 1);
+	resp->tail = resp->data;
+
+	t = tlv_alloc(256);
+	if (!t) {
+		cmdu_free(resp);
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_DEVICE_INFORMATION_TYPE;
+	t->len = sizeof(*devinfo);
+	devinfo = (struct tlv_device_info *)t->data;
+	memcpy(devinfo->aladdr, iface->aladdr, 6);
+	i = 0;
+	list_for_each_entry(ifs, &self->iflist, list) {
+		memcpy(devinfo->interface[i].macaddr, ifs->macaddr, 6);
+		buf_put_be16((uint8_t *)&devinfo->interface[i].mediatype, ifs->media);
+		if (devinfo->interface[i].sizeof_mediainfo)
+			memcpy(devinfo->interface[i].mediainfo, ifs->mediainfo, devinfo->interface[i].sizeof_mediainfo);
+
+		t->len += sizeof(struct local_interface) + devinfo->interface[i].sizeof_mediainfo;
+		i++;
+	}
+	devinfo->num_interface = i;
+
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+	tlv_free_linear(t);
+
+
+	/* append bridge-caps, if present */
+	if (iface->is_brif) {
+		int bridx;
+
+
+		t = tlv_alloc(128);
+		if (!t) {
+			cmdu_free(resp);
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		bridx = if_isbridge_interface(iface->ifname);
+		if (bridx > 0) {
+			char brname[16] = {0};
+			char brifs[32][16] = {0};
+			int n = 32;
+			struct device_bridge_tuple *tuple;
+
+
+			if_indextoname(bridx, brname);
+			ret = br_get_iflist(brname, &n, brifs);
+			if (ret)
+				goto next_tlv;
+
+			t->type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES;
+			t->len = sizeof(*brcaps) + sizeof(*tuple);
+			brcaps = (struct tlv_device_bridge_caps *)t->data;
+			brcaps->num_tuples = 1;
+			tuple = brcaps->tuple;
+			tuple->num_macaddrs = n;
+			for (i = 0; i < n; i++) {
+				uint8_t macaddr[6] = {0};
+
+				if_gethwaddr(brifs[i], macaddr);
+				memcpy(tuple->addr[i].macaddr, macaddr, 6);
+				t->len += 6;
+			}
+			ret = cmdu_put_tlv(resp, t);
+			if (ret) {
+				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				cmdu_free(resp);
+				tlv_free_linear(t);
+				return -1;
+			}
+		}
+
+		tlv_free_linear(t);
+	}
+
+
+next_tlv:
+	//TODO: non1905 nbrs tlv
+
+	/* append 1905 neighbors */
+	t = tlv_alloc(256);
+	if (!t) {
+		cmdu_free(resp);
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_NEIGHBOR_DEVICE_LIST;
+	t->len = sizeof(*nbrs);
+	nbrs = (struct tlv_1905neighbor *)t->data;
+	memcpy(nbrs->local_macaddr, iface->macaddr, 6);
+	//nbrs->num_1905nbrs = self->topology.num_devices;
+
+	i = 0;
+	list_for_each_entry(rdev, &self->topology.devlist, list) {
+		struct i1905_neighbor *nbr = &nbrs->nbr[i++];
+
+		t->len += sizeof(*nbr);
+		memcpy(nbr->aladdr, rdev->aladdr, 6);
+		nbr->has_bridge = rdev->num_brtuple ? 0x8 : 0;
+	}
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+	tlv_free_linear(t);
+
+	cmdu_put_eom(resp);
+
+	ret = i1905_send_cmdu(pif, rxf->origin, iface->aladdr,
+			      ETHERTYPE_1905, resp);
+	if (ret) {
+		fprintf(stderr, "Error sending TOPOLOGY_RESPONSE\n");
+	}
+
 	return 0;
 }
 
@@ -353,7 +508,7 @@ static const cmdu_handler_t i1905ftable[] = {
 	[0x0f] = i1905_handle_interface_power_request,
 	[0x10] = i1905_handle_interface_power_response,
 	[0x11] = i1905_handle_generic_phy_query,
-	[0x11] = i1905_handle_generic_phy_response,
+	[0x12] = i1905_handle_generic_phy_response,
 };
 
 
@@ -366,8 +521,10 @@ int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rx
 	int ret;
 
 
-	if (!rxf->cdata)
+	if (!rxf->cdata) {
+		cmdu_free(rxf);
 		return -1;
+	}
 
 	priv = pif->i1905private;	//TODO: improve
 
