@@ -25,7 +25,7 @@ int if_getoperstate(const char *ifname, ifopstatus_t *opstatus);
 int if_setoperstate(const char *ifname, ifopstatus_t opstatus);
 int if_isloopback(const char *ifname);
 int if_isbridge(const char *ifname);
-int if_isbridge_interface(const char *ifname)
+int if_isbridge_interface(const char *ifname);
 
 
 enum if_mediatype {
@@ -45,6 +45,9 @@ int br_delif(const char *brname, const char *ifname);
 int br_get_iflist(const char *brname, int *num, char ifs[][16]);
 
 
+int macvlan_addif(const char *ifname, const char *ifnew, uint8_t *macaddr,
+		  const char *mode);
+int macvlan_delif(const char *ifname);
 
 #define MACFMT		"%02x:%02x:%02x:%02x:%02x:%02x"
 #define MAC2STR(_m)	(_m)[0], (_m)[1], (_m)[2], (_m)[3], (_m)[4], (_m)[5]

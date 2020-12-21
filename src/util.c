@@ -19,7 +19,8 @@
 #include <netlink/genl/genl.h>
 #include <netlink/genl/ctrl.h>
 #include <netlink/route/link.h>
-
+#include <netlink/route/link/bridge.h>
+#include <netlink/route/link/macvlan.h>
 
 #include "util.h"
 
@@ -266,8 +267,6 @@ int if_isbridge(const char *ifname)
 	return 0;
 }
 
-extern int rtnl_link_is_bridge(struct rtnl_link *link);
-
 /* Returns 0 if not; else ifindex of master interface.
  * On error, returns -1.
  */
@@ -327,7 +326,7 @@ int br_get_iflist(const char *brname, int *num, char ifs[][16])
 
 
 			printf("%s\n", namelist[i]->d_name);
-			snprintf(ifs[*num], 15, "%s", namelist[i]->d_name);
+			snprintf(ifs[*num], 16, "%s", namelist[i]->d_name);
 			*num += 1;
 			free(namelist[i]);
 		}
@@ -336,8 +335,6 @@ int br_get_iflist(const char *brname, int *num, char ifs[][16])
 
 	return 0;
 }
-
-extern int rtnl_link_bridge_add(struct nl_sock *sk, const char *name);
 
 int br_add(const char *brname)
 {
@@ -431,6 +428,85 @@ out:
 	if_closelink(sk, brlink);
 	return ret;
 }
+
+int macvlan_addif(const char *ifname, const char *ifnew, uint8_t *macaddr,
+		  const char *mode)
+{
+	struct rtnl_link *link;
+	struct nl_addr* addr;
+	struct nl_sock *sk;
+	int mifindex;
+	int ret = 0;
+
+
+	if (!macaddr)
+		return -1;
+
+	sk = nl_socket_alloc();
+	if (sk == NULL) {
+		ret = -errno;
+		return ret;
+	}
+
+	nl_connect(sk, NETLINK_ROUTE);
+	mifindex = if_nametoindex(ifname);
+	if (!mifindex) {
+		ret = -errno;
+		goto out_ret;
+	}
+
+	link = rtnl_link_macvlan_alloc();
+	if (!link)
+		goto out_ret;
+
+	if (ifnew)
+		rtnl_link_set_name(link, ifnew);
+
+	rtnl_link_set_link(link, mifindex);
+	addr = nl_addr_build(AF_LLC, macaddr, 6);
+	rtnl_link_set_addr(link, addr);
+	nl_addr_put(addr);
+
+	ret = rtnl_link_macvlan_set_mode(link, mode == NULL ?
+					rtnl_link_macvlan_str2mode("bridge") :
+					rtnl_link_macvlan_str2mode(mode));
+
+	if (ret)
+		goto out;
+
+	ret = rtnl_link_add(sk, link, NLM_F_CREATE);
+
+out:
+	rtnl_link_put(link);
+out_ret:
+	nl_socket_free(sk);
+
+	return ret;
+}
+
+int macvlan_delif(const char *ifname)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	int ret = 0;
+
+	sk = nl_socket_alloc();
+	if (sk == NULL) {
+		ret = -errno;
+		return ret;
+	}
+
+	nl_connect(sk, NETLINK_ROUTE);
+	ret = rtnl_link_get_kernel(sk, 0, ifname, &link);
+	if (ret)
+		goto out;
+
+	rtnl_link_delete(sk, link);
+out:
+	nl_socket_free(sk);
+	return ret;
+}
+
 
 
 /* This function checks only if interface is of 802.11 type.
