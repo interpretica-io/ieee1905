@@ -8,6 +8,10 @@
 #include <stdint.h>
 
 
+#define ETHERTYPE_1905		0x893a
+#define ETHERTYPE_LLDP		0x88cc
+
+
 /* 1905 CMDU types */
 #define CMDU_TYPE_TOPOLOGY_DISCOVERY               0x0000
 #define CMDU_TYPE_TOPOLOGY_NOTIFICATION            0x0001
@@ -200,7 +204,7 @@ struct i1905_neighbor {
 /* TLV: 1905 neighbor devices */
 struct tlv_1905neighbor {
 	uint8_t local_macaddr[6];
-	uint8_t num_1905nbrs;
+	//uint8_t num_1905nbrs;
 	struct i1905_neighbor nbr[];
 } __attribute__((packed));
 

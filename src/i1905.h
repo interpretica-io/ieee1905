@@ -66,6 +66,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,
 			 uint16_t *mid, uint8_t *data, int datalen);
 
+int i1905_send_cmdu(struct i1905_interface_private *ifp,
+		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
+		    struct cmdu_buff *frm);
 
 int i1905_process_cmdu(struct i1905_interface_private *pif,
 			      struct cmdu_buff *rxf);
@@ -83,7 +86,7 @@ struct i1905_extmodule *i1905_load_extmodule(const char *name);
 int i1905_unload_extmodule(struct i1905_extmodule *mod);
 
 struct i1905_dm *i1905_dm_get();
-int i1905_dm_init(struct i1905_dm *dm);
+int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg);
 int i1905_dm_free(struct i1905_dm *dm);
 
 int i1905_dm_neighbor_discovered(struct i1905_interface *iface,

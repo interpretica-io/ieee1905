@@ -43,8 +43,6 @@
 #include "lldp_tlvs.h"
 
 
-#define ETHERTYPE_1905		0x893a
-#define ETHERTYPE_LLDP		0x88cc
 
 uint8_t MCAST_1905[] = "\x01\x80\xC2\x00\x00\x13";
 uint8_t MCAST_LLDP[] = "\x01\x80\xC2\x00\x00\x0E";
@@ -222,7 +220,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 	if (!n)
 		return NULL;
 
-	snprintf(n->ifname, 15, "%s", ifname);
+	snprintf(n->ifname, 16, "%s", ifname);
 	n->ifindex = if_nametoindex(ifname);
 	if_gethwaddr(ifname, n->macaddr);
 	if_getflags(ifname, &n->ifstatus);
@@ -478,11 +476,11 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(pif->sock_1905, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
-			fprintf(stderr, "1905 recv error\n");
+			//fprintf(stderr, "1905 recv error\n");
 			break;
 		}
 
-		bufprintf(rxf->head, res, "Received data");
+		bufprintf(rxf->head, res, "Received 1905 CMDU");
 
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
 			/* vlan tagged */
@@ -606,7 +604,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(pif->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
-			fprintf(stderr, "lldp recv error\n");
+			//fprintf(stderr, "lldp recv error\n");
 			break;
 		}
 
@@ -824,7 +822,7 @@ static int i1905_init_al(struct i1905_private *p)
 {
 	int ret;
 
-	i1905_dm_init(&p->dm);
+	i1905_dm_init(&p->dm, &p->cfg);
 
 	ret = i1905_init_interfaces(p);
 	if (ret)
@@ -954,8 +952,9 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 		}
 
 		frm->cdata = (struct cmdu_linear *)(frm->head + 18);
-		frm->cdata->hdr.type = CMDU_TYPE_TOPOLOGY_DISCOVERY;
-		frm->cdata->hdr.mid = cmdu_get_next_mid();
+		cmdu_set_type(frm, CMDU_TYPE_TOPOLOGY_DISCOVERY);
+		cmdu_set_mid(frm, cmdu_get_next_mid());
+		CMDU_SET_LAST_FRAGMENT(frm->cdata);
 
 		frm->data = (uint8_t *)(frm->cdata + 1);
 		frm->tail = frm->data;
@@ -996,12 +995,13 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 			return -1;
 		}
 
+		cmdu_put_eom(frm);
+
 		ret = i1905_send_cmdu(iface->priv, MCAST_1905, iface->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");
 		}
-
 
 		tlv_free_linear(t);
 		cmdu_free(frm);

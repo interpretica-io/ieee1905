@@ -30,6 +30,7 @@
 #include "util.h"
 #include "bufutil.h"
 #include "cmdu.h"
+#include "config.h"
 #include "i1905_dm.h"
 
 #include "1905_tlvs.h"
@@ -127,10 +128,10 @@ struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *
 
 	list_for_each_entry(rif, &rdev->iflist, list) {
 		if (hwaddr_equal(rif->macaddr, ifmacaddr))
-			break;
+			return rif;
 	}
 
-	return rif;
+	return NULL;
 }
 
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
@@ -143,10 +144,10 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
 		if (hwaddr_equal(rdev->aladdr, aladdr))
-			break;
+			return rdev;
 	}
 
-	return rdev;
+	return NULL;
 }
 
 
@@ -196,6 +197,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 	struct tlv_1905neighbor *nbr =
 				(struct tlv_1905neighbor *)t->data;
 	struct i1905_interface *rif;
+	uint16_t remlen = tlv_length(t);
 	int j;
 
 
@@ -217,7 +219,10 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 	/* XXX: quickest way is to replace old nbrlist with this one */
 	list_flush(&rif->nbrlist, struct i1905_net_neighbor, list);
 
-	for (j = 0; j < nbr->num_1905nbrs; j++) {
+	remlen -= 12;	/* local_macaddr, aladdr */
+	j = 0;
+
+	while (remlen > 0) {
 		struct i1905_net_neighbor *rdev_nbr = NULL;
 
 		rdev_nbr = i1905_dm_neighbor_nbr_create();
@@ -226,6 +231,8 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 			rdev_nbr->br_present = nbr->nbr[j].has_bridge;
 			list_add_tail(&rdev_nbr->list, &rif->nbrlist);
 		}
+		remlen -= sizeof(struct i1905_neighbor);
+		j++;
 	}
 
 	return 0;
@@ -383,6 +390,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 		memcpy(rdev->aladdr, aladdr, 6);
 		list_add_tail(&rdev->list, &self->topology.devlist);
+		fprintf(stderr, "%s: New neighbor " MACFMT " discovered.\n",
+			__func__, MAC2STR(aladdr));
 	}
 
 	//TODO: update timestamp of rdev
@@ -446,12 +455,14 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 	return 0;
 }
 
-int i1905_dm_init(struct i1905_dm *dm)
+int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 {
 	struct i1905_selfdevice *self = &dm->self;
 
 	memset(self, 0, sizeof(*self));
 
+	self->enabled = true;
+	memcpy(self->aladdr, cfg->macaddr, 6);
 	self->version = I1905_VERSION_DOT_1A;
 	self->regband = I1905_REGISTRAR_NONE;
 	self->num_interface = 0;
