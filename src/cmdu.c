@@ -141,7 +141,6 @@ struct cmdu_buff *cmdu_alloc(int size)
 	if (!p)
 		return NULL;
 
-	fprintf(stderr, "%s: %d\n", __func__, __LINE__);
 	n = (struct cmdu_buff *)p;
 	n->head = (uint8_t *)(n + 1) + CMDU_RESERVE_HEADSPACE;
 	n->end = n->head + size;
@@ -306,6 +305,11 @@ int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len)
 	c->datalen += len;
 
 	return 0;
+}
+
+int cmdu_put_eom(struct cmdu_buff *c)
+{
+	return cmdu_put(c, "\x00\x00\x00", 3);
 }
 
 int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],

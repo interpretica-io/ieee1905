@@ -98,16 +98,34 @@ struct cmdu_buff *cmdu_alloc(int size);
 struct cmdu_buff *cmdu_alloc_default(void);
 void cmdu_free(struct cmdu_buff *c);
 
+static inline void cmdu_set_type(struct cmdu_buff *c, uint16_t type)
+{
+	if (c && c->cdata)
+		buf_put_be16((uint8_t *)&c->cdata->hdr.type, type);
+}
+
 static inline uint16_t cmdu_get_type(struct cmdu_buff *c)
 {
 	return (c && c->cdata) ?
 		buf_get_be16((uint8_t *)&c->cdata->hdr.type) : 0xffff;
 }
 
+static inline void cmdu_set_mid(struct cmdu_buff *c, uint16_t mid)
+{
+	if (c && c->cdata)
+		buf_put_be16((uint8_t *)&c->cdata->hdr.mid, mid);
+}
+
 static inline uint16_t cmdu_get_mid(struct cmdu_buff *c)
 {
 	return (c && c->cdata) ?
 		buf_get_be16((uint8_t *)&c->cdata->hdr.mid) : 0xffff;
+}
+
+static inline void cmdu_set_fid(struct cmdu_buff *c, uint8_t fid)
+{
+	if (c && c->cdata)
+		c->cdata->hdr.fid = fid;
 }
 
 static inline uint8_t cmdu_get_fid(struct cmdu_buff *c)
@@ -140,6 +158,7 @@ int cmdu_copy_tlvs(struct cmdu_buff *c, struct tlv *tv[], int tv_arrsize);
 
 int cmdu_put_tlv(struct cmdu_buff *c, struct tlv *t);
 int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len);
+int cmdu_put_eom(struct cmdu_buff *c);
 
 struct tlv *cmdu_get_tlv(struct cmdu_buff *c, uint8_t tlv_type);
 struct tlv *cmdu_peek_tlv(struct cmdu_buff *c, uint8_t tlv_type);
