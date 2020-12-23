@@ -315,6 +315,34 @@ out:
 	return 0;
 }
 
+int if_getstats(const char *ifname, struct if_stats *s)
+{
+	struct rtnl_link *link;
+	struct nl_sock *sk;
+	int ret;
+
+	if (!s)
+		return -1;
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	s->rx_packets = rtnl_link_get_stat(link, RTNL_LINK_RX_PACKETS);
+	s->tx_packets = rtnl_link_get_stat(link, RTNL_LINK_TX_PACKETS);
+	s->rx_bytes = rtnl_link_get_stat(link, RTNL_LINK_RX_BYTES);
+	s->tx_bytes = rtnl_link_get_stat(link, RTNL_LINK_TX_BYTES);
+	s->rx_errors = rtnl_link_get_stat(link, RTNL_LINK_RX_ERRORS);
+	s->tx_errors = rtnl_link_get_stat(link, RTNL_LINK_TX_ERRORS);
+	s->rx_dropped = rtnl_link_get_stat(link, RTNL_LINK_RX_DROPPED);
+	s->tx_dropped = rtnl_link_get_stat(link, RTNL_LINK_TX_DROPPED);
+	s->rx_errors_crc = rtnl_link_get_stat(link, RTNL_LINK_RX_CRC_ERR);
+
+	if_closelink(sk, link);
+
+	return 0;
+}
+
 int if_isbridge(const char *ifname)
 {
 	DIR *dir;

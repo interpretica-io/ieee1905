@@ -28,6 +28,19 @@ int if_isloopback(const char *ifname);
 int if_isbridge(const char *ifname);
 int if_isbridge_interface(const char *ifname);
 
+struct if_stats {
+	uint64_t rx_packets;
+	uint64_t tx_packets;
+	uint64_t rx_bytes;
+	uint64_t tx_bytes;
+	uint64_t rx_errors;
+	uint64_t tx_errors;
+	uint64_t rx_dropped;
+	uint64_t tx_dropped;
+	uint64_t rx_errors_crc;
+};
+
+int if_getstats(const char *ifname, struct if_stats *s);
 
 struct ip_address {
 	int family;	/* AF_INET or AF_INET6 */
