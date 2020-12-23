@@ -150,10 +150,11 @@ struct i1905_fwdtable {
 };
 
 
-struct i1905_iflink {
-	uint8_t nbr_macaddr[6];
+//struct i1905_iflink {
+struct i1905_neighbor_interface {
+	uint8_t nbr_macaddr[6];		/* InterfaceId of nbr */
 	uint8_t nbr_aladdr[6];
-	enum i1905_mediatype media;
+	enum i1905_mediatype media;	/* from nbr's Topology response */
 	struct i1905_genphy genphy;
 	struct i1905_metric metric;
 };
@@ -182,12 +183,15 @@ struct i1905_interface {
 	uint32_t num_vendor;
 	struct list_head vendorlist;	/* list of vendor properties */
 
-	uint32_t num_links;
-	struct list_head iflinklist;	/* list of interface links */
+	uint32_t num_ipaddrs;
+	struct ip_address *ipaddrs;
+
+	//uint32_t num_links;
+	//struct list_head iflinklist;	/* i1905_iflink (or i1905_neighbor_interface) */
 
 
 	struct list_head non1905_nbrlist; // XXX: moved from device due to TLV
-	struct list_head nbrlist;       /* TODO: needed ? */
+	struct list_head nbrlist;       /* list of i1905_neighbor_interface */
 
 	struct list_head list;
 	void *priv;			/* interface private data */
@@ -263,7 +267,7 @@ struct i1905_device {
 	struct list_head ipv6list;	/* list of i1905_ipv6 */
 	struct list_head vendorlist;	/* list of i1905_vendor_info */
 	struct list_head iflist;	/* list of i1905_interface */
-	//struct list_head non1905_nbrlist;
+	struct list_head non1905_nbrlist;
 	struct list_head nbrlist;       /* list of struct i1905_net_neighbor */
 	struct list_head l2_nbrlist;
 	struct list_head brlist;	/* list of i1905_bridge_tuple */

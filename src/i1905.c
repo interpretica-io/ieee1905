@@ -321,9 +321,9 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 	//n->genphy.	// TODO
 
 	INIT_LIST_HEAD(&n->vendorlist);
-	INIT_LIST_HEAD(&n->nbrlist);
+	INIT_LIST_HEAD(&n->nbrlist);		/* interface.link[] */
 	INIT_LIST_HEAD(&n->non1905_nbrlist);
-	INIT_LIST_HEAD(&n->iflinklist);
+	//INIT_LIST_HEAD(&n->iflinklist);	/* list of 1905 nbr devices */
 
 	n->priv = (void *)(n + 1);
 
@@ -690,6 +690,20 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	return 0;
 }
 
+static int i1905_create_al_interface(struct i1905_private *p)
+{
+	//TODO
+
+	return 0;
+}
+
+static int i1905_destroy_al_interface(struct i1905_private *p)
+{
+	//TODO
+
+	return 0;
+}
+
 static int i1905_setup_interface_priv(struct i1905_interface *n)
 {
 	struct i1905_interface_private *p =
@@ -811,11 +825,39 @@ static int i1905_init_interfaces(struct i1905_private *p)
 
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
+
+				if (!p->al_ifindex) {
+					int res;
+					uint32_t ifflags = 0;
+
+					res = macvlan_addif(f->ifname,
+							    p->al_ifname,
+							    cfg->macaddr,
+							    NULL);
+					if (!res) {
+						p->al_ifindex = if_nametoindex(p->al_ifname);
+						fprintf(stderr, "Bringing up AL interface ifindex = %d\n",
+							p->al_ifindex);
+						res = if_setflags(p->al_ifname, IFF_UP);
+						if (res) {
+							fprintf(stderr, "Failed to bring up al-interface!!!!!\n");
+						}
+					}
+				}
 			}
 		}
 	}
 
 	return 0;
+}
+
+static void i1905_periodic_refresh_self(atimer_t *t)
+{
+	struct i1905_private *p = container_of(t, struct i1905_private, refreshtimer);
+
+	i1905_dm_refresh_self(p);
+
+	timer_set(t, 5000);
 }
 
 static int i1905_init_al(struct i1905_private *p)
@@ -828,9 +870,9 @@ static int i1905_init_al(struct i1905_private *p)
 	if (ret)
 		return -1;
 
-	//ret = i1905_dm_refresh_self(p);
+	i1905_periodic_refresh_self(&p->refreshtimer);
 
-	return ret;
+	return 0;
 }
 
 void heartbeat_timer_cb(atimer_t *t)
@@ -1035,6 +1077,7 @@ int i1905_init(void **priv, void *cfg)
 
 
 	INIT_LIST_HEAD(&p->extlist);
+	sprintf(p->al_ifname, "%s", "i1905");	//TODO:
 
 	p->ctx = ubus_connect(NULL);
 	if (!p->ctx) {
@@ -1072,6 +1115,7 @@ int i1905_init(void **priv, void *cfg)
 
 	timer_init(&p->hbtimer, heartbeat_timer_cb);
 	timer_init(&p->topotimer, topology_timer_cb);
+	timer_init(&p->refreshtimer, i1905_periodic_refresh_self);
 
 	timer_set(&p->hbtimer, 1000);
 	timer_set(&p->topotimer, 1500);

@@ -92,7 +92,7 @@ struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 	INIT_LIST_HEAD(&rif->vendorlist);
 	INIT_LIST_HEAD(&rif->nbrlist);
 	INIT_LIST_HEAD(&rif->non1905_nbrlist);
-	INIT_LIST_HEAD(&rif->iflinklist);
+	//INIT_LIST_HEAD(&rif->iflinklist);
 
 	return rif;
 }
@@ -149,9 +149,6 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 
 	return NULL;
 }
-
-
-
 
 int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct tlv *t)
 {

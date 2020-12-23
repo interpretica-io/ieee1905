@@ -390,7 +390,43 @@ int i1905_handle_vendor_request(struct i1905_interface_private *pif,
 int i1905_handle_link_metric_query(struct i1905_interface_private *pif,
 				   struct cmdu_buff *rxf)
 {
-	//TODO
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_LINK_METRIC_QUERY, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[1][16];
+	uint8_t nbr[6] = {0};
+	int ret;
+
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+
+	if (tv[0][0]) {
+		struct tlv_linkmetric_query *lq =
+				(struct tlv_linkmetric_query *)tv[0][0]->data;
+
+		if (lq->nbr_type == LINKMETRIC_QUERY_NEIGHBOR_SPECIFIC) {
+			if (tlv_length(tv[0][0]) != sizeof(*lq))
+				return -1;
+
+			memcpy(nbr, lq->nbr_macaddr, 6);
+			if (hwaddr_is_zero(nbr)) {
+				fprintf(stderr, "%s: Discard link query for nbr-aladdr = 0!\n",
+					__func__);
+
+				return -1;
+			}
+		}
+
+		if (lq->query_type > LINKMETRIC_QUERY_TYPE_BOTH)
+			return -1;
+	}
+
+	/* prepare and send link metric response */
+
+
+
+
+
 	return 0;
 }
 

@@ -8,6 +8,7 @@ OBJS = cmdu.o \
        config.o \
        i1905.o \
        i1905_dm.o \
+       i1905_al.o \
        i1905_extension.o \
        i1905_ubus.o \
        main.o \

@@ -12,9 +12,14 @@ struct i1905_private {
 	struct i1905_config cfg;
 	atimer_t hbtimer;
 	atimer_t topotimer;
+	atimer_t refreshtimer;
 	struct list_head extlist;
 	struct list_head iflist;
 	struct i1905_dm dm;
+
+	/* XXX: */
+	int al_ifindex;
+	char al_ifname[16];
 
 	struct ubus_context *ctx;
 	struct ubus_object obj;

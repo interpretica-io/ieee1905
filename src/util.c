@@ -19,6 +19,7 @@
 #include <netlink/genl/genl.h>
 #include <netlink/genl/ctrl.h>
 #include <netlink/route/link.h>
+#include <netlink/route/addr.h>
 #include <netlink/route/link/bridge.h>
 #include <netlink/route/link/macvlan.h>
 
@@ -234,7 +235,7 @@ int if_isloopback(const char *ifname)
 
 int if_setflags(const char *ifname, uint32_t flags)
 {
-	struct rtnl_link *link;
+	struct rtnl_link *link, *tmp;
 	struct nl_sock *sk;
 	unsigned int f = 0;
 	int ret = 0;
@@ -245,8 +246,70 @@ int if_setflags(const char *ifname, uint32_t flags)
 
 	f = rtnl_link_get_flags(link);
 	f |= flags;
-	rtnl_link_set_flags(link, f);
+	tmp = rtnl_link_alloc();
+	if (tmp) {
+		rtnl_link_set_flags(tmp, f);
+		ret = rtnl_link_change(sk, link, tmp, 0);
+		rtnl_link_put(tmp);
+	}
 
+	if_closelink(sk, link);
+
+	return ret;
+}
+
+int if_getaddrs(const char *ifname, struct ip_address *addrs, int *num_addrs)
+{
+	struct rtnl_addr *naddr;
+	struct nl_object *nobj;
+	struct rtnl_link *link;
+	struct nl_cache *res;
+	struct nl_sock *sk;
+	int ret = 0;
+	int num;
+	int i;
+	int ifindex = if_nametoindex(ifname);
+
+
+	ret = if_openlink(ifname, &sk, &link);
+	if (ret)
+		return -1;
+
+	ret = rtnl_addr_alloc_cache(sk, &res);
+	if (ret)
+		goto out;
+
+	num = nl_cache_nitems(res);
+	if (*num_addrs < num)
+		num = *num_addrs;
+
+	nobj = nl_cache_get_first(res);
+	naddr = (struct rtnl_addr *)nobj;
+	*num_addrs = 0;
+
+	for (i = 0; i < num; i++) {
+		struct nl_addr *local = rtnl_addr_get_local(naddr);
+		struct ip_address *ip;
+		int family;
+
+		if (rtnl_addr_get_ifindex(naddr) == ifindex) {
+			family = nl_addr_get_family(local);
+			if (family == AF_INET6 || family == AF_INET) {
+				ip = addrs + *num_addrs;
+				ip->family = family;
+				memcpy(&ip->addr,
+				       nl_addr_get_binary_addr(local),
+				       nl_addr_get_len(local));
+
+				*num_addrs += 1;
+			}
+		}
+
+		nobj = nl_cache_get_next(nobj);
+		naddr = (struct rtnl_addr *)nobj;
+	}
+
+out:
 	if_closelink(sk, link);
 
 	return 0;

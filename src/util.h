@@ -4,6 +4,7 @@
 
 
 #include <libubox/list.h>
+#include <arpa/inet.h>
 
 
 int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res);
@@ -26,6 +27,17 @@ int if_setoperstate(const char *ifname, ifopstatus_t opstatus);
 int if_isloopback(const char *ifname);
 int if_isbridge(const char *ifname);
 int if_isbridge_interface(const char *ifname);
+
+
+struct ip_address {
+	int family;	/* AF_INET or AF_INET6 */
+	union {
+		struct in_addr ip4;
+		struct in6_addr ip6;
+	} addr;
+};
+
+int if_getaddrs(const char *ifname, struct ip_address *addrs, int *num_addrs);
 
 
 enum if_mediatype {

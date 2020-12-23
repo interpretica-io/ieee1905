@@ -1,8 +1,204 @@
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
 
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <net/if_arp.h>
+#include <linux/if_packet.h>
+#include <net/ethernet.h>
+#include <net/if.h>
+#include <arpa/inet.h>
+
+#include <json-c/json.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+
+#include <easy/easy.h>
+#include <wifi.h>
+
+#include "worker.h"
+#include "bufutil.h"
+#include "util.h"
+#include "timer.h"
+#include "config.h"
+#include "cmdu.h"
+#include "cmdu_ackq.h"
+#include "i1905_dm.h"
+#include "i1905.h"
+
+
+#include "1905_tlvs.h"
+#include "lldp_tlvs.h"
+
+#if 0
+static struct i1905_ipv4 *alloc_ipv4(void)
+{
+	struct i1905_ipv4 *ip;
+
+	ip = calloc(1, sizeof(*ip));
+	return ip;
+}
+
+static struct i1905_ipv6 *alloc_ipv6(void)
+{
+	struct i1905_ipv6 *ip;
+
+	ip = calloc(1, sizeof(*ip));
+	return ip;
+}
+#endif
+
+
+int i1905_get_link_info(struct i1905_interface *iface, uint8_t *peer_macaddr)
+{
+
+	return 0;
+}
 
 int i1905_dm_update_interface_self(struct i1905_interface *iface)
 {
+	struct ip_address ips[32] = {0};
+	enum if_mediatype mtype;
+	int num = 32;
+	int ret;
+
+
+	if (!iface)
+		return -1;
+
+
+	ret = if_isbridge_interface(iface->ifname);
+	if (ret > 0)
+		iface->is_brif = true;
+	else
+		iface->is_brif = false;
+
+
+	if_getflags(iface->ifname, &iface->ifstatus);
+
+	ret = if_getaddrs(iface->ifname, ips, &num);
+	if (!ret) {
+		free(iface->ipaddrs);
+		iface->num_ipaddrs = 0;
+		iface->ipaddrs = calloc(num, sizeof(struct ip_address));
+		if (!iface->ipaddrs) {
+			fprintf(stderr, "-ENOMEM!\n");
+			return -1;
+		}
+
+		iface->num_ipaddrs = num;
+		memcpy(iface->ipaddrs, ips, num * sizeof(struct ip_address));
+	}
+
+
+	fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
+	if_getmediatype(iface->ifname, &mtype);
+	if (mtype == IF_MEDIA_WIFI) {
+		struct ieee80211_info *wifi;
+		enum wifi_mode mode;
+		enum wifi_bw bw;
+		uint8_t s = 0;
+
+
+		if (iface->mediainfo) {
+			free(iface->mediainfo);
+			iface->media = I1905_MEDIA_UNKNOWN;
+		}
+
+		iface->mediainfo = calloc(1, sizeof(struct ieee80211_info));
+		if (!iface->mediainfo) {
+			fprintf(stderr, "-ENOMEM\n");
+			return -1;
+		}
+
+		wifi = (struct ieee80211_info *)iface->mediainfo;
+
+		/* get standard */
+		ret = wifi_get_oper_stds(iface->ifname, &s);
+		if (!ret) {
+			if (!!(s & WIFI_AX)) {
+				iface->media = I1905_802_11AX;
+				fprintf(stderr, "802.11ax\n");
+			} else if (!!(s & WIFI_AC)) {
+				iface->media = I1905_802_11AC_5_GHZ;
+				fprintf(stderr, "802.11ac\n");
+			} else if (!!(s & WIFI_N)) {
+				iface->media = I1905_802_11N_5_GHZ;	//FIXME: 2.4
+				fprintf(stderr, "802.11n\n");
+			} else if (!!(s & WIFI_A)) {
+				iface->media = I1905_802_11AC_5_GHZ;
+				fprintf(stderr, "802.11a\n");
+			} else if (!!(s & WIFI_G)) {
+				iface->media = I1905_802_11G_2_4_GHZ;
+				fprintf(stderr, "802.11g\n");
+			} else {
+				iface->media = I1905_802_11B_2_4_GHZ;
+				fprintf(stderr, "802.11b\n");
+			}
+		}
+
+		/* get bssid */
+		ret = wifi_get_bssid(iface->ifname, wifi->bssid);
+		if (ret)
+			fprintf(stderr, "error wifi_get_bssid()\n");
+
+		/* get role/mode */
+		ret = wifi_get_mode(iface->ifname, &mode);
+		if (!ret) {
+			if (mode == WIFI_MODE_AP || mode == WIFI_MODE_AP_VLAN)
+				wifi->role = IEEE80211_ROLE_AP;
+			else if (mode == WIFI_MODE_STA)
+				wifi->role = IEEE80211_ROLE_STA;
+			else
+				wifi->role = IEEE80211_ROLE_UNKNOWN;
+		}
+
+		/* get ap bandwidth */
+		ret = wifi_get_bandwidth(iface->ifname, &bw);
+		if (!ret) {
+			switch (bw) {
+			case BW20:
+				wifi->ap_bandwidth = 20;
+				break;
+			case BW40:
+				wifi->ap_bandwidth = 40;
+				break;
+			case BW80:
+				wifi->ap_bandwidth = 80;
+				break;
+			case BW160:
+			case BW8080:
+				wifi->ap_bandwidth = 160;
+				break;
+			default:
+				break;
+			}
+		}
+
+		/* get channel seg0, seg1 */
+		if (bw == BW8080) {
+			//TODO
+		}
+	} else {
+
+		if (iface->mediainfo) {
+			free(iface->mediainfo);
+			iface->media = I1905_MEDIA_UNKNOWN;
+		}
+
+		iface->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
+		iface->mediainfo = NULL;
+	}
 
 	return 0;
 }
