@@ -23,6 +23,11 @@ static inline void buf_put_be16(uint8_t *buf, uint16_t val)
 	buf[1] = val & 0xff;
 }
 
+#define BUF_PUT_BE16(b, v)			\
+do {						\
+	buf_put_be16((uint8_t *)&(b), v);	\
+} while(0)
+
 static inline void buf_put_be32(uint8_t *buf, uint32_t val)
 {
 	buf[0] = (val >> 24) & 0xff;
@@ -30,6 +35,11 @@ static inline void buf_put_be32(uint8_t *buf, uint32_t val)
 	buf[2] = (val >> 8) & 0xff;
 	buf[3] = val & 0xff;
 }
+
+#define BUF_PUT_BE32(b, v)			\
+do {						\
+	buf_put_be32((uint8_t *)&(b), v);	\
+} while(0)
 
 
 
