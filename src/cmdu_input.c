@@ -50,105 +50,68 @@
 #define CMDU_TYPE_1905_END	0x0012
 
 
-int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
-				    struct cmdu_buff *rxf)
+int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest)
 {
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-	};
-	struct tlv *tv[2][16];
-	uint8_t aladdr_origin[6] = {0};
-	uint8_t macaddr_origin[6] = {0};
-	int ret;
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct cmdu_buff *frm = NULL;
+	int ret = 0;
 
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
-
-	if (tv[0][0])
-		memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
-
-	if (tv[1][0])
-		memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
+	if (!dest)
+		return -1;
 
 
-	if (hwaddr_is_zero(macaddr_origin)) {
-		fprintf(stderr,
-			"%s: Discard topo discovery from src = 0!\n",
-			__func__);
+	fprintf(stderr, "%s: Send TOPOLOGY QUERY to " MACFMT "\n", __func__,
+		MAC2STR(dest));
 
+	frm = cmdu_alloc_default();
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
-	ret = i1905_dm_neighbor_discovered(i1905_interface_priv(pif),
-					   aladdr_origin, macaddr_origin);
+	frm->cdata = (struct cmdu_linear *)(frm->head + 18);
+	cmdu_set_type(frm, CMDU_TYPE_TOPOLOGY_QUERY);
+	cmdu_set_mid(frm, cmdu_get_next_mid());
+	CMDU_SET_LAST_FRAGMENT(frm->cdata);
+
+	frm->data = (uint8_t *)(frm->cdata + 1);
+	frm->tail = frm->data;
+
+	cmdu_put_eom(frm);
+
+	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr,
+			      ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr,
-			"%s: Error updating DM for discovered neighbor " MACFMT"\n",
-			__func__, MAC2STR(macaddr_origin));
-
-		return -1;
+		fprintf(stderr, "Error sending TOPOLOGY QUERY\n");
 	}
+
+	cmdu_free(frm);
 
 	return 0;
 }
 
-int i1905_handle_topology_notification(struct i1905_interface_private *pif,
-				       struct cmdu_buff *rxf)
-{
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-	};
-	struct tlv *tv[1][16];
-	uint8_t aladdr_origin[6] = {0};
-	int ret;
-
-
-	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
-
-	if (tv[0][0])
-		memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
-
-
-	if (hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr,
-			"%s: Discard topo notification from aladdr = 0!\n",
-			__func__);
-
-		return -1;
-	}
-
-	ret = i1905_dm_neighbor_changed(i1905_interface_priv(pif),
-					aladdr_origin);
-	if (ret) {
-		fprintf(stderr,
-			"%s: Error handling neighbor " MACFMT" change notification\n",
-			__func__, MAC2STR(aladdr_origin));
-
-		return -1;
-	}
-
-	return 0;
-}
-
-int i1905_handle_topology_query(struct i1905_interface_private *pif,
-				struct cmdu_buff *rxf)
+int i1905_send_topology_response(struct i1905_interface_private *pif,
+				 uint8_t *dest, uint16_t mid)
 {
 	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct tlv_device_bridge_caps *brcaps;
+	//struct tlv_non1905_neighbor *non1905;
+	struct tlv_device_info *devinfo;
+	struct tlv_1905neighbor *nbrs;
+	//struct i1905_device *rdev = NULL;
 	struct i1905_interface *ifs;
 	struct cmdu_buff *resp;
-	struct tlv_device_info *devinfo;
-	struct tlv_device_bridge_caps *brcaps;
-	struct tlv_non1905_neighbor *non1905;
-	struct tlv_1905neighbor *nbrs;
-	struct i1905_device *rdev = NULL;
+
+	struct i1905_neighbor_interface *nif;
+	struct i1905_interface *lif;
+
 	struct tlv *t;
 	int ret = 0;
 	int i = 0;
 
 
-	fprintf(stderr, "%s >>>>>>>>>>>>>>>>>>>>>>>>\n", __func__);
 
 	resp = cmdu_alloc_default();
 	if (!resp) {
@@ -158,7 +121,7 @@ int i1905_handle_topology_query(struct i1905_interface_private *pif,
 
 	resp->cdata = (struct cmdu_linear *)(resp->head + 18);
 	cmdu_set_type(resp, CMDU_TYPE_TOPOLOGY_RESPONSE);
-	cmdu_set_mid(resp, cmdu_get_mid(rxf));
+	cmdu_set_mid(resp, mid);
 	CMDU_SET_LAST_FRAGMENT(resp->cdata);
 
 	resp->data = (uint8_t *)(resp->cdata + 1);
@@ -179,10 +142,14 @@ int i1905_handle_topology_query(struct i1905_interface_private *pif,
 	list_for_each_entry(ifs, &self->iflist, list) {
 		memcpy(devinfo->interface[i].macaddr, ifs->macaddr, 6);
 		buf_put_be16((uint8_t *)&devinfo->interface[i].mediatype, ifs->media);
-		if (devinfo->interface[i].sizeof_mediainfo)
-			memcpy(devinfo->interface[i].mediainfo, ifs->mediainfo, devinfo->interface[i].sizeof_mediainfo);
+		if (devinfo->interface[i].sizeof_mediainfo) {
+			memcpy(devinfo->interface[i].mediainfo,
+			       ifs->mediainfo,
+			       devinfo->interface[i].sizeof_mediainfo);
+		}
 
-		t->len += sizeof(struct local_interface) + devinfo->interface[i].sizeof_mediainfo;
+		t->len += sizeof(struct local_interface) +
+				devinfo->interface[i].sizeof_mediainfo;
 		i++;
 	}
 	devinfo->num_interface = i;
@@ -251,6 +218,44 @@ int i1905_handle_topology_query(struct i1905_interface_private *pif,
 next_tlv:
 	//TODO: non1905 nbrs tlv
 
+	list_for_each_entry(lif, &self->iflist, list) {
+		fprintf(stderr, "%s: Adding 1905nbr for iface " MACFMT "\n",
+			__func__, MAC2STR(lif->macaddr));
+
+		/* append 1905 neighbors */
+		t = tlv_alloc(256);
+		if (!t) {
+			cmdu_free(resp);
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		t->type = TLV_TYPE_NEIGHBOR_DEVICE_LIST;
+		t->len = sizeof(*nbrs);
+		nbrs = (struct tlv_1905neighbor *)t->data;
+		memcpy(nbrs->local_macaddr, lif->macaddr, 6);
+		i = 0;
+
+		list_for_each_entry(nif, &lif->nbriflist, list) {
+			struct i1905_neighbor *nbr = &nbrs->nbr[i++];
+
+			t->len += sizeof(*nbr);
+			memcpy(nbr->aladdr, nif->aladdr, 6);
+			nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
+
+			ret = cmdu_put_tlv(resp, t);
+			if (ret) {
+				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				cmdu_free(resp);
+				tlv_free_linear(t);
+				return -1;
+			}
+			tlv_free_linear(t);
+		}
+	}
+
+
+#if 0
 	/* append 1905 neighbors */
 	t = tlv_alloc(256);
 	if (!t) {
@@ -263,7 +268,6 @@ next_tlv:
 	t->len = sizeof(*nbrs);
 	nbrs = (struct tlv_1905neighbor *)t->data;
 	memcpy(nbrs->local_macaddr, iface->macaddr, 6);
-	//nbrs->num_1905nbrs = self->topology.num_devices;
 
 	i = 0;
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
@@ -281,16 +285,306 @@ next_tlv:
 		return -1;
 	}
 	tlv_free_linear(t);
+#endif
 
 	cmdu_put_eom(resp);
 
-	ret = i1905_send_cmdu(pif, rxf->origin, iface->aladdr,
-			      ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
 		fprintf(stderr, "Error sending TOPOLOGY_RESPONSE\n");
 	}
 
 	return 0;
+}
+
+int i1905_send_link_metric_response(struct i1905_interface_private *pif,
+				    uint8_t *dest, uint8_t *neighbor,
+				    uint8_t query_type, uint16_t mid)
+{
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_device *rdev = NULL;
+	bool forall_neighbors = false;
+	struct cmdu_buff *resp;
+	struct tlv *t;
+	int ret;
+
+
+
+	resp = cmdu_alloc_default();
+	if (!resp) {
+		fprintf(stderr, "-ENOMEM\n");
+		return -1;
+	}
+
+	resp->cdata = (struct cmdu_linear *)(resp->head + 18);
+	cmdu_set_type(resp, CMDU_TYPE_LINK_METRIC_RESPONSE);
+	cmdu_set_mid(resp, mid);
+	CMDU_SET_LAST_FRAGMENT(resp->cdata);
+
+	resp->data = (uint8_t *)(resp->cdata + 1);
+	resp->tail = resp->data;
+
+
+	fprintf(stderr, "Link Query for " MACFMT "\n", MAC2STR(neighbor));
+	if (!neighbor || hwaddr_is_zero(neighbor))
+		forall_neighbors = true;
+
+
+	if (!forall_neighbors) {
+		rdev = i1905_dm_neighbor_lookup(iface, neighbor);
+		if (!rdev) {
+			struct tlv_linkmetric_result *res;
+
+			t = tlv_alloc(4);
+			if (!t) {
+				cmdu_free(resp);
+				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				return -1;
+			}
+
+			t->type = TLV_TYPE_LINK_METRIC_RESULT_CODE;
+			t->len = sizeof(*res);
+			res = (struct tlv_linkmetric_result *)t->data;
+			res->code = LINKMETRIC_RESULT_INVALID_NEIGHBOR;
+
+			ret = cmdu_put_tlv(resp, t);
+			if (ret) {
+				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				cmdu_free(resp);
+				tlv_free_linear(t);
+				return -1;
+			}
+
+			tlv_free_linear(t);
+			goto out_send;
+		}
+	}
+
+
+	if (query_type == LINKMETRIC_QUERY_TYPE_TX ||
+		query_type == LINKMETRIC_QUERY_TYPE_BOTH) {
+
+		list_for_each_entry(rdev, &self->topology.devlist, list) {
+			struct i1905_neighbor_interface *nif;
+			struct tlv_tx_linkmetric *txl;
+			struct i1905_interface *lif;
+			int i = 0;
+
+
+			if (!forall_neighbors && memcmp(rdev->aladdr, neighbor, 6))
+				continue;
+
+			t = tlv_alloc(256);
+			if (!t) {
+				cmdu_free(resp);
+				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				return -1;
+			}
+
+			t->type = TLV_TYPE_TRANSMITTER_LINK_METRIC;
+			t->len = sizeof(*txl);
+			txl = (struct tlv_tx_linkmetric *)t->data;
+
+			memcpy(txl->aladdr, iface->aladdr, 6);
+			memcpy(txl->neighbor_aladdr, rdev->aladdr, 6);
+
+			list_for_each_entry(lif, &self->iflist, list) {
+				list_for_each_entry(nif, &lif->nbriflist, list) {
+					struct tx_link_info *txlinfo;
+
+					if (memcmp(nif->aladdr, rdev->aladdr, 6))
+						continue;
+
+					txlinfo = (struct tx_link_info *)&txl->link[i];
+
+					memcpy(txlinfo->local_macaddr, lif->macaddr, 6);
+					memcpy(txlinfo->neighbor_macaddr, nif->macaddr, 6);
+					BUF_PUT_BE16(txlinfo->mediatype, nif->media);
+					txlinfo->has_bridge = nif->has_bridge ? 1 : 0;
+					BUF_PUT_BE32(txlinfo->errors, nif->metric.tx_errors);
+					BUF_PUT_BE32(txlinfo->packets, nif->metric.tx_packets);
+					BUF_PUT_BE16(txlinfo->max_throughput, nif->metric.max_rate);
+					BUF_PUT_BE16(txlinfo->availability, nif->metric.available);
+					BUF_PUT_BE16(txlinfo->phyrate, nif->metric.max_phyrate);
+					t->len += sizeof(*txlinfo);
+					i++;
+				}
+			}
+
+			ret = cmdu_put_tlv(resp, t);
+			if (ret) {
+				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				cmdu_free(resp);
+				tlv_free_linear(t);
+				return -1;
+			}
+			tlv_free_linear(t);
+		}
+	}
+
+
+	if (query_type == LINKMETRIC_QUERY_TYPE_RX ||
+		query_type == LINKMETRIC_QUERY_TYPE_BOTH) {
+
+		list_for_each_entry(rdev, &self->topology.devlist, list) {
+			struct i1905_neighbor_interface *nif;
+			struct tlv_rx_linkmetric *rxl;
+			struct i1905_interface *lif;
+			int i = 0;
+
+
+			if (!forall_neighbors && memcmp(rdev->aladdr, neighbor, 6))
+				continue;
+
+
+			t = tlv_alloc(256);
+			if (!t) {
+				cmdu_free(resp);
+				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				return -1;
+			}
+
+			t->type = TLV_TYPE_RECEIVER_LINK_METRIC;
+			t->len = sizeof(*rxl);
+			rxl = (struct tlv_rx_linkmetric *)t->data;
+
+			memcpy(rxl->aladdr, iface->aladdr, 6);
+			memcpy(rxl->neighbor_aladdr, rdev->aladdr, 6);
+
+			list_for_each_entry(lif, &self->iflist, list) {
+				list_for_each_entry(nif, &lif->nbriflist, list) {
+					struct rx_link_info *rxlinfo;
+
+					if (memcmp(nif->aladdr, rdev->aladdr, 6))
+						continue;
+
+					rxlinfo = (struct rx_link_info *)&rxl->link[i];
+
+					memcpy(rxlinfo->local_macaddr, lif->macaddr, 6);
+					memcpy(rxlinfo->neighbor_macaddr, nif->macaddr, 6);
+					BUF_PUT_BE16(rxlinfo->mediatype, nif->media);
+					BUF_PUT_BE32(rxlinfo->errors, nif->metric.rx_errors);
+					BUF_PUT_BE32(rxlinfo->packets, nif->metric.rx_packets);
+					if (IS_MEDIA_WIFI(nif->media))
+						rxlinfo->rssi = nif->metric.rssi;
+
+					t->len += sizeof(*rxlinfo);
+					i++;
+				}
+			}
+
+			ret = cmdu_put_tlv(resp, t);
+			if (ret) {
+				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				cmdu_free(resp);
+				tlv_free_linear(t);
+				return -1;
+			}
+			tlv_free_linear(t);
+		}
+	}
+
+
+out_send:
+	cmdu_put_eom(resp);
+
+	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	if (ret) {
+		fprintf(stderr, "Error sending LINK_METRIC_RESPONSE\n");
+	}
+
+	return ret;
+}
+
+int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
+				    struct cmdu_buff *rxf)
+{
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[2][16];
+	uint8_t aladdr_origin[6] = {0};
+	uint8_t macaddr_origin[6] = {0};
+	int ret;
+
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+
+	if (tv[0][0])
+		memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+
+	if (tv[1][0])
+		memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
+
+
+	if (hwaddr_is_zero(macaddr_origin)) {
+		fprintf(stderr,
+			"%s: Discard topo discovery from src = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	ret = i1905_dm_neighbor_discovered(i1905_interface_priv(pif),
+					   aladdr_origin, macaddr_origin);
+	if (ret) {
+		fprintf(stderr,
+			"%s: Error updating DM for discovered neighbor " MACFMT"\n",
+			__func__, MAC2STR(macaddr_origin));
+
+		return -1;
+	}
+
+	return 0;
+}
+
+int i1905_handle_topology_notification(struct i1905_interface_private *pif,
+				       struct cmdu_buff *rxf)
+{
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[1][16];
+	uint8_t aladdr_origin[6] = {0};
+	int ret;
+
+
+	fprintf(stderr, "%s -------------->\n", __func__);
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+
+	if (tv[0][0])
+		memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+
+
+	if (hwaddr_is_zero(aladdr_origin)) {
+		fprintf(stderr,
+			"%s: Discard topo notification from aladdr = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	ret = i1905_dm_neighbor_changed(i1905_interface_priv(pif),
+					aladdr_origin);
+	if (ret) {
+		fprintf(stderr,
+			"%s: Error handling neighbor " MACFMT" change notification\n",
+			__func__, MAC2STR(aladdr_origin));
+	}
+
+	/* query what changed? */
+	ret = i1905_send_topology_query(pif, aladdr_origin);
+
+	return ret;
+}
+
+int i1905_handle_topology_query(struct i1905_interface_private *pif,
+				struct cmdu_buff *rxf)
+{
+	return i1905_send_topology_response(pif, rxf->origin, cmdu_get_mid(rxf));
 }
 
 int i1905_handle_topology_response(struct i1905_interface_private *pif,
@@ -332,9 +626,6 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 		int num = 0;
 
 		while (tv[1][num]) {
-			struct tlv_device_bridge_caps *brcaps =
-				(struct tlv_device_bridge_caps *)tv[1][num]->data;
-
 			ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
 						       aladdr_origin, tv[1][num]);
 			if (ret)
@@ -347,10 +638,6 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 		int num = 0;
 
 		while (tv[2][num]) {
-			struct tlv_non1905_neighbor *non1905 =
-				(struct tlv_non1905_neighbor *)tv[2][num]->data;
-
-
 			ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
 						       aladdr_origin, tv[2][num]);
 			if (ret)
@@ -363,10 +650,6 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 		int num = 0;
 
 		while (tv[3][num]) {
-			struct tlv_1905neighbor *nbrs =
-				(struct tlv_1905neighbor *)tv[3][num]->data;
-
-
 			ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
 						       aladdr_origin, tv[3][num]);
 			if (ret)
@@ -393,6 +676,7 @@ int i1905_handle_link_metric_query(struct i1905_interface_private *pif,
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_LINK_METRIC_QUERY, .present = TLV_PRESENT_ONE },
 	};
+	struct tlv_linkmetric_query *lq;
 	struct tlv *tv[1][16];
 	uint8_t nbr[6] = {0};
 	int ret;
@@ -400,34 +684,35 @@ int i1905_handle_link_metric_query(struct i1905_interface_private *pif,
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
 
-	if (tv[0][0]) {
-		struct tlv_linkmetric_query *lq =
-				(struct tlv_linkmetric_query *)tv[0][0]->data;
-
-		if (lq->nbr_type == LINKMETRIC_QUERY_NEIGHBOR_SPECIFIC) {
-			if (tlv_length(tv[0][0]) != sizeof(*lq))
-				return -1;
-
-			memcpy(nbr, lq->nbr_macaddr, 6);
-			if (hwaddr_is_zero(nbr)) {
-				fprintf(stderr, "%s: Discard link query for nbr-aladdr = 0!\n",
-					__func__);
-
-				return -1;
-			}
-		}
-
-		if (lq->query_type > LINKMETRIC_QUERY_TYPE_BOTH)
-			return -1;
+	if (!tv[0][0]) {
+		fprintf(stderr, "%s: Invalid LINK METRIC QUERY!\n", __func__);
+		return -1;
 	}
 
-	/* prepare and send link metric response */
 
+	lq = (struct tlv_linkmetric_query *)tv[0][0]->data;
 
+	if (lq->query_type > LINKMETRIC_QUERY_TYPE_BOTH)
+		return -1;
 
+	if (lq->nbr_type == LINKMETRIC_QUERY_NEIGHBOR_SPECIFIC) {
+		if (tlv_length(tv[0][0]) != sizeof(*lq))
+			return -1;
 
+		memcpy(nbr, lq->nbr_macaddr, 6);
+		if (hwaddr_is_zero(nbr)) {
+			fprintf(stderr, "%s: Discard link query for nbr-aladdr = 0!\n",
+				__func__);
 
-	return 0;
+			return -1;
+		}
+	}
+
+	ret = i1905_send_link_metric_response(pif, rxf->origin, nbr,
+					      lq->query_type,
+					      cmdu_get_mid(rxf));
+
+	return ret;
 }
 
 int i1905_handle_link_metric_response(struct i1905_interface_private *pif,

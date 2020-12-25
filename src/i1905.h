@@ -94,6 +94,8 @@ struct i1905_dm *i1905_dm_get();
 int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg);
 int i1905_dm_free(struct i1905_dm *dm);
 
+int i1905_dm_refresh_self(struct i1905_private *p);
+
 int i1905_dm_neighbor_discovered(struct i1905_interface *iface,
 					uint8_t *aladdr, uint8_t *macaddr);
 
@@ -103,5 +105,12 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface,
 
 int i1905_dm_neighbor_update(struct i1905_interface *iface,
 				    uint8_t *aladdr, struct tlv *t);
+
+struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
+					      uint8_t *aladdr);
+
+
+struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *rdev,
+							   uint8_t *ifmacaddr);
 
 #endif /* I1905_H */

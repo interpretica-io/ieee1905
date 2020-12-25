@@ -79,6 +79,32 @@ struct i1905_net_neighbor *i1905_dm_neighbor_nbr_create(void)
 	return rnbr;
 }
 
+struct i1905_neighbor_interface *i1905_dm_interface_peer_create(void)
+{
+	struct i1905_neighbor_interface *ifpeer;
+
+	ifpeer = calloc(1, sizeof(*ifpeer));
+	if (!ifpeer) {
+		fprintf(stderr, "-ENOMEM\n");
+		return NULL;
+	}
+
+	return ifpeer;
+}
+
+struct i1905_neighbor_interface *i1905_dm_interface_peer_lookup(struct i1905_interface *iface,
+								uint8_t *ifpeer_macaddr)
+{
+	struct i1905_neighbor_interface *ifpeer = NULL;
+
+	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
+		if (hwaddr_equal(ifpeer->macaddr, ifpeer_macaddr))
+			return ifpeer;
+	}
+
+	return NULL;
+}
+
 struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 {
 	struct i1905_interface *rif;
@@ -90,7 +116,7 @@ struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 	}
 
 	INIT_LIST_HEAD(&rif->vendorlist);
-	INIT_LIST_HEAD(&rif->nbrlist);
+	INIT_LIST_HEAD(&rif->nbriflist);
 	INIT_LIST_HEAD(&rif->non1905_nbrlist);
 	//INIT_LIST_HEAD(&rif->iflinklist);
 
@@ -214,19 +240,21 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 	}
 
 	/* XXX: quickest way is to replace old nbrlist with this one */
-	list_flush(&rif->nbrlist, struct i1905_net_neighbor, list);
+	list_flush(&rif->nbriflist, struct i1905_neighbor_interface, list);
 
 	remlen -= 12;	/* local_macaddr, aladdr */
 	j = 0;
 
 	while (remlen > 0) {
-		struct i1905_net_neighbor *rdev_nbr = NULL;
+		//struct i1905_net_neighbor *rdev_nbr = NULL;
+		struct i1905_neighbor_interface *nif;
 
-		rdev_nbr = i1905_dm_neighbor_nbr_create();
-		if (rdev_nbr) {
-			memcpy(rdev_nbr->aladdr, nbr->nbr[j].aladdr, 6);
-			rdev_nbr->br_present = nbr->nbr[j].has_bridge;
-			list_add_tail(&rdev_nbr->list, &rif->nbrlist);
+		nif = i1905_dm_interface_peer_create();
+		if (nif) {
+			memcpy(nif->aladdr, nbr->nbr[j].aladdr, 6);
+			//TODO: nif->macaddr ?
+			nif->has_bridge = nbr->nbr[j].has_bridge;
+			list_add_tail(&nif->list, &rif->nbriflist);
 		}
 		remlen -= sizeof(struct i1905_neighbor);
 		j++;
@@ -277,7 +305,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 
 
 	for (i = 0; i < devinfo->num_interface; i++) {
-		struct local_interface *tif = devinfo->interface;
+		struct local_interface *tif = &devinfo->interface[i];
 		struct i1905_interface *rif;
 
 		rif = i1905_dm_neighbor_interface_lookup(rdev, tif->macaddr);
@@ -328,7 +356,6 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 			     struct tlv *t)
 {
-	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_device *rdev = NULL;
 	int ret = 0;
 
@@ -394,11 +421,13 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	//TODO: update timestamp of rdev
 
 	/* record macaddr of origin interface if not already done */
-	if (macaddr && !hwaddr_equal(aladdr, macaddr)) {
+	if (macaddr /* && !hwaddr_equal(aladdr, macaddr) */) {	// FIXME
+		struct i1905_neighbor_interface *if_peer;
 
 		list_for_each_entry(rif, &rdev->iflist, list) {
 			if (hwaddr_equal(rif->macaddr, macaddr)) {
 				/* nothing to do; origin is already known */
+				//TODO: update iface to rif's if_peer
 				return 0;
 			}
 		}
@@ -415,6 +444,21 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		rif->priv = NULL;
 
 		list_add_tail(&rif->list, &rdev->iflist);
+
+		/* add this macaddr as if_peer if not already done */
+		if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
+		if (!if_peer) {
+			if_peer = i1905_dm_interface_peer_create();
+			if (if_peer) {
+				memcpy(if_peer->macaddr, macaddr, 6);
+				memcpy(if_peer->aladdr, aladdr, 6);
+				/* other fields like media, genphy and metric
+				 * will be filled when available from topology
+				 * response from this peer.
+				 */
+				list_add_tail(&if_peer->list, &iface->nbriflist);
+			}
+		}
 	}
 
 	return 0;
@@ -446,8 +490,6 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 
 	//TODO: update timestamp of rdev
 	rdev->changed = true;
-
-	//TODO: send topo query
 
 	return 0;
 }

@@ -321,7 +321,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 	//n->genphy.	// TODO
 
 	INIT_LIST_HEAD(&n->vendorlist);
-	INIT_LIST_HEAD(&n->nbrlist);		/* interface.link[] */
+	INIT_LIST_HEAD(&n->nbriflist);		/* interface.link[] */
 	INIT_LIST_HEAD(&n->non1905_nbrlist);
 	//INIT_LIST_HEAD(&n->iflinklist);	/* list of 1905 nbr devices */
 
@@ -645,6 +645,13 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 		return -1;
 	}
 
+#if 0
+	flags = fcntl(sk, F_GETFL, 0);
+	if (flags != -1) {
+		fcntl(sk, F_SETFL, flags | O_NONBLOCK);
+	}
+#endif
+
 	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
 		fprintf(stderr, "reuseaddr err\n");
 		close(sk);
@@ -828,7 +835,6 @@ static int i1905_init_interfaces(struct i1905_private *p)
 
 				if (!p->al_ifindex) {
 					int res;
-					uint32_t ifflags = 0;
 
 					res = macvlan_addif(f->ifname,
 							    p->al_ifname,
@@ -878,6 +884,8 @@ static int i1905_init_al(struct i1905_private *p)
 void heartbeat_timer_cb(atimer_t *t)
 {
 	struct i1905_private *p = container_of(t, struct i1905_private, hbtimer);
+
+	UNUSED(p);
 
 	timer_set(t, 1000);
 }

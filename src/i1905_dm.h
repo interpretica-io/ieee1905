@@ -75,17 +75,19 @@ struct i1905_net_neighbor_metric {
 	struct list_head list;
 };
 
+/* 1905 neighbors reported by a neighbor in Topology Response */
 struct i1905_net_neighbor {
 	uint8_t local_macaddr[6];
 	uint8_t aladdr[6];
 	bool br_present;
-	uint8_t num_ifaces;
+	//uint8_t num_ifaces;
 	//struct list_head riflist;	/* list of struct i1905_rinterface */
 	uint8_t num_metrics;
 	struct list_head metriclist;	/* list of i1905_net_neighbor_metric*/
 	struct list_head list;
 };
 
+/* non-1905 neighbors reported by a neighbor in Topology Response */
 struct i1905_net_non1905_neighbor {
 	//uint8_t local_macaddr[6];
 	uint8_t macaddr[6];
@@ -132,6 +134,9 @@ enum i1905_mediatype {
 	I1905_MEDIA_UNKNOWN              = (0xFFFF),
 };
 
+#define IS_MEDIA_WIFI(m)	\
+	((m) >= I1905_802_11B_2_4_GHZ && (m) <= I1905_802_11AX)
+
 struct i1905_fwdrule {
 	struct list_head iflist;	/* list of ifnames/macaddres FIXME */
 	uint32_t mask;			/* bitmap of I1905_FWDRULE_* */
@@ -152,11 +157,13 @@ struct i1905_fwdtable {
 
 //struct i1905_iflink {
 struct i1905_neighbor_interface {
-	uint8_t nbr_macaddr[6];		/* InterfaceId of nbr */
-	uint8_t nbr_aladdr[6];
+	uint8_t macaddr[6];		/* InterfaceId of nbr */
+	uint8_t aladdr[6];
+	bool has_bridge;
 	enum i1905_mediatype media;	/* from nbr's Topology response */
 	struct i1905_genphy genphy;
 	struct i1905_metric metric;
+	struct list_head list;
 };
 
 
@@ -191,7 +198,7 @@ struct i1905_interface {
 
 
 	struct list_head non1905_nbrlist; // XXX: moved from device due to TLV
-	struct list_head nbrlist;       /* list of i1905_neighbor_interface */
+	struct list_head nbriflist;       /* list of i1905_neighbor_interface */
 
 	struct list_head list;
 	void *priv;			/* interface private data */
