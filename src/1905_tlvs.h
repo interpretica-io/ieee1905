@@ -241,7 +241,6 @@ struct tlv_tx_linkmetric {
 	uint8_t aladdr[6];
 	uint8_t neighbor_aladdr[6];
 
-	uint8_t num_tx_links;
 	struct tx_link_info link[];
 } __attribute__((packed));
 
@@ -257,10 +256,9 @@ struct rx_link_info {
 } __attribute__((packed));
 
 /* TLV: receiver link metric */
-struct receiverLinkMetricTLV {
+struct tlv_rx_linkmetric {
 	uint8_t aladdr[6];
 	uint8_t neighbor_aladdr[6];
-	uint8_t num_rx_links;
 	struct rx_link_info link[];
 } __attribute__((packed));
 
