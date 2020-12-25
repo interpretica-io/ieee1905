@@ -70,7 +70,7 @@ uint16_t cmdu_init_mid(void)
 	get_random_bytes(2, b);
 	g_mid = *(uint16_t *)b;
 
-	return (g_mid == 0) ? g_mid = 1 : g_mid; 
+	return (g_mid == 0) ? g_mid = 1 : g_mid;
 }
 
 
@@ -309,7 +309,9 @@ int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len)
 
 int cmdu_put_eom(struct cmdu_buff *c)
 {
-	return cmdu_put(c, "\x00\x00\x00", 3);
+	uint8_t eom[3] = {0};
+
+	return cmdu_put(c, eom, sizeof(eom));
 }
 
 int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
