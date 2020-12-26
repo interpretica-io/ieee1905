@@ -37,15 +37,17 @@
 #include "lldp_tlvs.h"
 
 
-struct i1905_bridge_tuple *i1905_dm_neighbor_brtuple_create(void)
+struct i1905_bridge_tuple *i1905_dm_neighbor_brtuple_create(int num_macaddr)
 {
 	struct i1905_bridge_tuple *br;
 
-	br = calloc(1, sizeof(*br));
+	br = calloc(1, sizeof(*br) + 6 * num_macaddr);
 	if (!br) {
 		fprintf(stderr, "-ENOMEM\n");
 		return NULL;
 	}
+
+	br->macaddrs = (uint8_t *)(br + 1);
 
 	return br;
 }
@@ -146,6 +148,21 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	return rdev;
 }
 
+struct i1905_neighbor_interface *i1905_dm_neighbor_nbr_lookup(struct i1905_interface *rif,
+							      uint8_t *nbr_nbr_aladdr)
+{
+	struct i1905_neighbor_interface *nif = NULL;
+
+
+	list_for_each_entry(nif, &rif->nbriflist, list) {
+		if (hwaddr_equal(nif->aladdr, nbr_nbr_aladdr))
+			return nif;
+	}
+
+	return NULL;
+}
+
+
 struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *rdev,
 							   uint8_t *ifmacaddr)
 {
@@ -242,10 +259,10 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 	/* XXX: quickest way is to replace old nbrlist with this one */
 	list_flush(&rif->nbriflist, struct i1905_neighbor_interface, list);
 
-	remlen -= 12;	/* local_macaddr, aladdr */
+	remlen -= 6;	/* local_macaddr */
 	j = 0;
 
-	while (remlen > 0) {
+	while (remlen >= sizeof(struct i1905_neighbor)) {
 		//struct i1905_net_neighbor *rdev_nbr = NULL;
 		struct i1905_neighbor_interface *nif;
 
@@ -273,24 +290,33 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 
 
 	/* replace old brlist with this one */
+	list_flush(&rdev->brlist, struct i1905_bridge_tuple, list);
+
+#if 0
 	list_for_each_entry_safe(bp, tmp, &rdev->brlist, list) {
 		list_del(&bp->list);
-		if (bp->num_macs)
+		if (bp->num_macs) {
 			free(bp->macaddrs);
+		}
 		free(bp);
 	}
+#endif
 
 	for (i = 0; i < brcaps->num_tuples; i++) {
 		struct i1905_bridge_tuple *br = NULL;
+		int num_macaddrs = brcaps->tuple[i].num_macaddrs;
 
-		br = i1905_dm_neighbor_brtuple_create();
+		if (num_macaddrs == 0)
+			continue;
+
+		br = i1905_dm_neighbor_brtuple_create(num_macaddrs);
 		if (!br) {
 			fprintf(stderr, "-ENOMEM\n");
 			return -1;
 		}
 
-		br->num_macs = brcaps->tuple[i].num_macaddrs;
-		memcpy(br->macaddrs, brcaps->tuple[i].addr, brcaps->tuple[i].num_macaddrs);
+		br->num_macs = num_macaddrs;
+		memcpy(br->macaddrs, brcaps->tuple[i].addr, 6 * num_macaddrs);
 		list_add_tail(&br->list, &rdev->brlist);
 	}
 
@@ -353,6 +379,101 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 	return 0;
 }
 
+int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *t)
+{
+	uint16_t remlen = tlv_length(t);
+	struct tlv_tx_linkmetric *txl;
+	struct tlv_rx_linkmetric *rxl;
+	struct tx_link_info *txlinfo;
+	struct rx_link_info *rxlinfo;
+	struct i1905_interface *rif;
+	uint16_t remlen_min = 0;
+	uint8_t *rif_macaddr;
+	int j;
+
+
+	remlen -= 12;	/* sender's 'aladdr' and its 'neighbor_aladdr' */
+	j = 0;
+
+	if (t->type == TLV_TYPE_TRANSMITTER_LINK_METRIC) {
+		txl = (struct tlv_tx_linkmetric *)t->data;
+		txlinfo = (struct tx_link_info *)&txl->link[0];
+		rif_macaddr = txlinfo->local_macaddr;
+		remlen_min = sizeof(*txlinfo);
+	} else if (t->type == TLV_TYPE_RECEIVER_LINK_METRIC) {
+		rxl = (struct tlv_rx_linkmetric *)t->data;
+		rxlinfo = (struct rx_link_info *)&rxl->link[0];
+		rif_macaddr = rxlinfo->local_macaddr;
+		remlen_min = sizeof(*rxlinfo);
+	} else
+		return -1;
+
+
+	rif = i1905_dm_neighbor_interface_lookup(rdev, rif_macaddr);
+	if (!rif) {
+		rif = i1905_dm_neighbor_interface_create();
+		if (!rif) {
+			fprintf(stderr, "-ENOMEM\n");
+			return -1;
+		}
+
+		memcpy(rif->macaddr, rif_macaddr, 6);
+		memcpy(rif->aladdr, rdev->aladdr, 6);
+		rif->device = rdev;
+		rif->priv = NULL;
+		list_add_tail(&rif->list, &rdev->iflist);
+	}
+
+	/* XXX: quickest way is to replace old nbrlist with this one */
+	list_flush(&rif->nbriflist, struct i1905_neighbor_interface, list);
+
+
+	while (remlen >= remlen_min) {
+		struct i1905_neighbor_interface *nif;
+
+		nif = i1905_dm_interface_peer_create();
+		if (!nif) {
+			fprintf(stderr, "-ENOMEM\n");
+			return -1;
+		}
+
+		if (t->type == TLV_TYPE_TRANSMITTER_LINK_METRIC) {
+			txlinfo = (struct tx_link_info *)&txl->link[j];
+
+			memcpy(nif->aladdr, txl->neighbor_aladdr, 6);
+
+			memcpy(nif->macaddr, txlinfo->neighbor_macaddr, 6);
+			BUF_PUT_BE16(nif->media, txlinfo->mediatype);
+			nif->has_bridge = txlinfo->has_bridge;
+			nif->metric.br_present = txlinfo->has_bridge;	// FIXME
+			nif->metric.tx_errors = txlinfo->errors;
+			nif->metric.tx_packets = txlinfo->packets;
+			nif->metric.available = txlinfo->availability;
+			nif->metric.max_rate = txlinfo->max_throughput;
+			nif->metric.max_phyrate = txlinfo->phyrate;
+
+			remlen -= sizeof(struct tx_link_info);
+		} else if (t->type == TLV_TYPE_RECEIVER_LINK_METRIC) {
+			rxlinfo = (struct rx_link_info *)&rxl->link[j];
+
+			memcpy(nif->aladdr, rxl->neighbor_aladdr, 6);
+
+			memcpy(nif->macaddr, rxlinfo->neighbor_macaddr, 6);
+			BUF_PUT_BE16(nif->media, rxlinfo->mediatype);
+			nif->metric.rx_errors = rxlinfo->errors;
+			nif->metric.rx_packets = rxlinfo->packets;
+			nif->metric.rssi = rxlinfo->rssi;
+
+			remlen -= sizeof(struct rx_link_info);
+		}
+
+		list_add_tail(&nif->list, &rif->nbriflist);
+		j++;
+	}
+
+	return 0;
+}
+
 int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 			     struct tlv *t)
 {
@@ -361,7 +482,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
-		fprintf(stderr, "ALERT! received topo response without request!\n");
+		fprintf(stderr, "ALERT! received response from unknown device\n");
 		return -1;
 	}
 
@@ -381,6 +502,10 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 	case TLV_TYPE_POWER_OFF_INTERFACE:
 		break;
 	case TLV_TYPE_L2_NEIGHBOR_DEVICE:
+		break;
+	case TLV_TYPE_TRANSMITTER_LINK_METRIC:
+	case TLV_TYPE_RECEIVER_LINK_METRIC:
+		ret = i1905_dm_neighbor_update_link_metric(rdev, t);
 		break;
 	default:
 		fprintf(stderr, "%s: Unhandled TLV %d\n", __func__, t->type);

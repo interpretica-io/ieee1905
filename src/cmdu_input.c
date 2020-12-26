@@ -64,19 +64,11 @@ int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest
 	fprintf(stderr, "%s: Send TOPOLOGY QUERY to " MACFMT "\n", __func__,
 		MAC2STR(dest));
 
-	frm = cmdu_alloc_default();
+	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_QUERY, 0);
 	if (!frm) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
-
-	frm->cdata = (struct cmdu_linear *)(frm->head + 18);
-	cmdu_set_type(frm, CMDU_TYPE_TOPOLOGY_QUERY);
-	cmdu_set_mid(frm, cmdu_get_next_mid());
-	CMDU_SET_LAST_FRAGMENT(frm->cdata);
-
-	frm->data = (uint8_t *)(frm->cdata + 1);
-	frm->tail = frm->data;
 
 	cmdu_put_eom(frm);
 
@@ -113,19 +105,11 @@ int i1905_send_topology_response(struct i1905_interface_private *pif,
 
 
 
-	resp = cmdu_alloc_default();
+	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, mid);
 	if (!resp) {
-		fprintf(stderr, "-ENOMEM\n");
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
-
-	resp->cdata = (struct cmdu_linear *)(resp->head + 18);
-	cmdu_set_type(resp, CMDU_TYPE_TOPOLOGY_RESPONSE);
-	cmdu_set_mid(resp, mid);
-	CMDU_SET_LAST_FRAGMENT(resp->cdata);
-
-	resp->data = (uint8_t *)(resp->cdata + 1);
-	resp->tail = resp->data;
 
 	t = tlv_alloc(256);
 	if (!t) {
@@ -311,20 +295,11 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 
 
 
-	resp = cmdu_alloc_default();
+	resp = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_RESPONSE, mid);
 	if (!resp) {
-		fprintf(stderr, "-ENOMEM\n");
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
-
-	resp->cdata = (struct cmdu_linear *)(resp->head + 18);
-	cmdu_set_type(resp, CMDU_TYPE_LINK_METRIC_RESPONSE);
-	cmdu_set_mid(resp, mid);
-	CMDU_SET_LAST_FRAGMENT(resp->cdata);
-
-	resp->data = (uint8_t *)(resp->cdata + 1);
-	resp->tail = resp->data;
-
 
 	fprintf(stderr, "Link Query for " MACFMT "\n", MAC2STR(neighbor));
 	if (!neighbor || hwaddr_is_zero(neighbor))
@@ -468,6 +443,8 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 					BUF_PUT_BE32(rxlinfo->packets, nif->metric.rx_packets);
 					if (IS_MEDIA_WIFI(nif->media))
 						rxlinfo->rssi = nif->metric.rssi;
+					else
+						rxlinfo->rssi = 0xff;
 
 					t->len += sizeof(*rxlinfo);
 					i++;
@@ -718,7 +695,62 @@ int i1905_handle_link_metric_query(struct i1905_interface_private *pif,
 int i1905_handle_link_metric_response(struct i1905_interface_private *pif,
 				      struct cmdu_buff *rxf)
 {
-	//TODO
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_MORE},
+		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_MORE},
+	};
+	struct tlv *tv[2][16];
+	int num = 0;
+	int ret;
+
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+
+
+	while (tv[0][num]) {
+		struct tlv_tx_linkmetric *txl =
+			(struct tlv_tx_linkmetric *)tv[0][num]->data;
+
+		if (hwaddr_is_zero(txl->aladdr) ||
+			hwaddr_is_zero(txl->neighbor_aladdr)) {
+
+			fprintf(stderr, "%s: Discard Tx-link response\n",
+				__func__);
+
+			return -1;
+		}
+
+		ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
+					       txl->aladdr, tv[0][num]);
+
+		if (ret)
+			break;
+		num++;
+	}
+
+	num = 0;
+	while (tv[1][num]) {
+		struct tlv_rx_linkmetric *rxl =
+			(struct tlv_rx_linkmetric *)tv[1][num]->data;
+
+		if (hwaddr_is_zero(rxl->aladdr) ||
+			hwaddr_is_zero(rxl->neighbor_aladdr)) {
+
+			fprintf(stderr, "%s: Discard Rx-link response\n",
+				__func__);
+
+			return -1;
+		}
+
+		ret = i1905_dm_neighbor_update(i1905_interface_priv(pif),
+					       rxl->aladdr, tv[1][num]);
+
+		if (ret)
+			break;
+		num++;
+	}
+
+
 	return 0;
 }
 
