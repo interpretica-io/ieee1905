@@ -96,6 +96,8 @@ void tlv_free_linear(struct tlv *t);
 
 struct cmdu_buff *cmdu_alloc(int size);
 struct cmdu_buff *cmdu_alloc_default(void);
+struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t mid);
+
 void cmdu_free(struct cmdu_buff *c);
 
 static inline void cmdu_set_type(struct cmdu_buff *c, uint16_t type)

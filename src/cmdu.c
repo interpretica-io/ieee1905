@@ -165,6 +165,33 @@ struct cmdu_buff *cmdu_alloc_default(void)
 	return cmdu_alloc(ETH_FRAME_SZ);
 }
 
+struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t mid)
+{
+	struct cmdu_buff *f;
+
+
+	f = cmdu_alloc_default();
+	if (!f) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	f->cdata = (struct cmdu_linear *)(f->head + 18);
+	if (type <= CMDU_TYPE_MAX)
+		cmdu_set_type(f, type);
+
+	if (mid == 0)
+		mid = cmdu_get_next_mid();
+
+	cmdu_set_mid(f, mid);
+	CMDU_SET_LAST_FRAGMENT(f->cdata);
+
+	f->data = (uint8_t *)(f->cdata + 1);
+	f->tail = f->data;
+
+	return f;
+}
+
 void cmdu_free(struct cmdu_buff *c)
 {
 	if (c) {
