@@ -12,10 +12,16 @@ static inline uint16_t buf_get_be16(const uint8_t *buf)
 	return (buf[0] << 8) | buf[1];
 }
 
+#define BUF_GET_BE16(b)		buf_get_be16((uint8_t *)&(b))
+
+
 static inline uint32_t buf_get_be32(const uint8_t *buf)
 {
 	return (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
 }
+
+#define BUF_GET_BE32(b)		buf_get_be32((uint8_t *)&(b))
+
 
 static inline void buf_put_be16(uint8_t *buf, uint16_t val)
 {
@@ -23,10 +29,8 @@ static inline void buf_put_be16(uint8_t *buf, uint16_t val)
 	buf[1] = val & 0xff;
 }
 
-#define BUF_PUT_BE16(b, v)			\
-do {						\
-	buf_put_be16((uint8_t *)&(b), v);	\
-} while(0)
+#define BUF_PUT_BE16(b, v)	buf_put_be16((uint8_t *)&(b), v)
+
 
 static inline void buf_put_be32(uint8_t *buf, uint32_t val)
 {
@@ -36,10 +40,7 @@ static inline void buf_put_be32(uint8_t *buf, uint32_t val)
 	buf[3] = val & 0xff;
 }
 
-#define BUF_PUT_BE32(b, v)			\
-do {						\
-	buf_put_be32((uint8_t *)&(b), v);	\
-} while(0)
+#define BUF_PUT_BE32(b, v)	buf_put_be32((uint8_t *)&(b), v)
 
 
 
