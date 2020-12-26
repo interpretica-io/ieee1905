@@ -340,67 +340,6 @@ static void i1905_free_interface(struct i1905_interface *iface)
 	}
 }
 
-int i1905_cmdu_tx(struct i1905_interface_private *ifp,
-		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
-		  uint8_t *data, int datalen)
-{
-	struct i1905_interface *iface = i1905_interface_priv(ifp);
-	struct ether_header *eh;
-	struct sockaddr_ll sa;
-	uint16_t resp_type;
-	int ret;
-
-
-	/* TODO: if data = NULL or datalen = 0, assume 1905 ACK */
-	if (!data) {
-		fprintf(stderr, "%s: %d: TODO\n", __func__, __LINE__);
-		return -1;
-	}
-
-
-	data += 18;
-	datalen -= 18;
-	eh = (struct ether_header *)data;
-
-	if (hwaddr_is_zero(src))
-		memcpy(eh->ether_shost, iface->macaddr, 6);
-	else
-		memcpy(eh->ether_shost, src, 6);
-
-
-	if (hwaddr_is_zero(dst))
-		memcpy(eh->ether_dhost, iface->aladdr, 6);
-	else
-		memcpy(eh->ether_dhost, dst, 6);
-
-	eh->ether_type = htons(ETHERTYPE_1905);
-	sa.sll_ifindex = iface->ifindex;
-	sa.sll_halen = ETH_ALEN;
-	memcpy(sa.sll_addr, dst, 6);
-
-
-	bufprintf(data, datalen, "i1905_cmdu_tx");
-
-	ret = sendto(ifp->sock_1905, data, datalen, 0, (struct sockaddr*)&sa,
-		     sizeof(struct sockaddr_ll));
-	if (ret < 0) {
-		fprintf(stderr, "%s: failed!!!!!!!\n", __func__);
-		return -1;
-	}
-
-	if (*mid == 0)
-		*mid = cmdu_get_next_mid();
-
-	resp_type = cmdu_expect_response(type);
-	if (resp_type != CMDU_TYPE_NONE) {
-		cmdu_ackq_enqueue(&ifp->txack_q, resp_type, *mid, dst,
-				  CMDU_DEFAULT_TIMEOUT);
-	}
-
-	return 0;
-}
-
-
 int i1905_send_cmdu(struct i1905_interface_private *ifp,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm)
@@ -448,6 +387,68 @@ int i1905_send_cmdu(struct i1905_interface_private *ifp,
 	if (ret < 0) {
 		printf("%s: failed to send!!!!!!!\n", __func__);
 		return -1;
+	}
+
+	return 0;
+}
+
+int i1905_cmdu_tx(struct i1905_interface_private *ifp,
+		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
+		  uint8_t *data, int datalen)
+{
+	struct cmdu_buff *frm = NULL;
+	uint16_t resp_type;
+	int ret = 0;
+
+
+	if (!data && type != CMDU_TYPE_TOPOLOGY_QUERY) {
+		fprintf(stderr, "%s: Invalid cmdu. %s requires tlv data\n",
+			__func__, cmdu_type2str(type));
+		return -1;
+	}
+
+
+	frm = cmdu_alloc_default();
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	frm->cdata = (struct cmdu_linear *)(frm->head + 18);
+	cmdu_set_type(frm, type);
+
+	if (*mid == 0)
+		*mid = cmdu_get_next_mid();
+
+	cmdu_set_mid(frm, *mid);
+	CMDU_SET_LAST_FRAGMENT(frm->cdata);
+
+	frm->data = (uint8_t *)(frm->cdata + 1);
+	frm->tail = frm->data;
+
+
+	if (data)
+		ret = cmdu_put(frm, data, datalen);
+
+	if (!ret)
+		ret = cmdu_put_eom(frm);
+
+
+	if (ret) {
+		cmdu_free(frm);
+		return ret;
+	}
+
+	ret = i1905_send_cmdu(ifp, dst, src, ETHERTYPE_1905, frm);
+	if (ret < 0) {
+		fprintf(stderr, "%s: failed!!!!!!!\n", __func__);
+		return -1;
+	}
+
+	resp_type = cmdu_expect_response(type);
+	if (resp_type != CMDU_TYPE_NONE) {
+		cmdu_ackq_enqueue(&ifp->txack_q, resp_type, *mid, dst,
+				  CMDU_DEFAULT_TIMEOUT);
 	}
 
 	return 0;

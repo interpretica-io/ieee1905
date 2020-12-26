@@ -283,13 +283,12 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 		data_strlen = blobmsg_data_len(tb[CMDU_TX_DATA]);
 		data_len = (data_strlen - 1) / 2;
-		data_len += 32;		//XXX: header space reserved for ethhdr
 		data_str = calloc(1, data_strlen * sizeof(char));
 		data = calloc(1, data_len * sizeof(uint8_t));
 
 		if (data_str && data) {
 			strncpy(data_str, blobmsg_data(tb[CMDU_TX_DATA]), data_strlen);
-			strtob(data_str, data_strlen, &data[32]);
+			strtob(data_str, data_strlen, data);
 		}
 	}
 
