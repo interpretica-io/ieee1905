@@ -712,6 +712,55 @@ static int i1905_destroy_al_interface(struct i1905_private *p)
 	return 0;
 }
 
+static int i1905_init_interface_private_wsc(struct i1905_interface *n)
+{
+	struct i1905_interface_private *p =
+			(struct i1905_interface_private *)n->priv;
+	struct i1905_interface_private_wsc *wsc;
+	struct i1905_private *priv= (struct i1905_private *)p->i1905private;
+
+
+	wsc = calloc(1, sizeof(*wsc));
+	if (!wsc) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -ENOMEM;
+	}
+
+	p->wsc = wsc;
+
+	//TODO: get real data -
+	// auth_type, enc_type
+
+	//wifi_get_wps_device_info(n->ifname, struct wps_device *info)
+
+
+
+	snprintf(wsc->manufacturer, 64, "Unknown");
+	snprintf(wsc->device_name, 32, "Unknown");
+	snprintf(wsc->model_name, 32, "Unknown");
+	wsc->os_version = 0x00000001;
+
+	if (IS_MEDIA_WIFI_2GHZ(n->media)) {
+		p->wsc->band = WPS_RF_24GHZ;
+
+		if (priv->cfg.registrar_2g)
+			p->registrar = true;
+	}
+
+	if (IS_MEDIA_WIFI_5GHZ(n->media)) {
+		p->wsc->band |= WPS_RF_50GHZ;
+
+		if (priv->cfg.registrar_5g)
+			p->registrar = true;
+	}
+
+
+	// TODO: get 'enum wps_state' and decide
+	p->configured = false;
+
+	return 0;
+}
+
 static int i1905_setup_interface_priv(struct i1905_interface *n)
 {
 	struct i1905_interface_private *p =
@@ -731,6 +780,9 @@ static int i1905_setup_interface_priv(struct i1905_interface *n)
 	worker_init(&p->rxwork);
 
 	cmdu_ackq_init(&p->txack_q);
+
+	if (IS_MEDIA_WIFI(n->media))
+		i1905_init_interface_private_wsc(n);
 
 	i1905_init_interface_socket_1905(n, p);
 	i1905_init_interface_socket_lldp(n, p);
@@ -1073,6 +1125,25 @@ void topology_timer_cb(atimer_t *t)
 	timer_set(t, 60000);
 }
 
+bool i1905_has_registrar(void *priv, uint8_t freqband)
+{
+	struct i1905_private *p = priv;
+
+	if (!p)
+		return false;
+
+	switch (freqband) {
+	case IEEE80211_FREQUENCY_BAND_2_4_GHZ:
+		return p->cfg.registrar_2g;
+	case IEEE80211_FREQUENCY_BAND_5_GHZ:
+		return p->cfg.registrar_5g;
+	case IEEE80211_FREQUENCY_BAND_60_GHZ:
+	default:
+		break;
+	}
+
+	return false;
+}
 
 int i1905_init(void **priv, void *cfg)
 {

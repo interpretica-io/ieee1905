@@ -4,6 +4,7 @@
 #define I1905_H
 
 
+#include "i1905_wsc.h"
 
 
 #define OBJECT_INVALID	((uint32_t)-1)
@@ -26,6 +27,30 @@ struct i1905_private {
 };
 
 
+struct i1905_interface_private_wsc {
+	union {
+		enum { SEND_M1, RECV_M2 } e;
+		enum { RECV_M1, SEND_M2 } r;
+	} state;
+
+	uint8_t uuid[16];
+	char manufacturer[65];		/* with terminating '\0' */
+	char model_name[33];
+	char device_name[33];
+	uint8_t model_number[32];
+	uint8_t serial_number[32];
+	uint32_t os_version;
+	uint8_t macaddr[6];
+	uint8_t band;
+	uint16_t auth_types;
+	uint16_t enc_types;
+	//uint8_t nonce[WPS_NONCE_LEN];	//TODO
+	uint8_t *last_msg;
+	uint16_t last_msglen;
+	void *key;
+	struct wps_credential cred;
+};
+
 struct i1905_interface_private {
 	int sock_1905;
 	int sock_lldp;
@@ -37,6 +62,10 @@ struct i1905_interface_private {
 	struct worker rxwork;
 	struct cmdu_ackq txack_q;
 	void *i1905private;
+
+	bool registrar;
+	bool configured;	// XXX
+	struct i1905_interface_private_wsc *wsc;
 
 	void *iface;	/* points to i1905_interface */
 	struct ubus_object obj;
@@ -66,6 +95,8 @@ int i1905_exit(void *priv);
 int i1905_start();
 int i1905_stop(struct i1905_private *p);
 int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
+
+bool i1905_has_registrar(void *priv, uint8_t freqband);
 
 int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,

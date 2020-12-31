@@ -137,6 +137,18 @@ enum i1905_mediatype {
 #define IS_MEDIA_WIFI(m)	\
 	((m) >= I1905_802_11B_2_4_GHZ && (m) <= I1905_802_11AX)
 
+
+#define IS_MEDIA_WIFI_5GHZ(m)			\
+	((m) == I1905_802_11A_5_GHZ ||		\
+	 (m) == I1905_802_11N_5_GHZ ||		\
+	 (m) == I1905_802_11AC_5_GHZ)
+
+#define IS_MEDIA_WIFI_2GHZ(m)			\
+	((m) == I1905_802_11B_2_4_GHZ ||	\
+	 (m) == I1905_802_11G_2_4_GHZ ||	\
+	 (m) == I1905_802_11N_2_4_GHZ)
+
+
 struct i1905_fwdrule {
 	struct list_head iflist;	/* list of ifnames/macaddres FIXME */
 	uint32_t mask;			/* bitmap of I1905_FWDRULE_* */

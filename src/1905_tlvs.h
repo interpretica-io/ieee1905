@@ -11,6 +11,9 @@
 #define ETHERTYPE_1905		0x893a
 #define ETHERTYPE_LLDP		0x88cc
 
+extern uint8_t MCAST_1905[];
+extern uint8_t MCAST_LLDP[];
+
 
 /* 1905 CMDU types */
 #define CMDU_TYPE_TOPOLOGY_DISCOVERY               0x0000
@@ -98,6 +101,7 @@
 #define IEEE80211_FREQUENCY_BAND_2_4_GHZ           (0x00)
 #define IEEE80211_FREQUENCY_BAND_5_GHZ             (0x01)
 #define IEEE80211_FREQUENCY_BAND_60_GHZ            (0x02)
+#define IEEE80211_FREQUENCY_BAND_UNKNOWN           (0xff)
 
 
 /* IEEE80211 roles */
@@ -293,8 +297,7 @@ struct tlv_supported_band {
 
 /* TLV: wsc */
 struct tlv_wsc {
-	uint16_t framelen;
-	uint8_t frame[];
+	uint8_t frame[0];
 } __attribute__((packed));
 
 

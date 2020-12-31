@@ -6,9 +6,11 @@ OBJS = cmdu.o \
        cmdu_input.o  \
        cmdu_output.o \
        config.o \
+       cryptutil.o \
        i1905.o \
        i1905_dm.o \
        i1905_al.o \
+       i1905_wsc.o \
        i1905_extension.o \
        i1905_ubus.o \
        main.o \
@@ -24,6 +26,7 @@ LIBS += -leasy
 LIBS += -lwifi-6
 LIBS += -rdynamic -ldl
 LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
+LIBS += -lssl -lcrypto
 
 
 extmod_subdirs ?= $(wildcard extmodules/*)

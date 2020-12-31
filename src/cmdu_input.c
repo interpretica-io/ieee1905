@@ -474,6 +474,239 @@ out_send:
 	return ret;
 }
 
+int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
+				    uint8_t freqband)
+{
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_interface *ifs;
+	bool forall_bands = true;
+
+
+
+	if (!IS_MEDIA_WIFI(iface->media)) {
+		fprintf(stderr, "%s is not a WiFi interface\n", iface->ifname);
+		return -1;
+	}
+
+	if (freqband >= IEEE80211_FREQUENCY_BAND_2_4_GHZ
+			&& freqband <= IEEE80211_FREQUENCY_BAND_60_GHZ
+			/* && wifi_is_band_supported(iface->ifname, freqband) */) {
+
+		forall_bands = false;
+	}
+
+
+	//TODO: check if reliable mcast for search needed ????
+	list_for_each_entry(ifs, &self->iflist, list) {
+		struct cmdu_buff *frm = NULL;
+		struct tlv *t;
+		int ret = 0;
+
+
+		if (!strncmp(iface->ifname, ifs->ifname, 16) &&
+				!memcmp(iface->macaddr, ifs->macaddr, 6)) {
+
+			continue;
+		}
+
+
+		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, 0);
+		if (!frm) {
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		t = tlv_alloc(256);
+		if (!t) {
+			cmdu_free(frm);
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+		t->len = 6;
+		memcpy(t->data, iface->aladdr, 6);
+
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			tlv_free_linear(t);
+			return -1;
+		}
+
+		tlv_zero(t);	/* reuse the tlv buffer */
+
+		t->type = TLV_TYPE_SEARCHED_ROLE;
+		t->len = 1;
+		t->data[0] = 0x00;
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			tlv_free_linear(t);
+			return -1;
+		}
+
+		tlv_zero(t);
+
+		t->type = TLV_TYPE_AUTOCONFIG_FREQ_BAND;
+		t->len = 1;
+		t->data[0] = freqband;
+
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			tlv_free_linear(t);
+			return -1;
+		}
+
+		cmdu_put_eom(frm);
+
+		ret = i1905_send_cmdu(pif, MCAST_1905, iface->aladdr,
+				      ETHERTYPE_1905, frm);
+		if (ret) {
+			fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
+		}
+	}
+
+	return 0;
+}
+
+int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
+				    uint8_t *dest, uint8_t band, uint16_t mid)
+{
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	//struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	//struct i1905_device *rdev = NULL;
+	struct cmdu_buff *resp;
+	struct tlv *t;
+	int ret;
+
+
+
+	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, mid);
+	if (!resp) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t = tlv_alloc(256);
+	if (!t) {
+		cmdu_free(resp);
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_SUPPORTED_ROLE;
+	t->len = 1;
+	t->data[0] = 0x00;
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+	tlv_zero(t);
+
+	t->type = TLV_TYPE_SUPPORTED_FREQ_BAND;
+	t->len = 1;
+	t->data[0] = band;
+
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+	cmdu_put_eom(resp);
+
+	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	if (ret) {
+		fprintf(stderr, "Error sending AP_AUTOCONFIG_RESPONSE\n");
+	}
+
+	return ret;
+}
+
+int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
+				    uint8_t *dest)
+{
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	//struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	//struct i1905_device *rdev = NULL;
+	struct cmdu_buff *frm;
+	struct tlv *t;
+	int ret;
+
+	uint8_t *m1;
+	uint16_t m1_size = 0;
+	void *key;
+	//uint8_t macaddr[6] = {0};
+	//uint16_t auth = WPA2PSK;
+	//uint16_t enc = CCMP;
+	struct wps_data wps;
+
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, 0);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	wps.auth_types = pif->wsc->auth_types;
+	wps.enc_types = pif->wsc->enc_types;
+	wps.band = pif->wsc->band;
+
+	ret = wsc_build_m1(iface->ifname, &m1, &m1_size, &key, &wps);
+	if (ret) {
+		fprintf(stderr, "Failed to build WSC M1 frame!\n");
+		cmdu_free(frm);
+		return ret;
+	}
+
+	//TODO: improve wsc data and state -- maybe move to iface
+	if (pif->wsc) {
+		pif->wsc->last_msg = m1;
+		pif->wsc->last_msglen = m1_size;
+		pif->wsc->key = key;
+	}
+
+	//TODO: avoid following alloc and memcpy
+	t = tlv_alloc(FRAG_DATA_SIZE_TLV);
+	if (!t) {
+		cmdu_free(frm);
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_WSC;
+	t->len = m1_size;
+	memcpy(t->data, m1, m1_size);
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(frm);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+	cmdu_put_eom(frm);
+
+	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, frm);
+	if (ret) {
+		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
+	}
+
+	return ret;
+}
+
 int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
 				    struct cmdu_buff *rxf)
 {
@@ -757,15 +990,121 @@ int i1905_handle_link_metric_response(struct i1905_interface_private *pif,
 int i1905_handle_ap_autoconfig_search(struct i1905_interface_private *pif,
 				      struct cmdu_buff *rxf)
 {
-	//TODO
-	return 0;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_SEARCHED_ROLE, .present = TLV_PRESENT_ONE },
+		[2] = { .type = TLV_TYPE_AUTOCONFIG_FREQ_BAND, .present = TLV_PRESENT_ONE },
+	};
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct tlv_autoconfig_band *freq;
+	uint8_t aladdr_origin[6] = {0};
+	struct tlv *tv[3][16];
+	int ret;
+
+
+	fprintf(stderr, "%s -------------->\n", __func__);
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 3);
+
+	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
+		return -1;
+
+
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	if (hwaddr_is_zero(aladdr_origin)) {
+		fprintf(stderr,
+			"%s: Discard ap-autoconfig search from aladdr = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
+		fprintf(stderr,
+			"%s: Discard ap-autoconfig search for role != registrar\n",
+			__func__);
+		return -1;
+	}
+
+	freq = (struct tlv_autoconfig_band *)tv[2][0]->data;
+	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+		fprintf(stderr,
+			"%s: Discard ap-autoconfig search for invalid WiFi band\n",
+			__func__);
+		return -1;
+	}
+
+	if (i1905_has_registrar(pif, freq->band)) {
+		ret = i1905_send_ap_autoconfig_response(pif, aladdr_origin,
+							freq->band,
+							cmdu_get_mid(rxf));
+	} else {
+		ret = i1905_send_cmdu(pif, MCAST_1905, iface->aladdr,
+				      ETHERTYPE_1905, rxf);
+		if (ret)
+			fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
+	}
+
+	return ret;
 }
 
 int i1905_handle_ap_autoconfig_response(struct i1905_interface_private *pif,
 				        struct cmdu_buff *rxf)
 {
-	//TODO
-	return 0;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_SUPPORTED_ROLE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_SUPPORTED_FREQ_BAND, .present = TLV_PRESENT_ONE },
+	};
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct tlv_supported_band *freq;
+	struct i1905_interface *ifs;
+	struct tlv *tv[2][16];
+	int ret;
+
+
+	fprintf(stderr, "%s -------------->\n", __func__);
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+
+	if (!tv[0][0] || !tv[1][0])
+		return -1;
+
+
+	if (tv[0][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
+		fprintf(stderr,
+			"%s: Discard ap-autoconfig response for role != registrar\n",
+			__func__);
+		return -1;
+	}
+
+	freq = (struct tlv_supported_band *)tv[1][0]->data;
+	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+		fprintf(stderr,
+			"%s: Discard ap-autoconfig response for invalid WiFi band\n",
+			__func__);
+		return -1;
+	}
+
+	//TODO: ubus notify discovered registrar
+	//If this is in response to discover_registrar(), then set
+	//registrar_established.
+	//Else, send WSC-M1 for each unconfigured i1905 WiFi radios
+
+	list_for_each_entry(ifs, &self->iflist, list) {
+		if (IS_MEDIA_WIFI(ifs->media) &&
+		    !((struct i1905_interface_private *)ifs->priv)->configured) {
+
+			//TODO: check band in supported-bands
+			ret = i1905_send_ap_autoconfig_wsc_m1(ifs->priv, rxf->origin);
+			if (ret) {
+				fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
+				break;
+			}
+		}
+	}
+
+	return ret;
 }
 
 int i1905_handle_ap_autoconfig_renew(struct i1905_interface_private *pif,
@@ -775,11 +1114,95 @@ int i1905_handle_ap_autoconfig_renew(struct i1905_interface_private *pif,
 	return 0;
 }
 
+static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
+				uint8_t *msg, uint16_t msglen)
+{
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	//struct i1905_interface_private_wsc *wsc = pif->wsc;
+	int ret;
+	uint8_t *m2;
+	uint16_t m2_size;
+	struct wps_credential cred;
+
+
+	//ret = wsc_process_m1(iface->ifname, msg, msglen);
+
+	//TODO: get cred from config file
+	//i1905_interface_credential(&cred);
+
+
+	ret = wsc_build_m2(msg, msglen, &m2, &m2_size, &cred);
+	if (ret) {
+		fprintf(stderr, "Error sending WSC M2 for '%s'\n", iface->ifname);
+		return ret;
+	}
+
+	return 0;
+}
+
+static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
+				uint8_t *msg, uint16_t msglen)
+{
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_interface_private_wsc *wsc = pif->wsc;
+	struct wps_credential out = {0};
+	int ret;
+
+
+	ret = wsc_process_m2(iface->ifname, wsc->key, wsc->last_msg,
+			     wsc->last_msglen, msg, msglen, &out);
+	if (ret) {
+		fprintf(stderr, "Error processing WSC M2 for '%s'\n", iface->ifname);
+		return ret;
+	}
+
+	/* TODO: update wireless config */
+
+
+	return 0;
+}
+
 int i1905_handle_ap_autoconfig_wsc(struct i1905_interface_private *pif,
 				   struct cmdu_buff *rxf)
 {
-	//TODO
-	return 0;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_WSC, .present = TLV_PRESENT_ONE },
+	};
+	//struct i1905_interface *iface = i1905_interface_priv(pif);
+	//struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct tlv *tv[1][16];
+	uint8_t wsc_msgtype;
+	uint16_t msglen;
+	uint8_t *msg;
+	int ret = 0;
+
+
+	fprintf(stderr, "%s -------------->\n", __func__);
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+
+	if (!tv[0][0])
+		return -1;
+
+	msg = tv[0][0]->data;
+	msglen = tlv_length(tv[0][0]);
+
+	wsc_msgtype = wsc_get_message_type(msg, msglen);
+	switch (wsc_msgtype) {
+	case WPS_M1:
+		fprintf(stderr, "Received WPS M1\n");
+		ret = i1905_wsc_process_m1(pif, msg, msglen);
+		break;
+	case WPS_M2:
+		fprintf(stderr, "Received WPS M2\n");
+		ret = i1905_wsc_process_m2(pif, msg, msglen);
+		break;
+	default:
+		fprintf(stderr, "Received WPS msgtype %u\n", wsc_msgtype);
+		return -1;
+	}
+
+	return ret;
 }
 
 int i1905_handle_pbc_notification(struct i1905_interface_private *pif,
