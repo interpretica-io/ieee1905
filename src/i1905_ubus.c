@@ -79,7 +79,7 @@ enum {
 };
 
 static const struct blobmsg_policy apconfig_policy[NUM_I1905_APCONFIG_POLICY] = {
-	[I1905_APCONFIG_IFNAME] = { .name = "radio", .type = BLOBMSG_TYPE_STRING },
+	[I1905_APCONFIG_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
 	[I1905_APCONFIG_BAND] = { .name = "band", .type = BLOBMSG_TYPE_INT32 },
 };
 
@@ -98,13 +98,15 @@ int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
 		      blob_data(msg), blob_len(msg));
 
 
-	if (tb[I1905_APCONFIG_IFNAME])
-		strncpy(ifname, blobmsg_data(tb[I1905_APCONFIG_IFNAME]), 15);
+	if (tb[I1905_APCONFIG_IFNAME]) {
+		strncpy(ifname, blobmsg_data(tb[I1905_APCONFIG_IFNAME]), 16);
+		ifname[15] = '\0';
+	}
 
 
 	if (tb[I1905_APCONFIG_BAND]) {
 		band = blobmsg_get_u32(tb[I1905_APCONFIG_BAND]);
-		if (band != 2 || band != 5 || band != 6)
+		if (band != 2 && band != 5 && band != 6)
 			return ret;
 	}
 

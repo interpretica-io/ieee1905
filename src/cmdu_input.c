@@ -504,7 +504,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 		if (!strncmp(iface->ifname, ifs->ifname, 16) &&
 				!memcmp(iface->macaddr, ifs->macaddr, 6)) {
 
-			continue;
+			//continue;	//TODO: revisit
 		}
 
 
@@ -513,6 +513,9 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
+
+		CMDU_SET_RELAY_MCAST(frm->cdata);
+
 
 		t = tlv_alloc(256);
 		if (!t) {
