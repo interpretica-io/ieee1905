@@ -98,6 +98,8 @@ int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
 
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 
+int i1905_apconfig_request(void *priv, char *ifname, uint8_t band);
+
 int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,
 			 uint16_t *mid, uint8_t *data, int datalen);
@@ -108,6 +110,11 @@ int i1905_send_cmdu(struct i1905_interface_private *ifp,
 
 int i1905_process_cmdu(struct i1905_interface_private *pif,
 			      struct cmdu_buff *rxf);
+
+
+
+int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
+				    uint8_t freqband);
 
 
 int extmodule_maybe_process_cmdu(struct list_head *extensions,

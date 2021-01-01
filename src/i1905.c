@@ -1145,6 +1145,65 @@ bool i1905_has_registrar(void *priv, uint8_t freqband)
 	return false;
 }
 
+int i1905_apconfig_request(void *priv, char *ifname, uint8_t band)
+{
+	uint8_t freqband = IEEE80211_FREQUENCY_BAND_UNKNOWN;
+	struct i1905_interface *iface = NULL;
+	struct i1905_private *p = priv;
+	bool forall_radios = false;
+	int ret = 0;
+
+
+	switch (band) {
+	case 0:
+	case 0xff:
+		forall_radios = true;
+		break;
+	case 2:
+		freqband = IEEE80211_FREQUENCY_BAND_2_4_GHZ;
+		break;
+	case 5:
+		freqband = IEEE80211_FREQUENCY_BAND_5_GHZ;
+		break;
+	case 60:
+		freqband = IEEE80211_FREQUENCY_BAND_60_GHZ;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	if (ifname && ifname[0] != '\0') {
+		iface = i1905_lookup_interface(p, ifname);
+		if (!iface || (iface && !IS_MEDIA_WIFI(iface->media))) {
+			fprintf(stderr, "%s: Not a i1905 WiFi interface\n", ifname);
+			return -EINVAL;
+		}
+	}
+
+	if (iface && !forall_radios) {
+		if (IS_MEDIA_WIFI_2GHZ(iface->media) && freqband != IEEE80211_FREQUENCY_BAND_2_4_GHZ)
+			return -EINVAL;
+
+		if (IS_MEDIA_WIFI_5GHZ(iface->media) && freqband != IEEE80211_FREQUENCY_BAND_5_GHZ)
+			return -EINVAL;
+
+		return i1905_send_ap_autoconfig_search(iface->priv, freqband);
+	}
+
+	/* for all wifi radios */
+	list_for_each_entry(iface, &p->dm.self.iflist, list) {
+		if (!IS_MEDIA_WIFI(iface->media))
+			continue;
+
+		if (freqband != IEEE80211_FREQUENCY_BAND_UNKNOWN && freqband != iface->media)
+			continue;
+
+		ret |= i1905_send_ap_autoconfig_search(iface->priv, iface->media);
+	}
+
+	return ret;
+}
+
 int i1905_init(void **priv, void *cfg)
 {
 	struct i1905_private *p;

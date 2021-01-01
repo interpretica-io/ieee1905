@@ -72,6 +72,46 @@ int i1905_ubus_neighbors(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+enum {
+	I1905_APCONFIG_IFNAME,
+	I1905_APCONFIG_BAND,
+	NUM_I1905_APCONFIG_POLICY,
+};
+
+static const struct blobmsg_policy apconfig_policy[NUM_I1905_APCONFIG_POLICY] = {
+	[I1905_APCONFIG_IFNAME] = { .name = "radio", .type = BLOBMSG_TYPE_STRING },
+	[I1905_APCONFIG_BAND] = { .name = "band", .type = BLOBMSG_TYPE_INT32 },
+};
+
+int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct blob_attr *tb[NUM_I1905_APCONFIG_POLICY];
+	char ifname[16] = { 0 };
+	uint8_t band = 0xff;
+	int ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+
+	blobmsg_parse(apconfig_policy, NUM_I1905_APCONFIG_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+
+	if (tb[I1905_APCONFIG_IFNAME])
+		strncpy(ifname, blobmsg_data(tb[I1905_APCONFIG_IFNAME]), 15);
+
+
+	if (tb[I1905_APCONFIG_BAND]) {
+		band = blobmsg_get_u32(tb[I1905_APCONFIG_BAND]);
+		if (band != 2 || band != 5 || band != 6)
+			return ret;
+	}
+
+	ret = i1905_apconfig_request(p, ifname, band);
+
+	return ret;
+}
 
 int i1905_ubus_refresh(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
@@ -390,12 +430,13 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[7] = {
+	struct ubus_method m[8] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
 		UBUS_METHOD_NOARG("info", i1905_ubus_info),
 		UBUS_METHOD_NOARG("neighbors", i1905_ubus_neighbors),
+		UBUS_METHOD("apconfig", i1905_ubus_apconfig, apconfig_policy),
 		UBUS_METHOD_NOARG("refresh", i1905_ubus_refresh),
 		UBUS_METHOD("extension", i1905_ubus_extension, extension_policy),
 	};

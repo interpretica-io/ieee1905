@@ -480,7 +480,6 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_interface *ifs;
-	bool forall_bands = true;
 
 
 
@@ -489,11 +488,9 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	if (freqband >= IEEE80211_FREQUENCY_BAND_2_4_GHZ
-			&& freqband <= IEEE80211_FREQUENCY_BAND_60_GHZ
-			/* && wifi_is_band_supported(iface->ifname, freqband) */) {
-
-		forall_bands = false;
+	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+		fprintf(stderr, "Invalid band %u in ap-autoconfig\n", freqband);
+		return -1;
 	}
 
 
