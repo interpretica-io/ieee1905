@@ -147,6 +147,7 @@ uint16_t cmdu_expect_response(uint16_t req_type);
 int cmdu_should_relay(uint16_t type);
 int is_cmdu_type_valid(uint16_t type);
 int is_cmdu_type_response(uint16_t type);
+int is_cmdu_tlv_required(uint16_t type);
 
 int cmdu_validate(struct cmdu_buff *c, int max_tlvtype,
 		       struct tlv_policy *policy);

@@ -401,7 +401,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 	int ret = 0;
 
 
-	if (!data && type != CMDU_TYPE_TOPOLOGY_QUERY) {
+	if (!data && is_cmdu_tlv_required(type)) {
 		fprintf(stderr, "%s: Invalid cmdu. %s requires tlv data\n",
 			__func__, cmdu_type2str(type));
 		return -1;
