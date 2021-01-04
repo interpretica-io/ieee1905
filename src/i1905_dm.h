@@ -268,9 +268,9 @@ struct i1905_device {
 	enum i1905_version version;
 	uint8_t regband;		/* bitmap of i1905_registrar_type */
 
-	char name[128];			/* friendly name */
-	char manufacturer[128];
-	char model[128];
+	char name[64];
+	char manufacturer[64];
+	char model[64];
 	char *url;
 
 	uint32_t num_vendor;
@@ -313,6 +313,11 @@ struct i1905_selfdevice {
 	uint8_t aladdr[6];		/* AL macaddress */
 	enum i1905_version version;
 	uint8_t regband;		/* bitmap of i1905_registrar_type */
+
+	uint8_t name[64];
+	uint8_t manufacturer[64];
+	uint8_t model[64];
+	char *url;
 
 	uint32_t num_interface;
 	struct list_head iflist;	/* list of i1905_interface */
