@@ -57,23 +57,62 @@ void get_random_bytes(int num, uint8_t *buf)
 
 void bufprintf(uint8_t *buf, int len, const char *label)
 {
+	int rows, residue;
 	int i;
+	int k;
 
 	if (label)
-		fprintf(stderr, "---- %s ----", label);
+		fprintf(stderr, "---- %s ----\n", label);
 
-	for (i = 0; i < len; i++) {
-		if (!(i % 4))
-			fprintf(stderr, "  ");
-		if (!(i % 16))
-			fprintf(stderr, "\n ");
-		fprintf(stderr, "%02x ", buf[i] & 0xff);
+	rows = len / 16;
+
+	for (k = 0; k < rows; k++) {
+		fprintf(stderr, "\n   0x%08x | ", k * 16);
+
+		for (i = 0; i < 16; i++) {
+			if (!(i % 4))
+				fprintf(stderr, "  ");
+
+			fprintf(stderr, "%02x ", buf[k*16 + i] & 0xff);
+		}
+
+		fprintf(stderr, "%8c", ' ');
+		for (i = 0; i < 16; i++) {
+			fprintf(stderr, "%c ",
+				isalnum(buf[k*16 + i] & 0xff) ? buf[k*16 + i] : '.');
+		}
+	}
+
+	residue = len % 16;
+	k = len - len % 16;
+
+	if (residue) {
+		fprintf(stderr, "\n   0x%08x | ", rows * 16);
+		for (i = k; i < len; i++) {
+			if (!(i % 4))
+				fprintf(stderr, "  ");
+
+			fprintf(stderr, "%02x ", buf[i] & 0xff);
+		}
+
+		for (i = residue; i < 16; i++) {
+			if (!(i % 4))
+				fprintf(stderr, "  ");
+
+			fprintf(stderr, "%s ", "  ");
+		}
+
+		fprintf(stderr, "%8c", ' ');
+		for (i = k; i < len; i++) {
+			fprintf(stderr, "%c ",
+				isalnum(buf[i] & 0xff) ? buf[i] : '.');
+		}
+
 	}
 
 	if (label)
 		fprintf(stderr, "\n--------------\n");
 }
-
 
 int if_openlink(const char *ifname, struct nl_sock **s, struct rtnl_link **l)
 {
