@@ -369,7 +369,7 @@ struct tlv_control_url {
 struct ipv4_entry {
 	uint8_t type;
 	uint8_t address[4];
-	uint8_t dhcp_server[4];
+	uint8_t dhcpserver[4];
 } __attribute__((packed));
 
 struct ipv4_interface {
@@ -406,7 +406,7 @@ struct ipv6_interface {
 } __attribute__((packed));
 
 /* TLV: IPv6 TLV */
-struct ipv6TypeTLV {
+struct tlv_ipv6 {
 	uint8_t num_interfaces;
 	struct ipv6_interface interface[];
 } __attribute__((packed));
