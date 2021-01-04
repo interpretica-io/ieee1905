@@ -94,6 +94,32 @@ struct i1905_neighbor_interface *i1905_dm_interface_peer_create(void)
 	return ifpeer;
 }
 
+struct i1905_ipv4 *i1905_dm_ipv4_create(void)
+{
+	struct i1905_ipv4 *ip;
+
+	ip = calloc(1, sizeof(*ip));
+	if (!ip) {
+		fprintf(stderr, "-ENOMEM\n");
+		return NULL;
+	}
+
+	return ip;
+}
+
+struct i1905_ipv6 *i1905_dm_ipv6_create(void)
+{
+	struct i1905_ipv6 *ip;
+
+	ip = calloc(1, sizeof(*ip));
+	if (!ip) {
+		fprintf(stderr, "-ENOMEM\n");
+		return NULL;
+	}
+
+	return ip;
+}
+
 struct i1905_neighbor_interface *i1905_dm_interface_peer_lookup(struct i1905_interface *iface,
 								uint8_t *ifpeer_macaddr)
 {
@@ -474,6 +500,164 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 	return 0;
 }
 
+int i1905_dm_neighbor_update_device_ident(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_device_identification *ident =
+				(struct tlv_device_identification *)t->data;
+
+
+	memset(rdev->name, 0, 64);
+	memcpy(rdev->name, ident->name, 64);
+	rdev->name[63] = '\0';
+
+	memset(rdev->manufacturer, 0, 64);
+	memcpy(rdev->manufacturer, ident->manufacturer, 64);
+	rdev->manufacturer[63] = '\0';
+
+	memset(rdev->model, 0, 64);
+	memcpy(rdev->model, ident->model, 64);
+	rdev->model[63] = '\0';
+
+	return 0;
+}
+
+int i1905_dm_neighbor_update_profile(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_1905_profile *p =
+				(struct tlv_1905_profile *)t->data;
+
+
+	if (p->version == PROFILE_1905_1)
+		rdev->version = I1905_VERSION_DOT_1;
+	else if (p->version == PROFILE_1905_1A)
+		rdev->version = I1905_VERSION_DOT_1A;
+
+	return 0;
+}
+
+int i1905_dm_neighbor_update_control_url(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_control_url *ctrl =
+				(struct tlv_control_url *)t->data;
+	int url_len = tlv_length(t);
+	char *url;
+
+	if (!url_len)
+		return 0;
+
+	if (rdev->url)
+		free(rdev->url);
+
+	url = calloc(tlv_length(t) + 1, sizeof(char));
+	if (url)
+		memcpy(url, ctrl->url, url_len);
+
+	rdev->url = url;
+
+	return 0;
+}
+
+int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_ipv4 *ip = (struct tlv_ipv4 *)t->data;
+	struct i1905_ipv4 *ip4;
+	int i, j;
+
+
+	list_flush(&rdev->ipv4list, struct i1905_ipv4, list);
+
+	for (i = 0; i < ip->num_interfaces; i++) {
+		if (!hwaddr_equal(rdev->aladdr, ip->interface[i].macaddr)) {
+			struct i1905_interface *rif;
+
+			rif = i1905_dm_neighbor_interface_lookup(rdev, ip->interface[i].macaddr);
+			if (!rif) {
+				rif = i1905_dm_neighbor_interface_create();
+				if (!rif) {
+					fprintf(stderr, "-ENOMEM\n");
+					return -1;
+				}
+
+				memcpy(rif->macaddr, ip->interface[i].macaddr, 6);
+				memcpy(rif->aladdr, rdev->aladdr, 6);
+				rif->device = rdev;
+				rif->priv = NULL;
+				list_add_tail(&rif->list, &rdev->iflist);
+			}
+			//XXX: store ipaddress per interface?
+		}
+
+		for (j = 0; j < ip->interface[i].num_ipv4; j++) {
+			ip4 = i1905_dm_ipv4_create();
+			if (!ip4) {
+				fprintf(stderr, "-ENOMEM\n");
+				return -ENOMEM;
+			}
+
+			memcpy(ip4->macaddr, ip->interface[i].macaddr, 6);
+			memcpy(&ip4->addr, ip->interface[i].ipv4[j].address,
+			       sizeof(struct in_addr));
+			ip4->type = ip->interface[i].ipv4[j].type;
+			memcpy(&ip4->dhcpserver, ip->interface[i].ipv4[j].dhcpserver,
+			       sizeof(struct in_addr));
+			list_add_tail(&ip4->list, &rdev->ipv4list);
+		}
+	}
+
+	return 0;
+}
+
+int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
+{
+	struct tlv_ipv6 *ip = (struct tlv_ipv6 *)t->data;
+	struct i1905_ipv6 *ip6;
+	int i, j;
+
+
+	list_flush(&rdev->ipv6list, struct i1905_ipv6, list);
+
+	for (i = 0; i < ip->num_interfaces; i++) {
+		if (!hwaddr_equal(rdev->aladdr, ip->interface[i].macaddr)) {
+			struct i1905_interface *rif;
+
+			rif = i1905_dm_neighbor_interface_lookup(rdev, ip->interface[i].macaddr);
+			if (!rif) {
+				rif = i1905_dm_neighbor_interface_create();
+				if (!rif) {
+					fprintf(stderr, "-ENOMEM\n");
+					return -1;
+				}
+
+				memcpy(rif->macaddr, ip->interface[i].macaddr, 6);
+				memcpy(rif->aladdr, rdev->aladdr, 6);
+				rif->device = rdev;
+				rif->priv = NULL;
+				list_add_tail(&rif->list, &rdev->iflist);
+			}
+			//XXX: store ipaddress per interface?
+		}
+
+		for (j = 0; j < ip->interface[i].num_ipv6; j++) {
+			ip6 = i1905_dm_ipv6_create();
+			if (!ip6) {
+				fprintf(stderr, "-ENOMEM\n");
+				return -ENOMEM;
+			}
+
+			memcpy(ip6->macaddr, ip->interface[i].macaddr, 6);
+			//TODO: linklocal address
+			memcpy(&ip6->addr, ip->interface[i].ipv6[j].address,
+			       sizeof(struct in6_addr));
+			ip6->type = ip->interface[i].ipv6[j].type;
+			memcpy(&ip6->origin, ip->interface[i].ipv6[j].origin,
+			       sizeof(struct in6_addr));
+			list_add_tail(&ip6->list, &rdev->ipv6list);
+		}
+	}
+
+	return 0;
+}
+
 int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 			     struct tlv *t)
 {
@@ -506,6 +690,21 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 	case TLV_TYPE_TRANSMITTER_LINK_METRIC:
 	case TLV_TYPE_RECEIVER_LINK_METRIC:
 		ret = i1905_dm_neighbor_update_link_metric(rdev, t);
+		break;
+	case TLV_TYPE_DEVICE_IDENTIFICATION:
+		ret = i1905_dm_neighbor_update_device_ident(rdev, t);
+		break;
+	case TLV_TYPE_1905_PROFILE_VERSION:
+		ret = i1905_dm_neighbor_update_profile(rdev, t);
+		break;
+	case TLV_TYPE_CONTROL_URL:
+		ret = i1905_dm_neighbor_update_control_url(rdev, t);
+		break;
+	case TLV_TYPE_IPV4:
+		ret = i1905_dm_neighbor_update_ipv4(rdev, t);
+		break;
+	case TLV_TYPE_IPV6:
+		ret = i1905_dm_neighbor_update_ipv6(rdev, t);
 		break;
 	default:
 		fprintf(stderr, "%s: Unhandled TLV %d\n", __func__, t->type);

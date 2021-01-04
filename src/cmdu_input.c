@@ -707,6 +707,200 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
 	return ret;
 }
 
+int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
+				    uint8_t *dest, uint16_t mid)
+{
+	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct tlv_device_identification *ident;
+	struct i1905_interface *ifs;
+	struct cmdu_buff *resp;
+	struct tlv_ipv4 *ip4;
+	struct tlv_ipv6 *ip6;
+	struct tlv *t;
+	int ret = 0;
+	int i = 0;
+	int j;
+
+
+
+	resp = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_RESPONSE, mid);
+	if (!resp) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t = tlv_alloc(256);
+	if (!t) {
+		cmdu_free(resp);
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+	t->len = 6;
+	memcpy(t->data, iface->aladdr, 6);
+
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+	tlv_zero(t);	/* reuse the tlv buffer */
+	t->type = TLV_TYPE_1905_PROFILE_VERSION;
+	t->len = 1;
+	if (self->version == I1905_VERSION_DOT_1A)
+		t->data[0] = PROFILE_1905_1A;
+	else
+		t->data[0] = PROFILE_1905_1;
+
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+
+	tlv_zero(t);
+	t->type = TLV_TYPE_DEVICE_IDENTIFICATION;
+	t->len = sizeof(*ident);
+	ident = (struct tlv_device_identification *)t->data;
+	memcpy(ident->name, self->name, 64);
+	memcpy(ident->manufacturer, self->manufacturer, 64);
+	memcpy(ident->model, self->model, 64);
+
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+
+	if (self->url) {
+		size_t url_len;
+
+		tlv_zero(t);
+		url_len = strlen(self->url);
+		if (url_len > 256) {
+			tlv_free_linear(t);
+			t = tlv_alloc(url_len);
+			if (!t) {
+				cmdu_free(resp);
+				return -1;
+			}
+		}
+		t->type = TLV_TYPE_CONTROL_URL;
+		t->len = url_len;
+		memcpy(t->data, self->url, url_len);
+
+		ret = cmdu_put_tlv(resp, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(resp);
+			tlv_free_linear(t);
+			return -1;
+		}
+	}
+
+
+	tlv_zero(t);
+	t->type = TLV_TYPE_IPV4;
+	t->len = sizeof(*ip4);		//TODO: t->len > 256 case
+	ip4 = (struct tlv_ipv4 *)t->data;
+	i = 0;
+	list_for_each_entry(ifs, &self->iflist, list) {
+		t->len += sizeof(struct ipv4_interface);
+
+		memcpy(ip4->interface[i].macaddr, ifs->macaddr, 6);
+
+		for (j = 0; j < ifs->num_ipaddrs; j++) {
+			int idx = ip4->interface[i].num_ipv4;
+
+			if (ifs->ipaddrs[j].family != AF_INET)
+				continue;
+
+			ip4->interface[i].ipv4[idx].type = IPV4_TYPE_UNKNOWN;
+			memcpy(ip4->interface[i].ipv4[idx].address, &ifs->ipaddrs[j].addr.ip4, 4);
+			//ip4->interface[i].ipv4[idx].dhcpserver =	//TODO
+			ip4->interface[i].num_ipv4 += 1;
+
+			t->len += sizeof(struct ipv4_entry);
+		}
+		i++;
+	}
+	ip4->num_interfaces = i;
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+
+	tlv_zero(t);
+	t->type = TLV_TYPE_IPV6;
+	t->len = sizeof(*ip6);
+	ip6 = (struct tlv_ipv6 *)t->data;
+	i = 0;
+	list_for_each_entry(ifs, &self->iflist, list) {
+		int idx = 0;
+
+		t->len += sizeof(struct ipv6_interface);
+		memcpy(ip6->interface[i].macaddr, ifs->macaddr, 6);
+		ip6->interface[i].num_ipv6 = 0;
+
+		for (j = 0; j < ifs->num_ipaddrs; j++) {
+			char buf[256] = {0};
+			size_t sz = 256;
+
+			idx = ip6->interface[i].num_ipv6;
+			if (ifs->ipaddrs[j].family != AF_INET6)
+				continue;
+
+			//TODO: if address scope = local,
+			//memcpy(ip6->interface[i].link_local_address, ifs->macaddr, 6);
+
+			ip6->interface[i].ipv6[idx].type = IPV6_TYPE_UNKNOWN;
+			memcpy(ip6->interface[i].ipv6[idx].address, &ifs->ipaddrs[j].addr.ip6, 16);
+
+			inet_ntop(AF_INET6, &ifs->ipaddrs[j].addr.ip6, buf, sz);
+			fprintf(stderr, "[%d] IPV6 Address: %s\n", ip6->interface[i].num_ipv6, buf);
+
+			//ip6->interface[i].ipv6[idx].origin =
+			ip6->interface[i].num_ipv6 += 1;
+
+			t->len += sizeof(struct ipv6_entry);
+		}
+		i++;
+	}
+	ip6->num_interfaces = i;
+
+	ret = cmdu_put_tlv(resp, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(resp);
+		tlv_free_linear(t);
+		return -1;
+	}
+
+	cmdu_put_eom(resp);
+
+	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	if (ret) {
+		fprintf(stderr, "Error sending HIGHER_LAYER_RESPONSE\n");
+	}
+
+	return ret;
+}
+
 int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
 				    struct cmdu_buff *rxf)
 {
@@ -1222,15 +1416,73 @@ int i1905_handle_pbc_join_notification(struct i1905_interface_private *pif,
 int i1905_handle_higherlayer_query(struct i1905_interface_private *pif,
 				   struct cmdu_buff *rxf)
 {
-	//TODO
-	return 0;
+	return i1905_send_higherlayer_response(pif, rxf->origin, cmdu_get_mid(rxf));
 }
 
 int i1905_handle_higherlayer_response(struct i1905_interface_private *pif,
 				      struct cmdu_buff *rxf)
 {
-	//TODO
-	return 0;
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_1905_PROFILE_VERSION, .present = TLV_PRESENT_ONE },
+		[2] = { .type = TLV_TYPE_DEVICE_IDENTIFICATION, .present = TLV_PRESENT_ONE },
+		[3] = { .type = TLV_TYPE_CONTROL_URL, .present = TLV_PRESENT_ONE },
+		[4] = { .type = TLV_TYPE_IPV4, .present = TLV_PRESENT_ONE},
+		[5] = { .type = TLV_TYPE_IPV6, .present = TLV_PRESENT_ONE},
+	};
+	struct tlv *tv[6][16];
+	uint8_t aladdr_origin[6] = {0};
+	struct tlv_1905_profile *profile;
+	int ret;
+
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 6);
+
+	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
+		return -1;
+
+
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	if (hwaddr_is_zero(aladdr_origin)) {
+		fprintf(stderr,
+			"%s: Discard higherlayer response from aladdr = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	profile = (struct tlv_1905_profile *)tv[1][0]->data;
+	if (profile->version != PROFILE_1905_1 &&
+	    profile->version != PROFILE_1905_1A) {
+
+		fprintf(stderr,
+			"%s: Discard higherlayer response (invalid profile)!\n",
+				__func__);
+		return -1;
+	}
+
+	ret = i1905_dm_neighbor_update(i1905_interface_priv(pif), aladdr_origin,
+				       tv[1][0]);
+
+
+	ret |= i1905_dm_neighbor_update(i1905_interface_priv(pif), aladdr_origin,
+					tv[2][0]);
+
+
+	if (tv[3][0])
+		ret |= i1905_dm_neighbor_update(i1905_interface_priv(pif),
+						aladdr_origin, tv[3][0]);
+
+	if (tv[4][0])
+		ret |= i1905_dm_neighbor_update(i1905_interface_priv(pif),
+						aladdr_origin, tv[4][0]);
+
+	if (tv[5][0])
+		ret |= i1905_dm_neighbor_update(i1905_interface_priv(pif),
+						aladdr_origin, tv[5][0]);
+
+
+	return ret;
 }
 
 int i1905_handle_interface_power_request(struct i1905_interface_private *pif,
