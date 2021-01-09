@@ -1204,6 +1204,52 @@ int i1905_apconfig_request(void *priv, char *ifname, uint8_t band)
 	return ret;
 }
 
+int i1905_apconfig_renew(void *priv, uint8_t band)
+{
+	uint8_t freqband = IEEE80211_FREQUENCY_BAND_UNKNOWN;
+	uint8_t bands[] = { IEEE80211_FREQUENCY_BAND_2_4_GHZ,
+			  IEEE80211_FREQUENCY_BAND_5_GHZ,
+			  IEEE80211_FREQUENCY_BAND_60_GHZ };
+	bool forall_radios = false;
+	int ret = 0;
+	int i;
+
+
+	switch (band) {
+	case 0:
+	case 0xff:
+		forall_radios = true;
+		break;
+	case 2:
+		freqband = IEEE80211_FREQUENCY_BAND_2_4_GHZ;
+		break;
+	case 5:
+		freqband = IEEE80211_FREQUENCY_BAND_5_GHZ;
+		break;
+	case 60:
+		freqband = IEEE80211_FREQUENCY_BAND_60_GHZ;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	if (!forall_radios) {
+		if (!i1905_has_registrar(priv, freqband))
+			return -EINVAL;
+
+		return i1905_send_ap_autoconfig_renew(priv, freqband);
+	}
+
+	for (i = 0; i < ARRAY_SIZE(bands); i++) {
+		if (!i1905_has_registrar(priv, freqband))
+			continue;
+
+		ret |= i1905_send_ap_autoconfig_renew(priv, freqband);
+	}
+
+	return ret;
+}
+
 int i1905_init(void **priv, void *cfg)
 {
 	struct i1905_private *p;

@@ -75,12 +75,14 @@ int i1905_ubus_neighbors(struct ubus_context *ctx, struct ubus_object *obj,
 enum {
 	I1905_APCONFIG_IFNAME,
 	I1905_APCONFIG_BAND,
+	I1905_APCONFIG_ACTION,
 	NUM_I1905_APCONFIG_POLICY,
 };
 
 static const struct blobmsg_policy apconfig_policy[NUM_I1905_APCONFIG_POLICY] = {
 	[I1905_APCONFIG_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
 	[I1905_APCONFIG_BAND] = { .name = "band", .type = BLOBMSG_TYPE_INT32 },
+	[I1905_APCONFIG_ACTION] = { .name = "action", .type = BLOBMSG_TYPE_STRING },
 };
 
 int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
@@ -90,6 +92,7 @@ int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
 	struct blob_attr *tb[NUM_I1905_APCONFIG_POLICY];
 	char ifname[16] = { 0 };
+	char action[64] = { 0 };
 	uint8_t band = 0xff;
 	int ret = UBUS_STATUS_INVALID_ARGUMENT;
 
@@ -110,7 +113,17 @@ int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
 			return ret;
 	}
 
-	ret = i1905_apconfig_request(p, ifname, band);
+	if (tb[I1905_APCONFIG_ACTION]) {
+		size_t len = blobmsg_data_len(tb[I1905_APCONFIG_ACTION]);
+
+		strncpy(action, blobmsg_data(tb[I1905_APCONFIG_ACTION]), len);
+		action[63] = '\0';
+	}
+
+	if (!strcmp(action, "renew"))
+		ret = i1905_apconfig_renew(p, band);
+	else if (action[0] == '\0' || !strcmp(action, "search"))
+		ret = i1905_apconfig_request(p, ifname, band);
 
 	return ret;
 }

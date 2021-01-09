@@ -99,6 +99,7 @@ int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 
 int i1905_apconfig_request(void *priv, char *ifname, uint8_t band);
+int i1905_apconfig_renew(void *priv, uint8_t band);
 
 int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,
@@ -112,14 +113,33 @@ int i1905_process_cmdu(struct i1905_interface_private *pif,
 			      struct cmdu_buff *rxf);
 
 
+int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest);
+
+int i1905_send_topology_response(struct i1905_interface_private *pif,
+				 uint8_t *dest, uint16_t mid);
+
+int i1905_send_link_metric_response(struct i1905_interface_private *pif,
+				    uint8_t *dest, uint8_t *neighbor,
+				    uint8_t query_type, uint16_t mid);
 
 int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 				    uint8_t freqband);
 
+int i1905_send_ap_autoconfig_renew(struct i1905_private *priv,
+				   uint8_t freqband);
+
+int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
+				      uint8_t *dest, uint8_t band, uint16_t mid);
+
+int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
+				    uint8_t *dest);
+
+int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
+				    uint8_t *dest, uint16_t mid);
+
 
 int extmodule_maybe_process_cmdu(struct list_head *extensions,
-					struct cmdu_buff *rxf);
-
+				 struct cmdu_buff *rxf);
 
 int i1905_publish_object(struct i1905_private *p, const char *objname);
 int i1905_remove_object(struct i1905_private *p);
