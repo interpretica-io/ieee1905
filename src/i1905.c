@@ -988,7 +988,7 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 
 		ret = cmdu_put(frm, lldpbuf, 9);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			fprintf(stderr, "%s: error: cmdu_put()\n", __func__);
 			cmdu_free(frm);
 			free(lldpbuf);
 			return -1;
@@ -1002,7 +1002,7 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 
 		ret = cmdu_put(frm, lldpbuf, 9);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			fprintf(stderr, "%s: error: cmdu_put()\n", __func__);
 			cmdu_free(frm);
 			free(lldpbuf);
 			return -1;
@@ -1015,7 +1015,7 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 
 		ret = cmdu_put(frm, lldpbuf, 4);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			fprintf(stderr, "%s: error: cmdu_put()\n", __func__);
 			cmdu_free(frm);
 			free(lldpbuf);
 			return -1;
@@ -1066,8 +1066,8 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 		/* fprintf(stderr, "%s: head = %p data = %p  tail = %p  end = %p\n",
 			__func__, frm->head, frm->data, frm->tail, frm->end); */
 
-		/* prepare and append TLVs */
-		t = tlv_alloc(6);
+		/* prepare TLVs */
+		t = cmdu_reserve_tlv(frm, 6);
 		if (!t) {
 			cmdu_free(frm);
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
@@ -1081,11 +1081,14 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
-		tlv_zero(t);	/* reuse the tlv buffer */
+		t = cmdu_reserve_tlv(frm, 6);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
 
 		t->type = TLV_TYPE_MAC_ADDRESS_TYPE;
 		t->len = 6;
@@ -1094,7 +1097,6 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
@@ -1106,7 +1108,6 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 			fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");
 		}
 
-		tlv_free_linear(t);
 		cmdu_free(frm);
 	}
 

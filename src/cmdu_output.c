@@ -109,10 +109,9 @@ int i1905_send_topology_response(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	t = tlv_alloc(256);
+	t = cmdu_reserve_tlv(resp, 256);
 	if (!t) {
 		cmdu_free(resp);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -140,10 +139,8 @@ int i1905_send_topology_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
-	tlv_free_linear(t);
 
 
 	/* append bridge-caps, if present */
@@ -151,10 +148,9 @@ int i1905_send_topology_response(struct i1905_interface_private *pif,
 		int bridx;
 
 
-		t = tlv_alloc(128);
+		t = cmdu_reserve_tlv(resp, 128);
 		if (!t) {
 			cmdu_free(resp);
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -188,12 +184,9 @@ int i1905_send_topology_response(struct i1905_interface_private *pif,
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
-				tlv_free_linear(t);
 				return -1;
 			}
 		}
-
-		tlv_free_linear(t);
 	}
 
 
@@ -205,10 +198,9 @@ next_tlv:
 			__func__, MAC2STR(lif->macaddr));
 
 		/* append 1905 neighbors */
-		t = tlv_alloc(256);
+		t = cmdu_reserve_tlv(resp, 256);
 		if (!t) {
 			cmdu_free(resp);
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -229,20 +221,17 @@ next_tlv:
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
-				tlv_free_linear(t);
 				return -1;
 			}
-			tlv_free_linear(t);
 		}
 	}
 
 
 #if 0
 	/* append 1905 neighbors */
-	t = tlv_alloc(256);
+	t = cmdu_reserve_tlv(resp, 256);
 	if (!t) {
 		cmdu_free(resp);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -263,10 +252,8 @@ next_tlv:
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
-	tlv_free_linear(t);
 #endif
 
 	cmdu_put_eom(resp);
@@ -309,10 +296,9 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 		if (!rdev) {
 			struct tlv_linkmetric_result *res;
 
-			t = tlv_alloc(4);
+			t = cmdu_reserve_tlv(resp, 4);
 			if (!t) {
 				cmdu_free(resp);
-				fprintf(stderr, "%s: -ENOMEM\n", __func__);
 				return -1;
 			}
 
@@ -325,11 +311,9 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
-				tlv_free_linear(t);
 				return -1;
 			}
 
-			tlv_free_linear(t);
 			goto out_send;
 		}
 	}
@@ -348,10 +332,9 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 			if (!forall_neighbors && memcmp(rdev->aladdr, neighbor, 6))
 				continue;
 
-			t = tlv_alloc(256);
+			t = cmdu_reserve_tlv(resp, 256);
 			if (!t) {
 				cmdu_free(resp);
-				fprintf(stderr, "%s: -ENOMEM\n", __func__);
 				return -1;
 			}
 
@@ -389,10 +372,8 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
-				tlv_free_linear(t);
 				return -1;
 			}
-			tlv_free_linear(t);
 		}
 	}
 
@@ -411,10 +392,9 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 				continue;
 
 
-			t = tlv_alloc(256);
+			t = cmdu_reserve_tlv(resp, 256);
 			if (!t) {
 				cmdu_free(resp);
-				fprintf(stderr, "%s: -ENOMEM\n", __func__);
 				return -1;
 			}
 
@@ -453,10 +433,8 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
-				tlv_free_linear(t);
 				return -1;
 			}
-			tlv_free_linear(t);
 		}
 	}
 
@@ -517,10 +495,9 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 		CMDU_SET_RELAY_MCAST(frm->cdata);
 
 
-		t = tlv_alloc(256);
+		t = cmdu_reserve_tlv(frm, 256);
 		if (!t) {
 			cmdu_free(frm);
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -532,11 +509,14 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
-		tlv_zero(t);	/* reuse the tlv buffer */
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
 
 		t->type = TLV_TYPE_SEARCHED_ROLE;
 		t->len = 1;
@@ -545,11 +525,14 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
-		tlv_zero(t);
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
 
 		t->type = TLV_TYPE_AUTOCONFIG_FREQ_BAND;
 		t->len = 1;
@@ -559,7 +542,6 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
@@ -608,10 +590,9 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 		CMDU_SET_RELAY_MCAST(frm->cdata);
 
 
-		t = tlv_alloc(256);
+		t = cmdu_reserve_tlv(frm, 256);
 		if (!t) {
 			cmdu_free(frm);
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -623,11 +604,15 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
-		tlv_zero(t);	/* reuse the tlv buffer */
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
+
 
 		t->type = TLV_TYPE_SUPPORTED_ROLE;
 		t->len = 1;
@@ -636,11 +621,15 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
-		tlv_zero(t);
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
+
 
 		t->type = TLV_TYPE_SUPPORTED_FREQ_BAND;
 		t->len = 1;
@@ -650,7 +639,6 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
-			tlv_free_linear(t);
 			return -1;
 		}
 
@@ -684,10 +672,9 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	t = tlv_alloc(256);
+	t = cmdu_reserve_tlv(resp, 256);
 	if (!t) {
 		cmdu_free(resp);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -698,11 +685,15 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
 
-	tlv_zero(t);
+	t = cmdu_reserve_tlv(resp, 256);
+	if (!t) {
+		cmdu_free(resp);
+		return -1;
+	}
+
 
 	t->type = TLV_TYPE_SUPPORTED_FREQ_BAND;
 	t->len = 1;
@@ -712,7 +703,6 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
 
@@ -769,11 +759,9 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
 		pif->wsc->key = key;
 	}
 
-	//TODO: avoid following alloc and memcpy
-	t = tlv_alloc(FRAG_DATA_SIZE_TLV);
+	t = cmdu_reserve_tlv(frm, FRAG_DATA_SIZE_TLV);
 	if (!t) {
 		cmdu_free(frm);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -784,7 +772,6 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
-		tlv_free_linear(t);
 		return -1;
 	}
 
@@ -821,10 +808,9 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	t = tlv_alloc(256);
+	t = cmdu_reserve_tlv(resp, 256);
 	if (!t) {
 		cmdu_free(resp);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -836,11 +822,14 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
 
-	tlv_zero(t);	/* reuse the tlv buffer */
+	t = cmdu_reserve_tlv(resp, 256);
+	if (!t) {
+		cmdu_free(resp);
+		return -1;
+	}
 	t->type = TLV_TYPE_1905_PROFILE_VERSION;
 	t->len = 1;
 	if (self->version == I1905_VERSION_DOT_1A)
@@ -852,12 +841,15 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
 
+	t = cmdu_reserve_tlv(resp, 256);
+	if (!t) {
+		cmdu_free(resp);
+		return -1;
+	}
 
-	tlv_zero(t);
 	t->type = TLV_TYPE_DEVICE_IDENTIFICATION;
 	t->len = sizeof(*ident);
 	ident = (struct tlv_device_identification *)t->data;
@@ -869,7 +861,6 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
 
@@ -877,11 +868,15 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 	if (self->url) {
 		size_t url_len;
 
-		tlv_zero(t);
+		t = cmdu_reserve_tlv(resp, 256);
+		if (!t) {
+			cmdu_free(resp);
+			return -1;
+		}
+
 		url_len = strlen(self->url);
 		if (url_len > 256) {
-			tlv_free_linear(t);
-			t = tlv_alloc(url_len);
+			t = cmdu_reserve_tlv(resp, url_len);
 			if (!t) {
 				cmdu_free(resp);
 				return -1;
@@ -895,13 +890,17 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 		if (ret) {
 			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(resp);
-			tlv_free_linear(t);
 			return -1;
 		}
 	}
 
 
-	tlv_zero(t);
+	t = cmdu_reserve_tlv(resp, 256);
+	if (!t) {
+		cmdu_free(resp);
+		return -1;
+	}
+
 	t->type = TLV_TYPE_IPV4;
 	t->len = sizeof(*ip4);		//TODO: t->len > 256 case
 	ip4 = (struct tlv_ipv4 *)t->data;
@@ -931,12 +930,16 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
 
 
-	tlv_zero(t);
+	t = cmdu_reserve_tlv(resp, 256);
+	if (!t) {
+		cmdu_free(resp);
+		return -1;
+	}
+
 	t->type = TLV_TYPE_IPV6;
 	t->len = sizeof(*ip6);
 	ip6 = (struct tlv_ipv6 *)t->data;
@@ -978,7 +981,6 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		tlv_free_linear(t);
 		return -1;
 	}
 
