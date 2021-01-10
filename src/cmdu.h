@@ -163,7 +163,7 @@ int cmdu_put_tlv(struct cmdu_buff *c, struct tlv *t);
 int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len);
 int cmdu_put_eom(struct cmdu_buff *c);
 
-struct tlv *cmdu_get_tlv(struct cmdu_buff *c, uint8_t tlv_type);
+struct tlv *cmdu_extract_tlv(struct cmdu_buff *c, uint8_t tlv_type);
 struct tlv *cmdu_peek_tlv(struct cmdu_buff *c, uint8_t tlv_type);
 int cmdu_reserve(struct cmdu_buff *c, size_t s);
 int cmdu_expand(struct cmdu_buff *c, size_t newsize);

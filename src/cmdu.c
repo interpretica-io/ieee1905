@@ -391,11 +391,11 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 	return 0;
 }
 
-/* Find a tlv and pulls it from tlv stream.
- * This function is destructive.
+/* Extracts the first matching tlv from tlv-stream.
+ * This function is destructive, i.e. it modifies the passed cmdu buffer.
  * Use cmdu_peek_tlv() for the non-destructive version.
  */
-struct tlv *cmdu_get_tlv(struct cmdu_buff *c, uint8_t tlv_type)
+struct tlv *cmdu_extract_tlv(struct cmdu_buff *c, uint8_t tlv_type)
 {
 	struct tlv *t, *tmp;
 	int found = 0;
