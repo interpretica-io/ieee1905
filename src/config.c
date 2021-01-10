@@ -67,8 +67,14 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 	if (tb[I1905_REGISTRAR]) {
 		const char *val = tb[I1905_REGISTRAR]->v.string;
 
-		cfg->registrar_5g = !strstr(val, "5") ? false : true;
-		cfg->registrar_2g = !strstr(val, "2") ? false : true;
+		if (strstr(val, "5"))
+			cfg->registrar |= I1905_CONFIG_REGISTRAR_5G;
+
+		if (strstr(val, "2"))
+			cfg->registrar |= I1905_CONFIG_REGISTRAR_2G;
+
+		if (strstr(val, "60"))
+			cfg->registrar |= I1905_CONFIG_REGISTRAR_60G;
 	}
 
 
@@ -78,6 +84,95 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		cfg->extensions = atoi(val) == 1 ? true : false;
 	}
 
+
+	return 0;
+}
+
+static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
+{
+	enum {
+		I1905_AP_BAND,
+		I1905_AP_SSID,
+		I1905_AP_ENCRYPTION,
+		I1905_AP_KEY,
+		NUM_I1905_AP_ATTRS,
+	};
+	const struct uci_parse_option opts[] = {
+		{ .name = "band", .type = UCI_TYPE_STRING },
+		{ .name = "ssid", .type = UCI_TYPE_STRING },
+		{ .name = "encryption", .type = UCI_TYPE_STRING },
+		{ .name = "key", .type = UCI_TYPE_STRING },
+	};
+	struct uci_option *tb[NUM_I1905_AP_ATTRS];
+	struct i1905_registrar_config *ap;
+
+
+
+	uci_parse_section(s, opts, NUM_I1905_AP_ATTRS, tb);
+
+	if (!tb[I1905_AP_BAND] || !tb[I1905_AP_SSID]) {
+		fprintf(stderr, "Invalid ap config section!"
+				"'band' or 'ssid' missing\n");
+		return -1;
+	}
+
+	ap = calloc(1, sizeof(*ap));
+	if (!ap) {
+		fprintf(stderr, "-ENOMEM\n");
+		return -1;
+	}
+
+	if (tb[I1905_AP_BAND]) {
+		const char *val = tb[I1905_AP_BAND]->v.string;
+
+		switch (atoi(val)) {
+		case 2:
+			ap->band = I1905_CONFIG_REGISTRAR_2G;
+			break;
+		case 5:
+			ap->band = I1905_CONFIG_REGISTRAR_5G;
+			break;
+		case 60:
+			ap->band = I1905_CONFIG_REGISTRAR_60G;
+			break;
+		default:
+			free(ap);
+			fprintf(stderr, "Invalid ap band in config\n");
+			return -1;
+		}
+	}
+
+	if (tb[I1905_AP_SSID]) {
+		ap->ssidlen = strlen(tb[I1905_AP_SSID]->v.string);
+		memcpy(ap->ssid, tb[I1905_AP_SSID]->v.string, ap->ssidlen);
+	}
+
+
+	if (tb[I1905_AP_ENCRYPTION]) {
+		const char *val = tb[I1905_AP_ENCRYPTION]->v.string;
+
+		if (strstr(val, "psk2")) {
+			ap->encryption = 0x4;	//FIXME
+		} else {
+			free(ap);
+			fprintf(stderr, "Unsupported ap encryption in config\n");
+			return -1;
+		}
+	}
+
+	if (tb[I1905_AP_KEY]) {
+		const char *val = tb[I1905_AP_KEY]->v.string;
+
+		ap->keylen = strlen(val);
+		if (ap->keylen == 0 || ap->keylen > 64) {
+			free(ap);
+			fprintf(stderr, "Invalid ap keylen in config\n");
+			return -1;
+		}
+		memcpy(ap->key, val, ap->keylen);
+	}
+
+	list_add_tail(&ap->list, &cfg->reglist);
 
 	return 0;
 }
@@ -165,6 +260,8 @@ int i1905_reconfig(struct i1905_config *cfg, const char *conffile)
 			i1905_config_get_base(cfg, s);
 		else if (!strcmp(s->type, "al-iface"))
 			i1905_config_get_aliface(cfg, s);
+		else if (!strcmp(s->type, "ap"))
+			i1905_config_get_ap(cfg, s);
 	}
 
 	uci_free_context(ctx);
@@ -173,19 +270,47 @@ int i1905_reconfig(struct i1905_config *cfg, const char *conffile)
 
 int i1905_config_defaults(struct i1905_config *cfg)
 {
-	cfg->registrar_2g = true;
-	cfg->registrar_5g = true;
+	cfg->registrar = I1905_CONFIG_REGISTRAR_NONE;
 
 	INIT_LIST_HEAD(&cfg->iflist);
 	INIT_LIST_HEAD(&cfg->extlist);
+	INIT_LIST_HEAD(&cfg->reglist);
 
 	return 0;
 }
 
 int i1905_dump_config(struct i1905_config *cfg)
 {
+	struct i1905_registrar_config *reg;
+	struct i1905_iface_config *ifcfg;
+	uint8_t etoband[] = { 2, 5, 60 };
 
-	//TODO
+	if (!cfg)
+		return -1;
+
+	fprintf(stderr, "Configuration\n");
+	fprintf(stderr, "---\n");
+	fprintf(stderr, " Enabled: %d\n", cfg->enabled);
+	fprintf(stderr, " AL macaddress: " MACFMT"\n", MAC2STR(cfg->macaddr));
+	fprintf(stderr, " Interfaces\n");
+	list_for_each_entry(ifcfg, &cfg->iflist, list) {
+		fprintf(stderr, "   ifname: %s %s\n", ifcfg->ifname,
+			ifcfg->is_bridge ? "(bridge)" : "");
+	}
+
+	fprintf(stderr, " Role: %s\n", cfg->registrar ? "Registrar" : "Non-Registrar");
+	if (cfg->registrar) {
+		list_for_each_entry(reg, &cfg->reglist, list) {
+			if (reg->band < 0 || reg->band > I1905_CONFIG_REGISTRAR_60G)
+				continue;
+
+			fprintf(stderr, "    Freq band   : %d GHz\n", etoband[reg->band]);
+			fprintf(stderr, "    AP-creds\n");
+			fprintf(stderr, "      Ssid      : %s\n", reg->ssid);
+			fprintf(stderr, "      Encryption: %u\n", reg->encryption);
+		}
+	}
+	fprintf(stderr, "---\n");
 
 	return 0;
 }

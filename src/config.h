@@ -17,16 +17,32 @@ struct i1905_iface_config {
 	struct list_head list;
 };
 
+enum i1905_apband_config {
+	I1905_CONFIG_REGISTRAR_NONE,
+	I1905_CONFIG_REGISTRAR_2G   = 1 << 0,
+	I1905_CONFIG_REGISTRAR_5G   = 1 << 1,
+	I1905_CONFIG_REGISTRAR_60G  = 1 << 2,
+};
+
+struct i1905_registrar_config {
+	enum i1905_apband_config band;
+	size_t ssidlen;
+	uint8_t ssid[32];
+	uint32_t encryption;
+	size_t keylen;
+	uint8_t key[64];
+	struct list_head list;
+};
 
 struct i1905_config {
 	struct ubus_context *uctx;
 	bool enabled;
-	bool registrar_2g;
-	bool registrar_5g;
+	uint32_t registrar;		/* bitmap of I1905_CONFIG_REGISTRAR_* */
 	bool extensions;		/* allow extensions ? */
 	struct list_head extlist;	/* list of i1905_extension_config */
 	uint8_t macaddr[6];		/* AL macaddress */
 	struct list_head iflist;	/* list of i1905_iface_config */
+	struct list_head reglist;	/* list of i1905_registrar_config */
 };
 
 

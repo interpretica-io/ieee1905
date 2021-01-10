@@ -743,14 +743,14 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	if (IS_MEDIA_WIFI_2GHZ(n->media)) {
 		p->wsc->band = WPS_RF_24GHZ;
 
-		if (priv->cfg.registrar_2g)
+		if (!!(priv->cfg.registrar & I1905_CONFIG_REGISTRAR_2G))
 			p->registrar = true;
 	}
 
 	if (IS_MEDIA_WIFI_5GHZ(n->media)) {
 		p->wsc->band |= WPS_RF_50GHZ;
 
-		if (priv->cfg.registrar_5g)
+		if (!!(priv->cfg.registrar & I1905_CONFIG_REGISTRAR_5G))
 			p->registrar = true;
 	}
 
@@ -1134,9 +1134,9 @@ bool i1905_has_registrar(void *priv, uint8_t freqband)
 
 	switch (freqband) {
 	case IEEE80211_FREQUENCY_BAND_2_4_GHZ:
-		return p->cfg.registrar_2g;
+		return !!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_2G);
 	case IEEE80211_FREQUENCY_BAND_5_GHZ:
-		return p->cfg.registrar_5g;
+		return !!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_5G);
 	case IEEE80211_FREQUENCY_BAND_60_GHZ:
 	default:
 		break;
@@ -1275,9 +1275,12 @@ int i1905_init(void **priv, void *cfg)
 	/* read from config */
 	i1905_config_defaults(&p->cfg);
 	i1905_reconfig(&p->cfg, NULL);
+	i1905_dump_config(&p->cfg);
 
 	fprintf(stderr, "%s:  priv = %p  registrar (2G = %d, 5G = %d))\n",
-		__func__, p, p->cfg.registrar_2g, p->cfg.registrar_5g);
+		__func__, p,
+		!!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_2G),
+		!!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_5G));
 
 
 	ret = i1905_init_al(p);
