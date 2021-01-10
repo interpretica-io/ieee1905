@@ -87,7 +87,7 @@ int is_cmdu_type_valid(uint16_t type)
 
 int is_cmdu_tlv_required(uint16_t type)
 {
-	return !(type == CMDU_TYPE_TOPOLOGY_DISCOVERY ||
+	return !(type == CMDU_TYPE_TOPOLOGY_QUERY ||
 		type == CMDU_TYPE_HIGHER_LAYER_QUERY ||
 		type == CMDU_TYPE_GENERIC_PHY_QUERY);
 }
