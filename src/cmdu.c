@@ -348,6 +348,23 @@ int cmdu_put_eom(struct cmdu_buff *c)
 	return cmdu_put(c, eom, sizeof(eom));
 }
 
+struct tlv *cmdu_reserve_tlv(struct cmdu_buff *c, uint16_t tlv_datalen)
+{
+	uint16_t len = tlv_datalen + TLV_HLEN;
+
+	if (!c)
+		return NULL;
+
+	if (c->end - c->tail < len) {
+		fprintf(stderr, "%s: Failed to reserve %hu! Allocate new cmdu fragment\n",
+			__func__, tlv_datalen);
+
+		return NULL;
+	}
+
+	return (struct tlv *)c->tail;
+}
+
 int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 		    struct tlv_policy *policy, int policy_len)
 {
