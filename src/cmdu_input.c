@@ -378,7 +378,7 @@ int i1905_handle_ap_autoconfig_search(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	if (i1905_has_registrar(pif, freq->band)) {
+	if (i1905_has_registrar(pif->i1905private, freq->band)) {
 		ret = i1905_send_ap_autoconfig_response(pif, aladdr_origin,
 							freq->band,
 							cmdu_get_mid(rxf));
