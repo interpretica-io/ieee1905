@@ -450,40 +450,37 @@ out_send:
 	return ret;
 }
 
-int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
-				    uint8_t freqband)
+int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband)
 {
-	struct i1905_interface *iface = i1905_interface_priv(pif);
-	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_selfdevice *self;
 	struct i1905_interface *ifs;
 
 
-
-#if 0	// testing
-	if (!IS_MEDIA_WIFI(iface->media)) {
-		fprintf(stderr, "%s is not a WiFi interface\n", iface->ifname);
+	if (!priv)
 		return -1;
-	}
-#endif
+
+
+	self = &priv->dm.self;
+
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		fprintf(stderr, "Invalid band %u in ap-autoconfig\n", freqband);
 		return -1;
 	}
 
-
-	//TODO: check if reliable mcast for search needed ????
 	list_for_each_entry(ifs, &self->iflist, list) {
 		struct cmdu_buff *frm = NULL;
 		struct tlv *t;
 		int ret = 0;
 
 
+		/*
 		if (!strncmp(iface->ifname, ifs->ifname, 16) &&
 				!memcmp(iface->macaddr, ifs->macaddr, 6)) {
 
 			//continue;	//TODO: revisit
 		}
+		*/
 
 
 		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, 0);
@@ -503,7 +500,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 
 		t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
 		t->len = 6;
-		memcpy(t->data, iface->aladdr, 6);
+		memcpy(t->data, ifs->aladdr, 6);
 
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
@@ -547,7 +544,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
 
 		cmdu_put_eom(frm);
 
-		ret = i1905_send_cmdu(pif, MCAST_1905, iface->aladdr,
+		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");

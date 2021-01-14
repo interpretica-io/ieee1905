@@ -101,7 +101,7 @@ int i1905_dm_update_interface_self(struct i1905_interface *iface)
 	}
 
 
-	fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
+	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
 	if_getmediatype(iface->ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
@@ -128,22 +128,22 @@ int i1905_dm_update_interface_self(struct i1905_interface *iface)
 		if (!ret) {
 			if (!!(s & WIFI_AX)) {
 				iface->media = I1905_802_11AX;
-				fprintf(stderr, "802.11ax\n");
+				//fprintf(stderr, "802.11ax\n");
 			} else if (!!(s & WIFI_AC)) {
 				iface->media = I1905_802_11AC_5_GHZ;
-				fprintf(stderr, "802.11ac\n");
+				//fprintf(stderr, "802.11ac\n");
 			} else if (!!(s & WIFI_N)) {
 				iface->media = I1905_802_11N_5_GHZ;	//FIXME: 2.4
-				fprintf(stderr, "802.11n\n");
+				//fprintf(stderr, "802.11n\n");
 			} else if (!!(s & WIFI_A)) {
 				iface->media = I1905_802_11AC_5_GHZ;
-				fprintf(stderr, "802.11a\n");
+				//fprintf(stderr, "802.11a\n");
 			} else if (!!(s & WIFI_G)) {
 				iface->media = I1905_802_11G_2_4_GHZ;
-				fprintf(stderr, "802.11g\n");
+				//fprintf(stderr, "802.11g\n");
 			} else {
 				iface->media = I1905_802_11B_2_4_GHZ;
-				fprintf(stderr, "802.11b\n");
+				//fprintf(stderr, "802.11b\n");
 			}
 		}
 
@@ -202,7 +202,6 @@ int i1905_dm_update_interface_self(struct i1905_interface *iface)
 
 	return 0;
 }
-
 
 int i1905_dm_refresh_self(struct i1905_private *p)
 {

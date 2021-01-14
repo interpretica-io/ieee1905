@@ -380,7 +380,7 @@ int i1905_send_cmdu(struct i1905_interface_private *ifp,
 	sa.sll_halen = ETH_ALEN;
 	memcpy(sa.sll_addr, dst, 6);
 
-	bufprintf(frm->head, frm->len, "i1905_send_cmdu");
+	//bufprintf(frm->head, frm->len, "i1905_send_cmdu");
 
 	ret = sendto(ifp->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
@@ -843,13 +843,14 @@ static int i1905_init_interfaces(struct i1905_private *p)
 						sizeof(struct i1905_interface_private));
 
 
+				//TODO: improve following assignment
+				((struct i1905_interface_private *)iface->priv)->i1905private = p;
+
 				i1905_init_interface(iface, i1905_setup_interface_priv);
 				iface->device = &p->dm.self;
 				iface->is_brif = true;
 				iface->brport = 0xffffffff;	//TODO
 				memcpy(iface->aladdr, cfg->macaddr, 6);
-				//TODO: improve following assignment
-				((struct i1905_interface_private *)iface->priv)->i1905private = p;
 				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr));
 
@@ -862,6 +863,12 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			snprintf(cmd, 511,
 				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
 				MAC2STR(cfg->macaddr));
+			system(cmd);
+
+			fprintf(stderr, "bypass bridge flow for 1905 mcast frames\n");
+			snprintf(cmd, 511,
+				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
+				MAC2STR(MCAST_1905));
 			system(cmd);
 
 		} else {
@@ -954,8 +961,8 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 		int ret = 0;
 
 
-		fprintf(stderr, "%s: %d  ifname = %s\n", __func__, __LINE__,
-			iface->ifname);
+		//fprintf(stderr, "%s: %d  ifname = %s\n", __func__, __LINE__,
+		//	iface->ifname);
 
 		frm = cmdu_alloc_default();
 		if (!frm) {
@@ -966,8 +973,8 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 		frm->data = (uint8_t *)(frm->head + 18);
 		frm->tail = frm->data;
 
-		fprintf(stderr, "%s: head = %p data = %p  tail = %p  end = %p\n",
-			__func__, frm->head, frm->data, frm->tail, frm->end);
+		//fprintf(stderr, "%s: head = %p data = %p  tail = %p  end = %p\n",
+		//	__func__, frm->head, frm->data, frm->tail, frm->end);
 
 		/* prepare and append TLVs */
 
@@ -1045,8 +1052,8 @@ int i1905_run_topology_discovery(struct i1905_private *p)
 		int ret = 0;
 
 
-		fprintf(stderr, "%s: %d  ifname = %s\n", __func__, __LINE__,
-			iface->ifname);
+		//fprintf(stderr, "%s: %d  ifname = %s\n", __func__, __LINE__,
+		//	iface->ifname);
 
 		frm = cmdu_alloc_default();
 		if (!frm) {
@@ -1146,13 +1153,16 @@ bool i1905_has_registrar(void *priv, uint8_t freqband)
 	return false;
 }
 
-int i1905_apconfig_request(void *priv, char *ifname, uint8_t band)
+int i1905_apconfig_request(void *priv, uint8_t band)
 {
 	uint8_t freqband = IEEE80211_FREQUENCY_BAND_UNKNOWN;
-	struct i1905_interface *iface = NULL;
 	struct i1905_private *p = priv;
 	bool forall_radios = false;
 	int ret = 0;
+	int i;
+	uint8_t bands[] = { IEEE80211_FREQUENCY_BAND_2_4_GHZ,
+			  IEEE80211_FREQUENCY_BAND_5_GHZ,
+			  IEEE80211_FREQUENCY_BAND_60_GHZ };
 
 
 	switch (band) {
@@ -1173,6 +1183,7 @@ int i1905_apconfig_request(void *priv, char *ifname, uint8_t band)
 		return -EINVAL;
 	}
 
+#if 0
 	if (ifname && ifname[0] != '\0') {
 		iface = i1905_lookup_interface(p, ifname);
 		if (!iface || (iface && !IS_MEDIA_WIFI(iface->media))) {
@@ -1190,17 +1201,30 @@ int i1905_apconfig_request(void *priv, char *ifname, uint8_t band)
 
 		return i1905_send_ap_autoconfig_search(iface->priv, freqband);
 	}
+#endif
 
-	/* for all wifi radios */
+	if (!forall_radios) {
+		//if (!i1905_has_registrar(priv, freqband))
+		//	return -EINVAL;
+
+		ret |= i1905_send_ap_autoconfig_search(priv, freqband);
+	}
+
+	/* for all wifi bands */
+	for (i = 0; i < ARRAY_SIZE(bands); i++)
+		ret |= i1905_send_ap_autoconfig_search(priv, freqband);
+
+#if 0
 	list_for_each_entry(iface, &p->dm.self.iflist, list) {
 		if (!IS_MEDIA_WIFI(iface->media))
 			continue;
 
-		if (freqband != IEEE80211_FREQUENCY_BAND_UNKNOWN && freqband != iface->media)
-			continue;
-
-		ret |= i1905_send_ap_autoconfig_search(iface->priv, iface->media);
+		// FIXME: IS_MEDIA_WIFI_5/2GHZ()...
+		//if (freqband != IEEE80211_FREQUENCY_BAND_UNKNOWN && freqband != iface->media)
+		//	continue;
+		ret |= i1905_send_ap_autoconfig_search(iface->priv, freqband);
 	}
+#endif
 
 	return ret;
 }

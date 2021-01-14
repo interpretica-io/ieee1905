@@ -98,7 +98,7 @@ int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
 
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 
-int i1905_apconfig_request(void *priv, char *ifname, uint8_t band);
+int i1905_apconfig_request(void *priv, uint8_t band);
 int i1905_apconfig_renew(void *priv, uint8_t band);
 
 int i1905_cmdu_tx(struct i1905_interface_private *ifp,
@@ -122,7 +122,7 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 				    uint8_t *dest, uint8_t *neighbor,
 				    uint8_t query_type, uint16_t mid);
 
-int i1905_send_ap_autoconfig_search(struct i1905_interface_private *pif,
+int i1905_send_ap_autoconfig_search(struct i1905_private *priv,
 				    uint8_t freqband);
 
 int i1905_send_ap_autoconfig_renew(struct i1905_private *priv,
