@@ -181,6 +181,9 @@ int wsc_build_m1(const char *ifname, uint8_t **m1, uint16_t *m1_size, void **key
 int wsc_build_m2(uint8_t *m1, uint16_t m1_size, uint8_t **m2, uint16_t *m2_size,
 	         struct wps_credential *in);
 
+int wsc_process_m1(uint8_t *m1, uint16_t m1_size, uint8_t *radio_macaddr,
+		   uint8_t *radio_band);
+
 int wsc_process_m2(const char *ifname, void *key, uint8_t *m1, uint16_t m1_size,
 		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out);
 

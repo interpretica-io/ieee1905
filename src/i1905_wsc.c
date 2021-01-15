@@ -389,6 +389,43 @@ int wsc_build_m1(const char *ifname, uint8_t **m1, uint16_t *m1_size, void **key
 	return 0;
 }
 
+int wsc_process_m1(uint8_t *m1, uint16_t m1_size, uint8_t *radio_macaddr, uint8_t *radio_band)
+{
+	uint8_t *buffer;
+	uint8_t *p;
+
+
+	fprintf(stderr, "%s -------------->\n", __func__);
+
+	p = m1;
+	while (abs(p - m1) < m1_size) {
+		uint16_t attr_type;
+		uint16_t attr_len;
+
+		attr_type = buf_get_be16(p);
+		p += 2;
+		attr_len = buf_get_be16(p);
+		p += 2;
+
+		switch (attr_type) {
+		case ATTR_MAC_ADDR:
+			if (attr_len != 6)
+				return -EINVAL;
+			memcpy(radio_macaddr, p, 6);
+			break;
+		case ATTR_RF_BANDS:
+			*radio_band = *p;
+			break;
+		default:
+			break;
+		}
+
+		p += attr_len;
+	}
+
+	return 0;
+}
+
 int wsc_build_m2(uint8_t *m1, uint16_t m1_size, uint8_t **m2, uint16_t *m2_size,
 	         /* struct wps_data *in, */ struct wps_credential *cred)
 {

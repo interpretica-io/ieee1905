@@ -529,14 +529,48 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 	uint8_t *m2;
 	uint16_t m2_size;
 	struct wps_credential cred = {0};
+	struct i1905_private *priv = pif->i1905private;
+	struct i1905_config *cfg = &priv->cfg;
+	struct i1905_registrar_config *reg;
+	uint8_t e_macaddr[6] = {0};
+	uint8_t e_band = 0;
 
 
-	//ret = wsc_process_m1(iface->ifname, msg, msglen);
+	ret = wsc_process_m1(msg, msglen, e_macaddr, &e_band);
+	if (ret) {
+		fprintf(stderr, "Error getting requested freqband and enrollee radios' macaddr\n");
+		return ret;
+	}
 
-	//TODO: get cred from config file
-	//i1905_interface_credential(&cred);
+	//FIXME: cred from config file
+	list_for_each_entry(reg, &cfg->reglist, list) {
+		if (!(reg->band & e_band))
+			continue;
 
-#if 1	// TESTING TODO
+		if (!!(e_band & WPS_RF_24GHZ))
+			cred.band = 2;
+		else if (!!(e_band & WPS_RF_50GHZ))
+			cred.band = 5;
+		else if (!!(e_band & WPS_RF_60GHZ))
+			cred.band = 60;
+		else
+			continue;
+
+		strncpy(cred.ssid, reg->ssid, 32);
+		cred.ssidlen = strlen(reg->ssid);
+		cred.auth_type = WPS_AUTH_WPA2PSK;	// FIXME
+		cred.enc_type = WPS_ENCR_AES;
+		strncpy(cred.key, reg->key, 63);
+		cred.keylen = strlen(reg->key);
+		break;
+	}
+
+	if (cred.band == 0) {
+		fprintf(stderr, "No registrar config for band %u found\n", e_band);
+		return -1;
+	}
+
+#if 0	// TESTING TODO
 	strcpy((char *)cred.ssid, "TestSSID-123");
 	cred.ssidlen = strlen("TestSSID-123");
 	cred.auth_type = 0;
