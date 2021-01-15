@@ -40,7 +40,8 @@ static int timeradd_msecs(struct timeval *a, unsigned long msecs,
 }
 
 struct cmdu_ackq_entry *cmdu_ackq_create_msg(uint16_t type, uint16_t mid,
-					     uint8_t *dest, uint32_t timeout)
+					     uint8_t *dest, uint32_t timeout,
+					     void *cookie)
 {
 	struct cmdu_ackq_entry *msg;
 	struct timeval tsp = { 0 };
@@ -60,6 +61,7 @@ struct cmdu_ackq_entry *cmdu_ackq_create_msg(uint16_t type, uint16_t mid,
 	//msg->ageing_tmo.tv_usec = roundup(msg->ageing_tmo.tv_usec, 1000);
 	msg->ageing_tmo.tv_usec = (msg->ageing_tmo.tv_usec / 1000) * 1000;
 	memcpy(msg->origin, dest, 6);
+	msg->cookie = cookie;
 	fprintf(stderr,
 		"    CREATE msg: type = 0x%04x  mid = %hu origin = " MACFMT " timeout = { %u (%lu:%lu) }\n",
 		type, mid, MAC2STR(dest), msg->ageing_time, msg->ageing_tmo.tv_sec, msg->ageing_tmo.tv_usec / 1000);
@@ -69,8 +71,12 @@ struct cmdu_ackq_entry *cmdu_ackq_create_msg(uint16_t type, uint16_t mid,
 
 static void cmdu_ackq_delete_msg(struct cmdu_ackq_entry *msg)
 {
-	if (msg)
+	if (msg) {
+		if (msg->cookie)
+			free(msg->cookie);
+
 		free(msg);
+	}
 }
 
 static void cmdu_ackq_ageout_entry(struct cmdu_ackq *st, struct hlist_head *head,
@@ -96,7 +102,7 @@ static void cmdu_ackq_ageout_entry(struct cmdu_ackq *st, struct hlist_head *head
 			hlist_del(&msg->hlist, head);
 			fprintf(stderr, "No response from " MACFMT " for CMDU 0x%x with mid = %hu\n",
 				MAC2STR(msg->origin), msg->mid, msg->type);
-			cmdu_ackq_delete_msg(msg);
+			cmdu_ackq_delete_msg(msg);	//TODO: user decides timeout action
 		} else {
 			struct timeval new_next_tmo = { 0 };
 
@@ -210,7 +216,7 @@ void cmdu_ackq_reset(void *cmdu_q)
 
 /* In this function, type = cmdutype that is expected with 'mid' from 'dest' */
 int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,
-		      uint32_t timeout)
+		      uint32_t timeout, void *cookie)
 {
 	struct cmdu_ackq *q = (struct cmdu_ackq *)cmdu_q;
 	struct cmdu_ackq_entry *msg = NULL;
@@ -224,7 +230,7 @@ int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,
 		return -1;
 	}
 
-	msg = cmdu_ackq_create_msg(type, mid, dest, timeout);
+	msg = cmdu_ackq_create_msg(type, mid, dest, timeout, cookie);
 	if (msg) {
 		int idx = cmdu_ackq_hash(type, mid, dest);
 
@@ -233,7 +239,7 @@ int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,
 
 		q->pending_cnt++;
 		fprintf(stderr,
-			"ENQ: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
+			"    ENQ:        type = 0x%04x  mid = %hu origin = " MACFMT "\n",
 			type, mid, MAC2STR(dest));
 
 
@@ -259,7 +265,7 @@ int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,
 	return -1;
 }
 
-int cmdu_ackq_dequeue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *src)
+int cmdu_ackq_dequeue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *src, void **cookie)
 {
 	struct cmdu_ackq *q = (struct cmdu_ackq *)cmdu_q;
 	struct cmdu_ackq_entry *msg = NULL;
@@ -284,6 +290,11 @@ int cmdu_ackq_dequeue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *src)
 	fprintf(stderr,
 		"DEQ: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
 		type, mid, MAC2STR(src));
+
+
+	/* After returning cookie back to user, we can safely delete the msg */
+	*cookie = msg->cookie;
+	msg->cookie = NULL;
 
 	cmdu_ackq_delete_msg(msg);
 

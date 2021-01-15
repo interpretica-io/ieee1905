@@ -799,13 +799,13 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, uint8_t **m2, uint16_t *m2_size,
 		 */
 		uint32_t setting_len = abs(r - plain);
 
-		bufptr_put_be16(r, ATTR_ENCR_SETTINGS);
-		bufptr_put_be16(r, AES_BLOCK_SIZE + setting_len);
+		bufptr_put_be16(p, ATTR_ENCR_SETTINGS);
+		bufptr_put_be16(p, AES_BLOCK_SIZE + setting_len);
 		iv_start = p;
 		get_random_bytes(AES_BLOCK_SIZE, p);
 		p += AES_BLOCK_SIZE;
 		data_start = p;
-		memcpy(plain, p, setting_len);
+		bufptr_put(p, plain, setting_len);
 
 		/* Encrypt the data in-place.
 		 * Note that the "ATTR_ENCR_SETTINGS" attribute containes both
@@ -857,16 +857,16 @@ int wsc_process_m2(const char *ifname, void *key, uint8_t *m1, uint16_t m1_size,
 	struct wsc_key *k;
 
 	uint8_t mapie = 0;
-	uint8_t ssid[33];
+	uint8_t ssid[33] = {0};
 	uint8_t ssid_present;
 	int ssidlen = 0;
-	uint8_t bssid[6];
+	uint8_t bssid[6] = {0};
 	uint8_t bssid_present;
 	uint16_t auth_type;
 	uint8_t auth_type_present;
 	uint16_t enc_type;
 	uint8_t enc_type_present;
-	uint8_t network_key[64];
+	uint8_t network_key[64] = {0};
 	int network_keylen = 0;
 	uint8_t network_key_present;
 	//uint8_t band = 0;
@@ -1145,29 +1145,25 @@ int wsc_process_m2(const char *ifname, void *key, uint8_t *m1, uint16_t m1_size,
 				if (attr_len > 32)
 					break;
 
-				bufptr_get(p, ssid, attr_len);
+				memcpy(ssid, p, attr_len);
 				ssidlen = attr_len;
-				//ssid[attr_len] = 0x00;
 				ssid_present = 1;
 				break;
 			case ATTR_AUTH_TYPE:
 				auth_type = buf_get_be16(p);
-				p += 2;
 				auth_type_present = 1;
 				break;
 			case ATTR_ENCR_TYPE:
 				enc_type = buf_get_be16(p);
-				p += 2;
 				enc_type_present = 1;
 				break;
 			case ATTR_NETWORK_KEY:
-				bufptr_get(p, network_key, attr_len);
+				memcpy(network_key, p, attr_len);
 				network_keylen = attr_len;
-				//network_key[attr_len] = 0x00;
 				network_key_present = 1;
 				break;
 			case ATTR_MAC_ADDR:
-				bufptr_get(p, bssid, attr_len);
+				memcpy(bssid, p, attr_len);
 				bssid_present = 1;
 				break;
 			case ATTR_KEY_WRAP_AUTH:
@@ -1199,17 +1195,17 @@ int wsc_process_m2(const char *ifname, void *key, uint8_t *m1, uint16_t m1_size,
 
 					// May be one or more subelements (Section 12 of WSC spec)
 					end_of_mapie = p + attr_len;
-					bufptr_get(p, id, sizeof(id));
+					memcpy(id, p, sizeof(id));
 
 					if (id[0] ^ WFA_VENDOR_ID_1
 						|| id[1] ^ WFA_VENDOR_ID_2
 						|| id[2] ^ WFA_VENDOR_ID_3) {
 
 						//p += (attr_len - sizeof(id));
-						p -= sizeof(id);
 						break;
 					}
 
+#if 0	//TODO TODO
 					while (p < end_of_mapie) {
 						bufptr_get(p, &subelem, 1);
 						bufptr_get(p, &len, 1);
@@ -1220,6 +1216,7 @@ int wsc_process_m2(const char *ifname, void *key, uint8_t *m1, uint16_t m1_size,
 							p += len;
 						}
 					}
+#endif
 				}
 				break;
 			default:
@@ -1241,7 +1238,9 @@ int wsc_process_m2(const char *ifname, void *key, uint8_t *m1, uint16_t m1_size,
 	}
 
 	memcpy(out->ssid, ssid, ssidlen);
+	out->ssidlen = ssidlen;
 	memcpy(out->key, network_key, network_keylen);
+	out->keylen = network_keylen;
 	out->auth_type = auth_type;
 	out->enc_type = enc_type;
 	out->mapie = mapie;

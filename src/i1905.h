@@ -101,6 +101,10 @@ bool i1905_has_registrar(void *priv, uint8_t freqband);
 int i1905_apconfig_request(void *priv, uint8_t band);
 int i1905_apconfig_renew(void *priv, uint8_t band);
 
+
+struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
+						  const char *ifname);
+
 int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 			 uint8_t *dst, uint8_t *src, uint16_t type,
 			 uint16_t *mid, uint8_t *data, int datalen);
@@ -131,8 +135,14 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv,
 int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
 				      uint8_t *dest, uint8_t band, uint16_t mid);
 
-int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
+int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
+				    struct i1905_interface_private *pif,
 				    uint8_t *dest);
+
+int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
+				    uint8_t *msg, uint16_t msglen,
+				    uint16_t mid, uint8_t *dest);
+
 
 int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 				    uint8_t *dest, uint16_t mid);

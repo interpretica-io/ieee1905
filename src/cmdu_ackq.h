@@ -31,6 +31,7 @@ struct cmdu_ackq_entry {
 	uint16_t type;
 	uint16_t mid;
 	uint8_t origin[6];
+	void *cookie;
 	struct hlist_node hlist;
 
 	uint32_t ageing_time;    /* in msecs */
@@ -51,9 +52,9 @@ struct cmdu_ackq {
 
 extern int cmdu_ackq_init(void *q);
 extern void cmdu_ackq_reset(void *q);
-extern int cmdu_ackq_dequeue(void *q, uint16_t type, uint16_t mid, uint8_t *src);
+extern int cmdu_ackq_dequeue(void *q, uint16_t type, uint16_t mid, uint8_t *src, void **cookie);
 extern int cmdu_ackq_enqueue(void *q, uint16_t type, uint16_t mid, uint8_t *dest,
-			     uint32_t timeout);
+			     uint32_t timeout, void *cookie);
 
 
 #endif /* CMDU_ACKQ_H */

@@ -53,6 +53,7 @@ struct cmdu_buff {
 	uint8_t *tail;
 	uint8_t *end;
 	uint8_t dev_macaddr[6];
+	char dev_ifname[16];
 	uint8_t origin[6];
 	uint16_t datalen;
 	uint16_t len;
@@ -96,7 +97,7 @@ void tlv_free_linear(struct tlv *t);
 
 struct cmdu_buff *cmdu_alloc(int size);
 struct cmdu_buff *cmdu_alloc_default(void);
-struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t mid);
+struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t *mid);
 
 void cmdu_free(struct cmdu_buff *c);
 

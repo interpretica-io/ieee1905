@@ -53,6 +53,7 @@ int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest
 	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct cmdu_buff *frm = NULL;
 	int ret = 0;
+	uint16_t mid = 0;
 
 
 	if (!dest)
@@ -62,7 +63,7 @@ int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest
 	fprintf(stderr, "%s: Send TOPOLOGY QUERY to " MACFMT "\n", __func__,
 		MAC2STR(dest));
 
-	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_QUERY, 0);
+	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_QUERY, &mid);
 	if (!frm) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
@@ -103,7 +104,7 @@ int i1905_send_topology_response(struct i1905_interface_private *pif,
 
 
 
-	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, mid);
+	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, &mid);
 	if (!resp) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
@@ -280,7 +281,7 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 
 
 
-	resp = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_RESPONSE, mid);
+	resp = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_RESPONSE, &mid);
 	if (!resp) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
@@ -472,6 +473,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 		struct cmdu_buff *frm = NULL;
 		struct tlv *t;
 		int ret = 0;
+		uint16_t mid = 0;
 
 
 		/*
@@ -483,7 +485,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 		*/
 
 
-		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, 0);
+		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, &mid);
 		if (!frm) {
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
@@ -544,11 +546,23 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 
 		cmdu_put_eom(frm);
 
+		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
 		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
 		}
+
+#if 0
+		//TODO: move this to i1905_send_cmdu()
+		resp_type = cmdu_expect_response(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH);
+		if (resp_type != CMDU_TYPE_NONE) {
+			struct i1905_interface_private *ifp = ifs->priv;
+
+			cmdu_ackq_enqueue(&ifp->txack_q, resp_type, *mid, dst,
+					  CMDU_DEFAULT_TIMEOUT);
+		}
+#endif
 	}
 
 	return 0;
@@ -576,9 +590,10 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 		struct cmdu_buff *frm = NULL;
 		struct tlv *t;
 		int ret = 0;
+		uint16_t mid = 0;
 
 
-		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW, 0);
+		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW, &mid);
 		if (!frm) {
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
@@ -663,7 +678,7 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
 
 
 
-	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, mid);
+	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, &mid);
 	if (!resp) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
@@ -713,7 +728,8 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
 	return ret;
 }
 
-int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
+int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
+				    struct i1905_interface_private *pif,
 				    uint8_t *dest)
 {
 	struct i1905_interface *iface = i1905_interface_priv(pif);
@@ -730,9 +746,11 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
 	//uint16_t auth = WPA2PSK;
 	//uint16_t enc = CCMP;
 	struct wps_data wps;
+	uint16_t resp_type;
+	uint16_t mid = 0;
 
 
-	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, 0);
+	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, &mid);
 	if (!frm) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
@@ -756,7 +774,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
 		pif->wsc->key = key;
 	}
 
-	t = cmdu_reserve_tlv(frm, FRAG_DATA_SIZE_TLV);
+	t = cmdu_reserve_tlv(frm, 1024);
 	if (!t) {
 		cmdu_free(frm);
 		return -1;
@@ -774,7 +792,61 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *pif,
 
 	cmdu_put_eom(frm);
 
-	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, frm);
+	fprintf(stderr, "%s:%d:   out-ifname = %s    dest = " MACFMT "   mid = %hu\n", 
+		__func__, __LINE__, iface->ifname, MAC2STR(dest), mid);
+	ret = i1905_send_cmdu(out_pif, dest, iface->aladdr, ETHERTYPE_1905, frm);
+	if (ret) {
+		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
+	}
+
+	//TODO: move following to i1905_send_cmdu()
+	resp_type = cmdu_expect_response(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
+	if (resp_type != CMDU_TYPE_NONE) {
+		cmdu_ackq_enqueue(&out_pif->txack_q, resp_type, mid, dest,
+				  2 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));
+	}
+
+	return ret;
+}
+
+int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
+				    uint8_t *msg, uint16_t msglen, uint16_t mid,
+				    uint8_t *dest)
+{
+	struct i1905_interface *iface = i1905_interface_priv(out_pif);
+	struct cmdu_buff *frm;
+	struct tlv *t;
+	int ret;
+
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, &mid);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t = cmdu_reserve_tlv(frm, 1024);
+	if (!t) {
+		cmdu_free(frm);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_WSC;
+	t->len = msglen;
+	memcpy(t->data, msg, msglen);
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(frm);
+		return -1;
+	}
+
+	cmdu_put_eom(frm);
+
+	fprintf(stderr, "%s:%d: out-ifname = %s  dest = " MACFMT "\n",
+		__func__, __LINE__, iface->ifname, MAC2STR(dest));
+
+	ret = i1905_send_cmdu(out_pif, dest, iface->aladdr, ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 	}
@@ -799,7 +871,7 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 
 
 
-	resp = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_RESPONSE, mid);
+	resp = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_RESPONSE, &mid);
 	if (!resp) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;

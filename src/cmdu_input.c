@@ -52,7 +52,7 @@
 
 
 int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
-				    struct cmdu_buff *rxf)
+				    struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
@@ -95,7 +95,7 @@ int i1905_handle_topology_discovery(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_topology_notification(struct i1905_interface_private *pif,
-				       struct cmdu_buff *rxf)
+				       struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
@@ -136,13 +136,13 @@ int i1905_handle_topology_notification(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_topology_query(struct i1905_interface_private *pif,
-				struct cmdu_buff *rxf)
+				struct cmdu_buff *rxf, void *cookie)
 {
 	return i1905_send_topology_response(pif, rxf->origin, cmdu_get_mid(rxf));
 }
 
 int i1905_handle_topology_response(struct i1905_interface_private *pif,
-				   struct cmdu_buff *rxf)
+				   struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE, .present = TLV_PRESENT_ONE },
@@ -218,14 +218,14 @@ int i1905_handle_topology_response(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_vendor_request(struct i1905_interface_private *pif,
-				struct cmdu_buff *rxf)
+				struct cmdu_buff *rxf, void *cookie)
 {
 	//TODO
 	return 0;
 }
 
 int i1905_handle_link_metric_query(struct i1905_interface_private *pif,
-				   struct cmdu_buff *rxf)
+				   struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_LINK_METRIC_QUERY, .present = TLV_PRESENT_ONE },
@@ -270,7 +270,7 @@ int i1905_handle_link_metric_query(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_link_metric_response(struct i1905_interface_private *pif,
-				      struct cmdu_buff *rxf)
+				      struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_MORE},
@@ -332,18 +332,18 @@ int i1905_handle_link_metric_response(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_ap_autoconfig_search(struct i1905_interface_private *pif,
-				      struct cmdu_buff *rxf)
+				      struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
 		[1] = { .type = TLV_TYPE_SEARCHED_ROLE, .present = TLV_PRESENT_ONE },
 		[2] = { .type = TLV_TYPE_AUTOCONFIG_FREQ_BAND, .present = TLV_PRESENT_ONE },
 	};
-	struct i1905_interface *iface = i1905_interface_priv(pif);
+	//struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct tlv_autoconfig_band *freq;
 	uint8_t aladdr_origin[6] = {0};
 	struct tlv *tv[3][16];
-	int ret;
+	int ret = 0;
 
 
 	fprintf(stderr, "%s -------------->\n", __func__);
@@ -383,17 +383,19 @@ int i1905_handle_ap_autoconfig_search(struct i1905_interface_private *pif,
 							freq->band,
 							cmdu_get_mid(rxf));
 	} else {
-		ret = i1905_send_cmdu(pif, MCAST_1905, iface->aladdr,
-				      ETHERTYPE_1905, rxf);
-		if (ret)
-			fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
+		fprintf(stderr, "%s: XXXXXXXXXXXX %d XXXXXXXXXXXX\n", __func__, __LINE__);
+		//TODO: TODO: TODO
+		//ret = i1905_send_cmdu(pif, MCAST_1905, iface->aladdr,
+		//		      ETHERTYPE_1905, rxf);
+		//if (ret)
+		//	fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
 	}
 
 	return ret;
 }
 
 int i1905_handle_ap_autoconfig_response(struct i1905_interface_private *pif,
-				        struct cmdu_buff *rxf)
+				        struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_SUPPORTED_ROLE, .present = TLV_PRESENT_ONE },
@@ -405,6 +407,7 @@ int i1905_handle_ap_autoconfig_response(struct i1905_interface_private *pif,
 	struct i1905_interface *ifs;
 	struct tlv *tv[2][16];
 	int ret;
+	struct i1905_interface *outif;
 
 
 	fprintf(stderr, "%s -------------->\n", __func__);
@@ -435,12 +438,23 @@ int i1905_handle_ap_autoconfig_response(struct i1905_interface_private *pif,
 	//registrar_established.
 	//Else, send WSC-M1 for each unconfigured i1905 WiFi radios
 
+	outif = i1905_ifname_to_interface(pif->i1905private, rxf->dev_ifname);
+	if (!outif) {
+		fprintf(stderr, "Error handling AP-AUTOCONFIG RESPONSE!\n");
+		return -1;
+	}
+
 	list_for_each_entry(ifs, &self->iflist, list) {
+		if (IS_MEDIA_WIFI_2GHZ(ifs->media) && freq->band != IEEE80211_FREQUENCY_BAND_2_4_GHZ)
+			continue;
+
+		if (IS_MEDIA_WIFI_5GHZ(ifs->media) && freq->band != IEEE80211_FREQUENCY_BAND_5_GHZ)
+			continue;
+
 		if (IS_MEDIA_WIFI(ifs->media) &&
 		    !((struct i1905_interface_private *)ifs->priv)->configured) {
 
-			//TODO: check band in supported-bands
-			ret = i1905_send_ap_autoconfig_wsc_m1(ifs->priv, rxf->origin);
+			ret = i1905_send_ap_autoconfig_wsc_m1(outif->priv, ifs->priv, rxf->origin);
 			if (ret) {
 				fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 				break;
@@ -452,7 +466,7 @@ int i1905_handle_ap_autoconfig_response(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_ap_autoconfig_renew(struct i1905_interface_private *pif,
-				     struct cmdu_buff *rxf)
+				     struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
@@ -494,7 +508,7 @@ int i1905_handle_ap_autoconfig_renew(struct i1905_interface_private *pif,
 	list_for_each_entry(ifs, &self->iflist, list) {
 		if (IS_MEDIA_WIFI(ifs->media)) {
 			//TODO: check band in supported-bands
-			ret = i1905_send_ap_autoconfig_wsc_m1(ifs->priv, rxf->origin);
+			ret = i1905_send_ap_autoconfig_wsc_m1(ifs->priv, ifs->priv, rxf->origin); //FIXME priv
 			if (ret) {
 				fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 				break;
@@ -506,14 +520,15 @@ int i1905_handle_ap_autoconfig_renew(struct i1905_interface_private *pif,
 }
 
 static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
-				uint8_t *msg, uint16_t msglen)
+				uint8_t *msg, uint16_t msglen, uint16_t mid,
+				uint8_t *from)
 {
 	struct i1905_interface *iface = i1905_interface_priv(pif);
 	//struct i1905_interface_private_wsc *wsc = pif->wsc;
 	int ret;
 	uint8_t *m2;
 	uint16_t m2_size;
-	struct wps_credential cred;
+	struct wps_credential cred = {0};
 
 
 	//ret = wsc_process_m1(iface->ifname, msg, msglen);
@@ -521,40 +536,80 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 	//TODO: get cred from config file
 	//i1905_interface_credential(&cred);
 
-
+#if 1	// TESTING TODO
+	strcpy((char *)cred.ssid, "TestSSID-123");
+	cred.ssidlen = strlen("TestSSID-123");
+	cred.auth_type = 0;
+	cred.enc_type = 0x4;
+	strcpy((char *)cred.key, "password");
+	cred.keylen = strlen("password");
+	cred.band = 2;
+#endif
 	ret = wsc_build_m2(msg, msglen, &m2, &m2_size, &cred);
 	if (ret) {
 		fprintf(stderr, "Error sending WSC M2 for '%s'\n", iface->ifname);
 		return ret;
 	}
 
+	ret = i1905_send_ap_autoconfig_wsc_m2(pif, m2, m2_size, mid, from);
 	return 0;
 }
 
 static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
-				uint8_t *msg, uint16_t msglen)
+				uint8_t *msg, uint16_t msglen, uint16_t mid,
+				uint8_t *from, void *cookie)
 {
 	struct i1905_interface *iface = i1905_interface_priv(pif);
-	struct i1905_interface_private_wsc *wsc = pif->wsc;
+	struct i1905_interface_private *ifpriv;
+	struct i1905_interface_private_wsc *wsc;
 	struct wps_credential out = {0};
 	int ret;
+	char *ifname = cookie;
+	struct i1905_interface *ifwsc;
 
 
-	ret = wsc_process_m2(iface->ifname, wsc->key, wsc->last_msg,
+	fprintf(stderr, "%s: Process M2. ingress ifname = %s (cookie = %s)\n", __func__, iface->ifname, ifname);
+
+	if (!cookie) {
+		fprintf(stderr,
+			"cookie = NULL! Valid cookie expected for WSC-M2 processing!\n");
+		return 0;
+	}
+
+
+	ifwsc = i1905_ifname_to_interface(pif->i1905private, ifname);
+	if (!ifwsc) {
+		fprintf(stderr, "Failed to match interface cookie '%s'\n", ifname);
+		return -1;
+	}
+
+	ifpriv = ifwsc->priv;
+	wsc = ifpriv->wsc;
+	if (!wsc) {
+		fprintf(stderr, "%s: wsc = NULL! Unexpected error!\n", __func__);
+		return -1;
+	}
+
+	ret = wsc_process_m2(ifwsc->ifname, wsc->key, wsc->last_msg,
 			     wsc->last_msglen, msg, msglen, &out);
 	if (ret) {
-		fprintf(stderr, "Error processing WSC M2 for '%s'\n", iface->ifname);
+		fprintf(stderr, "Error processing WSC M2 for '%s'\n", ifwsc->ifname);
 		return ret;
 	}
 
 	/* TODO: update wireless config */
-
+#if 1	// TESTING
+	fprintf(stderr, "####################################################\n");
+	fprintf(stderr, "Ssid: %s   (len = %u)\n", out.ssid, out.ssidlen);
+	fprintf(stderr, "Key : %s   (len = %u)\n", out.key, out.keylen);
+	fprintf(stderr, "####################################################\n");
+#endif
 
 	return 0;
 }
 
 int i1905_handle_ap_autoconfig_wsc(struct i1905_interface_private *pif,
-				   struct cmdu_buff *rxf)
+				   struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_WSC, .present = TLV_PRESENT_ONE },
@@ -565,7 +620,9 @@ int i1905_handle_ap_autoconfig_wsc(struct i1905_interface_private *pif,
 	uint8_t wsc_msgtype;
 	uint16_t msglen;
 	uint8_t *msg;
+	uint16_t mid;
 	int ret = 0;
+	void *m1_cookie = NULL;
 
 
 	fprintf(stderr, "%s -------------->\n", __func__);
@@ -578,15 +635,29 @@ int i1905_handle_ap_autoconfig_wsc(struct i1905_interface_private *pif,
 	msg = tv[0][0]->data;
 	msglen = tlv_length(tv[0][0]);
 
+	mid = cmdu_get_mid(rxf);
+
 	wsc_msgtype = wsc_get_message_type(msg, msglen);
 	switch (wsc_msgtype) {
 	case WPS_M1:
 		fprintf(stderr, "Received WPS M1\n");
-		ret = i1905_wsc_process_m1(pif, msg, msglen);
+		ret = i1905_wsc_process_m1(pif, msg, msglen, mid, rxf->origin);
 		break;
 	case WPS_M2:
 		fprintf(stderr, "Received WPS M2\n");
-		ret = i1905_wsc_process_m2(pif, msg, msglen);
+
+		ret = cmdu_ackq_dequeue(&pif->txack_q,
+					CMDU_TYPE_AP_AUTOCONFIGURATION_WSC,
+					mid, rxf->origin, &m1_cookie);
+		if (!ret && m1_cookie) {
+			ret = i1905_wsc_process_m2(pif, msg, msglen, mid, rxf->origin, m1_cookie);
+			free(m1_cookie);
+		} else {
+			fprintf(stderr,
+				"%s: drop unexpected WSC-M2 CMDU (mid = %d)\n",
+				__func__, mid);
+			return -1;
+		}
 		break;
 	default:
 		fprintf(stderr, "Received WPS msgtype %u\n", wsc_msgtype);
@@ -597,27 +668,27 @@ int i1905_handle_ap_autoconfig_wsc(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_pbc_notification(struct i1905_interface_private *pif,
-				  struct cmdu_buff *rxf)
+				  struct cmdu_buff *rxf, void *cookie)
 {
 	//TODO
 	return 0;
 }
 
 int i1905_handle_pbc_join_notification(struct i1905_interface_private *pif,
-				   struct cmdu_buff *rxf)
+				   struct cmdu_buff *rxf, void *cookie)
 {
 	//TODO
 	return 0;
 }
 
 int i1905_handle_higherlayer_query(struct i1905_interface_private *pif,
-				   struct cmdu_buff *rxf)
+				   struct cmdu_buff *rxf, void *cookie)
 {
 	return i1905_send_higherlayer_response(pif, rxf->origin, cmdu_get_mid(rxf));
 }
 
 int i1905_handle_higherlayer_response(struct i1905_interface_private *pif,
-				      struct cmdu_buff *rxf)
+				      struct cmdu_buff *rxf, void *cookie)
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
@@ -683,28 +754,28 @@ int i1905_handle_higherlayer_response(struct i1905_interface_private *pif,
 }
 
 int i1905_handle_interface_power_request(struct i1905_interface_private *pif,
-					 struct cmdu_buff *rxf)
+					 struct cmdu_buff *rxf, void *cookie)
 {
 	//TODO
 	return 0;
 }
 
 int i1905_handle_interface_power_response(struct i1905_interface_private *pif,
-					  struct cmdu_buff *rxf)
+					  struct cmdu_buff *rxf, void *cookie)
 {
 	//TODO
 	return 0;
 }
 
 int i1905_handle_generic_phy_query(struct i1905_interface_private *pif,
-				   struct cmdu_buff *rxf)
+				   struct cmdu_buff *rxf, void *cookie)
 {
 	//TODO
 	return 0;
 }
 
 int i1905_handle_generic_phy_response(struct i1905_interface_private *pif,
-				      struct cmdu_buff *rxf)
+				      struct cmdu_buff *rxf, void *cookie)
 {
 	//TODO
 	return 0;
@@ -712,7 +783,7 @@ int i1905_handle_generic_phy_response(struct i1905_interface_private *pif,
 
 
 typedef int (*cmdu_handler_t)(struct i1905_interface_private *ifp,
-			      struct cmdu_buff *rxf);
+			      struct cmdu_buff *rxf, void *cookie);
 
 static const cmdu_handler_t i1905ftable[] = {
 	[0x00] = i1905_handle_topology_discovery,
@@ -744,6 +815,7 @@ int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rx
 	uint8_t *src;
 	cmdu_res_t res;
 	int ret;
+	void *cookie = NULL;
 
 
 	if (!rxf->cdata) {
@@ -781,7 +853,7 @@ int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rx
 
 	if (is_cmdu_type_response(type)) {
 		/* discard responses with no matching request awaiting */
-		ret = cmdu_ackq_dequeue(&pif->txack_q, type, mid, src);
+		ret = cmdu_ackq_dequeue(&pif->txack_q, type, mid, src, &cookie);
 		if (ret) {
 			fprintf(stderr, "%s: drop unexpected CMDU (mid = %d)\n",
 				__func__, mid);
@@ -790,7 +862,7 @@ int i1905_process_cmdu(struct i1905_interface_private *pif, struct cmdu_buff *rx
 	}
 
 	if (i1905ftable[type])
-		ret = i1905ftable[type](pif, rxf);
+		ret = i1905ftable[type](pif, rxf, cookie);
 
 
 	return ret;

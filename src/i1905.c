@@ -340,6 +340,23 @@ static void i1905_free_interface(struct i1905_interface *iface)
 	}
 }
 
+struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
+						  const char *ifname)
+{
+	struct i1905_interface *ifs;
+	struct i1905_selfdevice *self;
+
+
+	self = &priv->dm.self;
+
+	list_for_each_entry(ifs, &self->iflist, list) {
+		if (!strncmp(ifs->ifname, ifname, 16))
+			return ifs;
+	}
+
+	return NULL;
+}
+
 int i1905_send_cmdu(struct i1905_interface_private *ifp,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm)
@@ -448,7 +465,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
 		cmdu_ackq_enqueue(&ifp->txack_q, resp_type, *mid, dst,
-				  CMDU_DEFAULT_TIMEOUT);
+				  CMDU_DEFAULT_TIMEOUT, NULL);
 	}
 
 	return 0;
@@ -481,6 +498,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			break;
 		}
 
+		fprintf(stderr, "%s: Rx 1905 CMDU ifname = %s\n", __func__, iface->ifname);
 		bufprintf(rxf->head, res, "Received 1905 CMDU");
 
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
@@ -493,6 +511,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		rxf->datalen = res - eth_hdrsize - sizeof(struct cmdu_header);
 		rxf->tail = rxf->data + rxf->datalen;
 		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+		strncpy(rxf->dev_ifname, iface->ifname, 15);
 		memcpy(rxf->origin, rxf->head + 6, 6);
 
 		if (!IS_CMDU_LAST_FRAGMENT(rxf->cdata)) {
@@ -1207,7 +1226,7 @@ int i1905_apconfig_request(void *priv, uint8_t band)
 		//if (!i1905_has_registrar(priv, freqband))
 		//	return -EINVAL;
 
-		ret |= i1905_send_ap_autoconfig_search(priv, freqband);
+		return i1905_send_ap_autoconfig_search(priv, freqband);
 	}
 
 	/* for all wifi bands */

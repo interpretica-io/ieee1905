@@ -101,11 +101,12 @@ int cmdu_should_relay(uint16_t type)
 		type == CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION);
 }
 
+/* for unicast request types only */
 int is_cmdu_type_response(uint16_t type)
 {
 	return (type == CMDU_TYPE_TOPOLOGY_RESPONSE ||
 		type == CMDU_TYPE_LINK_METRIC_RESPONSE ||
-		type == CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE ||
+		/* type == CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE || */
 		type == CMDU_TYPE_HIGHER_LAYER_RESPONSE ||
 		type == CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE);
 }
@@ -172,7 +173,7 @@ struct cmdu_buff *cmdu_alloc_default(void)
 	return cmdu_alloc(ETH_FRAME_SZ);
 }
 
-struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t mid)
+struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t *mid)
 {
 	struct cmdu_buff *f;
 
@@ -187,10 +188,10 @@ struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t mid)
 	if (type <= CMDU_TYPE_MAX)
 		cmdu_set_type(f, type);
 
-	if (mid == 0)
-		mid = cmdu_get_next_mid();
+	if (*mid == 0)
+		*mid = cmdu_get_next_mid();
 
-	cmdu_set_mid(f, mid);
+	cmdu_set_mid(f, *mid);
 	CMDU_SET_LAST_FRAGMENT(f->cdata);
 
 	f->data = (uint8_t *)(f->cdata + 1);
