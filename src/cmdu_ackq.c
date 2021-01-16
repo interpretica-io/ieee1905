@@ -101,7 +101,7 @@ static void cmdu_ackq_ageout_entry(struct cmdu_ackq *st, struct hlist_head *head
 			st->pending_cnt--;
 			hlist_del(&msg->hlist, head);
 			fprintf(stderr, "No response from " MACFMT " for CMDU 0x%x with mid = %hu\n",
-				MAC2STR(msg->origin), msg->mid, msg->type);
+				MAC2STR(msg->origin), msg->type, msg->mid);
 			cmdu_ackq_delete_msg(msg);	//TODO: user decides timeout action
 		} else {
 			struct timeval new_next_tmo = { 0 };

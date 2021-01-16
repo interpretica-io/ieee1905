@@ -899,9 +899,9 @@ int wsc_process_m2(const char *ifname, void *key, uint8_t *m1, uint16_t m1_size,
 	int ssidlen = 0;
 	uint8_t bssid[6] = {0};
 	uint8_t bssid_present;
-	uint16_t auth_type;
+	uint16_t auth_type = 0;
 	uint8_t auth_type_present;
-	uint16_t enc_type;
+	uint16_t enc_type = 0;
 	uint8_t enc_type_present;
 	uint8_t network_key[64] = {0};
 	int network_keylen = 0;

@@ -197,14 +197,13 @@ int i1905_stop(struct i1905_private *p)
 
 int i1905_cmdu_rxq_handler(void *data)
 {
-	struct i1905_interface_private *pif =
-				(struct i1905_interface_private *)data;
+	struct i1905_private *p = (struct i1905_private *)data;
 	struct cmdu_buff *rxf;
 	int ret;
 
 	while (1) {
-		rxf = cmdu_dequeue(&pif->rxqueue);
-		ret = i1905_process_cmdu(pif, rxf);
+		rxf = cmdu_dequeue(&p->rxqueue);
+		ret = i1905_process_cmdu(p, rxf);
 	}
 
 	return ret;
@@ -357,11 +356,11 @@ struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 	return NULL;
 }
 
-int i1905_send_cmdu(struct i1905_interface_private *ifp,
+int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm)
 {
-	struct i1905_interface *iface = i1905_interface_priv(ifp);
+	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
 	struct ether_header *eh;
 	struct sockaddr_ll sa;
 	int ret;
@@ -399,7 +398,7 @@ int i1905_send_cmdu(struct i1905_interface_private *ifp,
 
 	//bufprintf(frm->head, frm->len, "i1905_send_cmdu");
 
-	ret = sendto(ifp->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
+	ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
 	if (ret < 0) {
 		printf("%s: failed to send!!!!!!!\n", __func__);
@@ -409,11 +408,12 @@ int i1905_send_cmdu(struct i1905_interface_private *ifp,
 	return 0;
 }
 
-int i1905_cmdu_tx(struct i1905_interface_private *ifp,
+int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
 		  uint8_t *data, int datalen)
 {
 	struct cmdu_buff *frm = NULL;
+	struct i1905_private *priv;
 	uint16_t resp_type;
 	int ret = 0;
 
@@ -456,7 +456,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 		return ret;
 	}
 
-	ret = i1905_send_cmdu(ifp, dst, src, ETHERTYPE_1905, frm);
+	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
 		fprintf(stderr, "%s: failed!!!!!!!\n", __func__);
 		return -1;
@@ -464,7 +464,8 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
-		cmdu_ackq_enqueue(&ifp->txack_q, resp_type, *mid, dst,
+		priv = (struct i1905_private *)ifpriv->i1905private;
+		cmdu_ackq_enqueue(&priv->txack_q, resp_type, *mid, dst,
 				  CMDU_DEFAULT_TIMEOUT, NULL);
 	}
 
@@ -474,10 +475,11 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifp,
 
 static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 {
-	int res;
-	struct i1905_interface_private *pif =
+	struct i1905_interface_private *ifpriv =
 		container_of(fd, struct i1905_interface_private, uloop_1905);
-	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
+	struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
+	int res;
 
 
 	for (;;) {
@@ -487,12 +489,12 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 
 		rxf = cmdu_alloc_default();
 		if (!rxf) {
-			printf("%s: error -ENOMEM\n", __func__);  //TODO
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return;
 		}
 
-		res = recvfrom(pif->sock_1905, rxf->head, 1518,
-				0, NULL, NULL);
+		res = recvfrom(ifpriv->sock_1905, rxf->head, 1518,
+			       0, NULL, NULL);
 		if (res == -1) {
 			//fprintf(stderr, "1905 recv error\n");
 			break;
@@ -515,20 +517,22 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		memcpy(rxf->origin, rxf->head + 6, 6);
 
 		if (!IS_CMDU_LAST_FRAGMENT(rxf->cdata)) {
-			cmdufrag_queue_enqueue(&pif->rxfrag_queue, rxf, 1000);
+			cmdufrag_queue_enqueue(&ifpriv->rxfrag_queue, rxf,
+						CMDU_DEFAULT_TIMEOUT);
 		} else {
 			if (rxf->cdata->hdr.fid == 0) {
-				cmdu_enqueue(&pif->rxqueue, rxf);
+				cmdu_enqueue(&priv->rxqueue, rxf);
 			} else {
 				struct cmdu_buff *rxff;
 
-				cmdufrag_queue_enqueue(&pif->rxfrag_queue, rxf, 1000);
-				rxff = cmdu_defrag(&pif->rxfrag_queue, rxf);
+				cmdufrag_queue_enqueue(&ifpriv->rxfrag_queue,
+						       rxf, CMDU_DEFAULT_TIMEOUT);
+				rxff = cmdu_defrag(&ifpriv->rxfrag_queue, rxf);
 				if (rxff)
-					cmdu_enqueue(&pif->rxqueue, rxf);
+					cmdu_enqueue(&priv->rxqueue, rxf);
 			}
 
-			cmdu_queue_signal(&pif->rxqueue);
+			cmdu_queue_signal(&priv->rxqueue);
 		}
 	}
 }
@@ -604,9 +608,11 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 {
 	int res;
-	struct i1905_interface_private *pif =
+	struct i1905_interface_private *ifpriv =
 		container_of(fd, struct i1905_interface_private, uloop_lldp);
-	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
+	struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
+
 
 
 	for (;;) {
@@ -616,12 +622,12 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 
 		rxf = cmdu_alloc_default();
 		if (!rxf) {
-			printf("%s: error -ENOMEM\n", __func__);  //TODO
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return;
 		}
 
 
-		res = recvfrom(pif->sock_lldp, rxf->head, 1518,
+		res = recvfrom(ifpriv->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
 			//fprintf(stderr, "lldp recv error\n");
@@ -640,10 +646,11 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		rxf->datalen = res - eth_hdrsize;
 		rxf->tail = rxf->data + rxf->datalen;
 		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+		strncpy(rxf->dev_ifname, iface->ifname, 15);
 		memcpy(rxf->origin, rxf->head + 6, 6);
 
-		cmdu_enqueue(&pif->rxqueue, rxf);
-		cmdu_queue_signal(&pif->rxqueue);
+		cmdu_enqueue(&priv->rxqueue, rxf);
+		cmdu_queue_signal(&priv->rxqueue);
 	}
 }
 
@@ -790,15 +797,7 @@ static int i1905_setup_interface_priv(struct i1905_interface *n)
 	p->sock_1905 = -1;
 	p->sock_lldp = -1;
 
-	cmdu_queue_init(&p->rxqueue);
 	cmdufrag_queue_init(&p->rxfrag_queue);
-
-	fprintf(stderr, "%s: starting rx worker...\n", __func__);
-	p->rxwork.data = p;
-	p->rxwork.func = i1905_cmdu_rxq_handler;
-	worker_init(&p->rxwork);
-
-	cmdu_ackq_init(&p->txack_q);
 
 	if (IS_MEDIA_WIFI(n->media))
 		i1905_init_interface_private_wsc(n);
@@ -950,6 +949,15 @@ static int i1905_init_al(struct i1905_private *p)
 	int ret;
 
 	i1905_dm_init(&p->dm, &p->cfg);
+
+	cmdu_queue_init(&p->rxqueue);
+	cmdu_ackq_init(&p->txack_q);
+
+	fprintf(stderr, "%s: starting rx worker...\n", __func__);
+	p->rxwork.data = p;
+	p->rxwork.func = i1905_cmdu_rxq_handler;
+	worker_init(&p->rxwork);
+
 
 	ret = i1905_init_interfaces(p);
 	if (ret)

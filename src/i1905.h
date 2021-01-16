@@ -17,6 +17,9 @@ struct i1905_private {
 	struct list_head extlist;
 	struct list_head iflist;
 	struct i1905_dm dm;
+	struct cmdu_queue rxqueue;
+	struct worker rxwork;
+	struct cmdu_ackq txack_q;
 
 	/* XXX: */
 	int al_ifindex;
@@ -57,10 +60,7 @@ struct i1905_interface_private {
 	uint32_t flags;
 	struct uloop_fd uloop_1905;
 	struct uloop_fd uloop_lldp;
-	struct cmdu_queue rxqueue;
 	struct cmdufrag_queue rxfrag_queue;
-	struct worker rxwork;
-	struct cmdu_ackq txack_q;
 	void *i1905private;
 
 	bool registrar;
@@ -105,35 +105,31 @@ int i1905_apconfig_renew(void *priv, uint8_t band);
 struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 						  const char *ifname);
 
-int i1905_cmdu_tx(struct i1905_interface_private *ifp,
-			 uint8_t *dst, uint8_t *src, uint16_t type,
-			 uint16_t *mid, uint8_t *data, int datalen);
+int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
+		  uint8_t *dst, uint8_t *src, uint16_t type,
+		  uint16_t *mid, uint8_t *data, int datalen);
 
-int i1905_send_cmdu(struct i1905_interface_private *ifp,
+int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm);
 
-int i1905_process_cmdu(struct i1905_interface_private *pif,
-			      struct cmdu_buff *rxf);
+int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf);
 
 
-int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest);
+int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest);
 
-int i1905_send_topology_response(struct i1905_interface_private *pif,
-				 uint8_t *dest, uint16_t mid);
+int i1905_send_topology_response(struct i1905_interface *iface, uint8_t *dest,
+				 uint16_t mid);
 
-int i1905_send_link_metric_response(struct i1905_interface_private *pif,
-				    uint8_t *dest, uint8_t *neighbor,
-				    uint8_t query_type, uint16_t mid);
+int i1905_send_link_metric_response(struct i1905_interface *iface, uint8_t *dest,
+				    uint8_t *neighbor, uint8_t query_type,
+				    uint16_t mid);
 
-int i1905_send_ap_autoconfig_search(struct i1905_private *priv,
-				    uint8_t freqband);
+int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t rf_band);
+int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t rf_band);
 
-int i1905_send_ap_autoconfig_renew(struct i1905_private *priv,
-				   uint8_t freqband);
-
-int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
-				      uint8_t *dest, uint8_t band, uint16_t mid);
+int i1905_send_ap_autoconfig_response(struct i1905_interface *pif, uint8_t *dest,
+				      uint8_t band, uint16_t mid);
 
 int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 				    struct i1905_interface_private *pif,
@@ -143,9 +139,8 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 				    uint8_t *msg, uint16_t msglen,
 				    uint16_t mid, uint8_t *dest);
 
-
-int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
-				    uint8_t *dest, uint16_t mid);
+int i1905_send_higherlayer_response(struct i1905_interface *pif, uint8_t *dest,
+				    uint16_t mid);
 
 
 int extmodule_maybe_process_cmdu(struct list_head *extensions,
@@ -165,14 +160,12 @@ int i1905_dm_free(struct i1905_dm *dm);
 int i1905_dm_refresh_self(struct i1905_private *p);
 
 int i1905_dm_neighbor_discovered(struct i1905_interface *iface,
-					uint8_t *aladdr, uint8_t *macaddr);
+				 uint8_t *aladdr, uint8_t *macaddr);
 
+int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr);
 
-int i1905_dm_neighbor_changed(struct i1905_interface *iface,
-				     uint8_t *aladdr);
-
-int i1905_dm_neighbor_update(struct i1905_interface *iface,
-				    uint8_t *aladdr, struct tlv *t);
+int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
+			     struct tlv *t);
 
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 					      uint8_t *aladdr);

@@ -48,9 +48,8 @@
 
 
 
-int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest)
+int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 {
-	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct cmdu_buff *frm = NULL;
 	int ret = 0;
 	uint16_t mid = 0;
@@ -82,10 +81,9 @@ int i1905_send_topology_query(struct i1905_interface_private *pif, uint8_t *dest
 	return 0;
 }
 
-int i1905_send_topology_response(struct i1905_interface_private *pif,
+int i1905_send_topology_response(struct i1905_interface *iface,
 				 uint8_t *dest, uint16_t mid)
 {
-	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct tlv_device_bridge_caps *brcaps;
 	//struct tlv_non1905_neighbor *non1905;
@@ -259,7 +257,7 @@ next_tlv:
 
 	cmdu_put_eom(resp);
 
-	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
 		fprintf(stderr, "Error sending TOPOLOGY_RESPONSE\n");
 	}
@@ -267,11 +265,10 @@ next_tlv:
 	return 0;
 }
 
-int i1905_send_link_metric_response(struct i1905_interface_private *pif,
+int i1905_send_link_metric_response(struct i1905_interface *iface,
 				    uint8_t *dest, uint8_t *neighbor,
 				    uint8_t query_type, uint16_t mid)
 {
-	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_device *rdev = NULL;
 	bool forall_neighbors = false;
@@ -443,7 +440,7 @@ int i1905_send_link_metric_response(struct i1905_interface_private *pif,
 out_send:
 	cmdu_put_eom(resp);
 
-	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
 		fprintf(stderr, "Error sending LINK_METRIC_RESPONSE\n");
 	}
@@ -666,12 +663,9 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 	return 0;
 }
 
-int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
-				    uint8_t *dest, uint8_t band, uint16_t mid)
+int i1905_send_ap_autoconfig_response(struct i1905_interface *iface,
+				      uint8_t *dest, uint8_t band, uint16_t mid)
 {
-	struct i1905_interface *iface = i1905_interface_priv(pif);
-	//struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
-	//struct i1905_device *rdev = NULL;
 	struct cmdu_buff *resp;
 	struct tlv *t;
 	int ret;
@@ -720,7 +714,7 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface_private *pif,
 
 	cmdu_put_eom(resp);
 
-	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_RESPONSE\n");
 	}
@@ -733,8 +727,8 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 				    uint8_t *dest)
 {
 	struct i1905_interface *iface = i1905_interface_priv(pif);
+	struct i1905_interface *out_iface = i1905_interface_priv(out_pif);
 	//struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
-	//struct i1905_device *rdev = NULL;
 	struct cmdu_buff *frm;
 	struct tlv *t;
 	int ret;
@@ -748,6 +742,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 	struct wps_data wps;
 	uint16_t resp_type;
 	uint16_t mid = 0;
+	struct i1905_private *p = (struct i1905_private *)out_pif->i1905private;
 
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, &mid);
@@ -792,8 +787,8 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 
 	cmdu_put_eom(frm);
 
-	fprintf(stderr, "%s:%d:   out-ifname = %s    dest = " MACFMT "   mid = %hu\n", 
-		__func__, __LINE__, iface->ifname, MAC2STR(dest), mid);
+	fprintf(stderr, "%s:%d:   out-ifname = %s    dest = " MACFMT "   mid = %hu\n",
+		__func__, __LINE__, out_iface->ifname, MAC2STR(dest), mid);
 	ret = i1905_send_cmdu(out_pif, dest, iface->aladdr, ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
@@ -802,8 +797,8 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 	//TODO: move following to i1905_send_cmdu()
 	resp_type = cmdu_expect_response(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
 	if (resp_type != CMDU_TYPE_NONE) {
-		cmdu_ackq_enqueue(&out_pif->txack_q, resp_type, mid, dest,
-				  2 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));
+		cmdu_ackq_enqueue(&p->txack_q, resp_type, mid, dest,
+				  5 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));	//FIXME: timeout
 	}
 
 	return ret;
@@ -854,10 +849,9 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 	return ret;
 }
 
-int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
+int i1905_send_higherlayer_response(struct i1905_interface *iface,
 				    uint8_t *dest, uint16_t mid)
 {
-	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct tlv_device_identification *ident;
 	struct i1905_interface *ifs;
@@ -1055,7 +1049,7 @@ int i1905_send_higherlayer_response(struct i1905_interface_private *pif,
 
 	cmdu_put_eom(resp);
 
-	ret = i1905_send_cmdu(pif, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
 		fprintf(stderr, "Error sending HIGHER_LAYER_RESPONSE\n");
 	}
