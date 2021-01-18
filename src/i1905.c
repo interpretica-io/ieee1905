@@ -462,6 +462,8 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return -1;
 	}
 
+	cmdu_free(frm);
+
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
 		priv = (struct i1905_private *)ifpriv->i1905private;

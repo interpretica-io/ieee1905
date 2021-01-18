@@ -100,7 +100,6 @@ int i1905_dm_update_interface_self(struct i1905_interface *iface)
 		memcpy(iface->ipaddrs, ips, num * sizeof(struct ip_address));
 	}
 
-
 	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
 	if_getmediatype(iface->ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
@@ -112,6 +111,7 @@ int i1905_dm_update_interface_self(struct i1905_interface *iface)
 
 		if (iface->mediainfo) {
 			free(iface->mediainfo);
+			iface->mediainfo = NULL;
 			iface->media = I1905_MEDIA_UNKNOWN;
 		}
 
@@ -193,6 +193,7 @@ int i1905_dm_update_interface_self(struct i1905_interface *iface)
 
 		if (iface->mediainfo) {
 			free(iface->mediainfo);
+			iface->mediainfo = NULL;
 			iface->media = I1905_MEDIA_UNKNOWN;
 		}
 

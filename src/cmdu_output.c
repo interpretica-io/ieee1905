@@ -262,6 +262,8 @@ next_tlv:
 		fprintf(stderr, "Error sending TOPOLOGY_RESPONSE\n");
 	}
 
+	cmdu_free(resp);
+
 	return 0;
 }
 
@@ -445,6 +447,8 @@ out_send:
 		fprintf(stderr, "Error sending LINK_METRIC_RESPONSE\n");
 	}
 
+	cmdu_free(resp);
+
 	return ret;
 }
 
@@ -550,6 +554,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 			fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
 		}
 
+		cmdu_free(frm);
 #if 0
 		//TODO: move this to i1905_send_cmdu()
 		resp_type = cmdu_expect_response(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH);
@@ -658,6 +663,7 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 		if (ret) {
 			fprintf(stderr, "Error sending AP_AUTOCONFIG_RENEW\n");
 		}
+		cmdu_free(frm);
 	}
 
 	return 0;
@@ -718,6 +724,8 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface *iface,
 	if (ret) {
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_RESPONSE\n");
 	}
+
+	cmdu_free(resp);
 
 	return ret;
 }
@@ -794,6 +802,8 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 	}
 
+	cmdu_free(frm);
+
 	//TODO: move following to i1905_send_cmdu()
 	resp_type = cmdu_expect_response(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
 	if (resp_type != CMDU_TYPE_NONE) {
@@ -845,6 +855,8 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 	if (ret) {
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 	}
+
+	cmdu_free(frm);
 
 	return ret;
 }
@@ -1053,6 +1065,8 @@ int i1905_send_higherlayer_response(struct i1905_interface *iface,
 	if (ret) {
 		fprintf(stderr, "Error sending HIGHER_LAYER_RESPONSE\n");
 	}
+
+	cmdu_free(resp);
 
 	return ret;
 }
