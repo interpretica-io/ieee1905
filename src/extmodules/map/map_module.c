@@ -1,0 +1,227 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+#include <easy/easy.h>
+
+#include "map2.h"
+#include "map2_i.h"
+
+//#include "maputils.h"
+//#include "map_module.h"
+//#include "map_common.h"
+
+
+
+static int map_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
+		      struct ubus_request_data *req, const char *method,
+		      struct blob_attr *msg)
+{
+	char *str;
+
+	str = blobmsg_format_json(msg, true);
+	fprintf(stderr, "Received notification '%s': %s", method, str);
+	free(str);
+
+	return 0;
+}
+
+static void map_sub_remove_cb(struct ubus_context *ctx,
+			      struct ubus_subscriber *sub, uint32_t obj)
+{
+	struct registered_map_module *mod;
+
+
+	fprintf(stderr, "Object %x disappeared\n", obj);
+	mod = container_of(sub, struct registered_map_module, sub);
+	list_del(&mod->list);
+	free(mod);
+}
+
+static int map_unsubscribe_module(struct map_private *map, struct map_module *m)
+{
+	struct registered_map_module *mod;
+	int ret;
+
+
+	if (!m)
+		return -1;
+
+	mod = container_of(m, struct registered_map_module, module);
+	ret = ubus_unsubscribe(map->ctx, &mod->sub, m->id);
+	if (ret)
+		fprintf(stderr, "Failed to unsubscribe: %s\n", ubus_strerror(ret));
+
+	return 0;
+}
+
+static int map_subscribe_module(struct map_private *map, struct map_module *m)
+{
+	struct registered_map_module *mod;
+	int ret;
+
+	if (!m)
+		return -1;
+
+	mod = container_of(m, struct registered_map_module, module);
+	mod->sub.cb = map_sub_cb;
+	mod->sub.remove_cb = map_sub_remove_cb;
+	ret = ubus_register_subscriber(map->ctx, &mod->sub);
+	if (ret)
+		fprintf(stderr, "Failed to register sub: %s\n", ubus_strerror(ret));
+
+
+	ret = ubus_subscribe(map->ctx,  &mod->sub, m->id);
+	if (ret)
+		fprintf(stderr, "Failed to subscribe: %s\n", ubus_strerror(ret));
+
+	return 0;
+}
+
+static int map_register_multiap_module(struct map_private *map, char *name,
+				       struct map_module *m)
+{
+	struct registered_map_module *mod;
+	int ret = 0;
+
+	if (!m)
+		return -1;
+
+	mod = calloc(1, sizeof(*mod));
+	if (!mod) {
+		fprintf(stderr, "-ENOMEM\n");
+		return -1;
+	}
+
+	strncpy(mod->name, name, strlen(name));
+	memcpy(&mod->module, m, sizeof(*m));
+
+	list_add_tail(&mod->list, &map->rmodlist);
+
+	/* Subscribe for receiving notifications from the new module */
+	map_subscribe_module(map, &mod->module);
+
+	return ret;
+}
+
+enum {
+	REGISTER_MODULE_NAME,
+	REGISTER_MODULE_DATA,
+	_REGISTER_POLICY_MAX,
+};
+
+static const struct blobmsg_policy register_policy[_REGISTER_POLICY_MAX] = {
+	[REGISTER_MODULE_NAME] = { .name = "module", .type = BLOBMSG_TYPE_STRING },
+	[REGISTER_MODULE_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
+};
+
+
+static int map_register_module(struct ubus_context *ctx,
+			       struct ubus_object *obj,
+			       struct ubus_request_data *req,
+			       const char *method,
+			       struct blob_attr *msg)
+{
+	int dlen = 2 * sizeof(struct map_module) + 1;
+	struct blob_attr *tb[_REGISTER_POLICY_MAX];
+	char module_data[512] = {0};
+	struct map_private *map;
+	char modname[64] = {0};
+	struct map_module m;
+	int datalen;
+	int ret;
+
+
+
+	map = container_of(obj, struct map_private, obj);
+
+	blobmsg_parse(register_policy, _REGISTER_POLICY_MAX, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (!tb[REGISTER_MODULE_NAME] || !tb[REGISTER_MODULE_DATA]) {
+		fprintf(stderr, "module name or data missing!\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	strncpy(modname, blobmsg_data(tb[REGISTER_MODULE_NAME]), 63);
+
+	datalen = blobmsg_data_len(tb[REGISTER_MODULE_DATA]);
+	memcpy(module_data, blobmsg_data(tb[REGISTER_MODULE_DATA]), datalen);
+	if (datalen != dlen) {
+		fprintf(stderr, "Invalid module data!\n");
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	memset(&m, 0, sizeof(struct map_module));
+	fprintf(stderr, "%s", module_data);
+	strtob(module_data, datalen, (unsigned char *)&m);
+
+	fprintf(stderr, "map: registering module %s with id %x ...\n",
+		modname, m.id);
+
+	ret = map_register_multiap_module(map, modname, &m);
+	if (ret)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	fprintf(stderr, "map: module %s registration OK\n", modname);
+
+	return UBUS_STATUS_OK;
+}
+
+int map_publish_object(void *priv, const char *objname)
+{
+	struct ubus_object *obj;
+	struct ubus_object_type *obj_type;
+	struct ubus_method *obj_methods;
+	struct ubus_method m[1] = {
+		UBUS_METHOD("register", map_register_module, register_policy),
+	};
+	int num_methods = ARRAY_SIZE(m);
+	struct map_private *map = (struct map_private *)priv;
+	int ret;
+
+
+	obj = &map->obj;
+	memset(obj, 0, sizeof(*obj));
+	obj_type = calloc(1, sizeof(struct ubus_object_type));
+	if (!obj_type)
+		return -1;
+
+	obj_methods = calloc(num_methods, sizeof(struct ubus_method));
+	if (!obj_methods) {
+		free(obj_type);
+		return -1;
+	}
+
+	obj->name = strdup(objname);
+	memcpy(obj_methods, m, num_methods * sizeof(struct ubus_method));
+	obj->methods = obj_methods;
+	obj->n_methods = num_methods;
+
+	obj_type->name = obj->name;
+	obj_type->n_methods = obj->n_methods;
+	obj_type->methods = obj->methods;
+	obj->type = obj_type;
+
+	ret = ubus_add_object(map->ctx, obj);
+	if (ret) {
+		fprintf(stderr, "Failed to add '%s' (err = %s)\n",
+			objname, ubus_strerror(ret));
+
+		free(obj_methods);
+		free(obj_type);
+
+		return ret;
+	}
+
+	fprintf(stderr, "Added UBUS object '%s'\n", objname);
+
+	return 0;
+}

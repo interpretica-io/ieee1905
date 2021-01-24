@@ -1,0 +1,38 @@
+
+#ifndef MAP2_I_H
+#define MAP2_I_H
+
+
+#include "timer.h"
+#include "map_module.h"
+
+enum {
+	MAP_MODULE_NOTPRESENT,
+	MAP_MODULE_REGISTERED,
+	MAP_MODULE_STARTED,
+	MAP_MODULE_PAUSED,
+};
+
+struct registered_map_module {
+	char name[64];
+	struct map_module module;
+	uint32_t state;
+	void *handle;
+	struct ubus_subscriber sub;
+	struct list_head list;
+};
+
+struct map_private {
+	void *module;
+	uint8_t buf[512];
+	atimer_t t;
+
+	struct list_head rmodlist;	/* list of registered_map_module */
+	struct ubus_context *ctx;
+	struct ubus_object obj;
+};
+
+
+int map_publish_object(void *priv, const char *objname);
+
+#endif /* MAP2_I_H */

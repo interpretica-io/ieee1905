@@ -231,7 +231,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 		uint8_t s = 0;
 		int ret;
 
-		fprintf(stderr, "[%s] Interface type is WiFi ", ifname);
+		fprintf(stderr, "%s: is WiFi ", ifname);
 
 		n->mediainfo = calloc(1, sizeof(struct ieee80211_info));
 		if (!n->mediainfo) {
@@ -317,7 +317,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 			//TODO
 		}
 	} else {
-		fprintf(stderr, "Interface type is Ethernet\n");
+		fprintf(stderr, "%s: is Ethernet\n", ifname);
 		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
 		n->mediainfo = NULL;
 		n->authenticated = true;
@@ -602,7 +602,7 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 	}
 
 	ifindex = if_nametoindex(n->ifname);
-	fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex);
+	/* fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex); */
 	sa.sll_family = PF_PACKET;
 	sa.sll_protocol = htons(ETHERTYPE_1905);
 	sa.sll_halen = ETH_ALEN;
@@ -721,7 +721,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	}
 
 	ifindex = if_nametoindex(n->ifname);
-	fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex);
+	/* fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex); */
 	sa.sll_family = PF_PACKET;
 	sa.sll_protocol = htons(ETHERTYPE_LLDP);
 	sa.sll_halen = ETH_ALEN;
@@ -898,11 +898,11 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			int ret;
 			int i;
 
+			fprintf(stderr, "%s: %s is bridge\n", __func__, f->ifname);
 			ret = br_get_iflist(f->ifname, &n, ifnames);
 			if (ret)
 				return -1;
 
-			fprintf(stderr, "%s: bridge: num-ports = %d\n", __func__, n);
 			for (i = 0; i < n; i++) {
 				iface = i1905_alloc_interface(ifnames[i],
 						sizeof(struct i1905_interface_private));
@@ -916,21 +916,29 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				iface->is_brif = true;
 				iface->brport = 0xffffffff;	//TODO
 				memcpy(iface->aladdr, cfg->macaddr, 6);
-				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
-					__func__, MAC2STR(cfg->macaddr));
+				/* fprintf(stderr, "%s: aladdr = " MACFMT "\n",
+					__func__, MAC2STR(cfg->macaddr)); */
 
 
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
+
+				fprintf(stderr, "bypass bridge flow for unicast CMDUs to " MACFMT "\n",
+					MAC2STR(iface->macaddr));
+				snprintf(cmd, 511,
+					"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
+					MAC2STR(iface->macaddr));
+				system(cmd);
 			}
 
-			fprintf(stderr, "bypass bridge flow for 1905 frames destined to us...\n");
+			fprintf(stderr, "bypass bridge flow for CMDUs to our AL-address\n");
 			snprintf(cmd, 511,
 				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
 				MAC2STR(cfg->macaddr));
 			system(cmd);
 
-			fprintf(stderr, "bypass bridge flow for 1905 mcast frames\n");
+
+			fprintf(stderr, "bypass bridge flow for multicast CMDUs\n");
 			snprintf(cmd, 511,
 				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
 				MAC2STR(MCAST_1905));

@@ -2,7 +2,8 @@
 CFLAGS += -I. -I../.. -O2 -Wall -g
 
 I1905_EXTMODULE = map.so
-OBJS = map2.o
+OBJS = map2.o \
+       map_module.o
 
 all: $(I1905_EXTMODULE)
 

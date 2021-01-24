@@ -30,25 +30,19 @@
 #include "i1905_extension.h"
 
 #include "map2.h"
-
-
-struct map_private {
-	void *module;
-	uint8_t buf[512];
-	atimer_t t;
-};
+#include "map2_i.h"
 
 
 static int map_init(void **priv, void *cfg);
 static int map_exit(void *priv);
 
 
-
-int map_process_cmdu(void *handle, struct cmdu_buff *frm)
+int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 {
+	struct map_private *map = (struct map_private *)priv;
 	uint16_t type;
-	struct map_private *priv;
 	int ret;
+
 
 	if (!frm)
 		return -1;
@@ -90,10 +84,8 @@ void timer_cb(atimer_t *t)
 {
 	struct map_private *p = container_of(t, struct map_private, t);
 
-	fprintf(stderr, "In timer_cb ---\n");
-	fprintf(stderr, "In timer_cb: priv: buf = '%s'\n\n", p->buf);
-
-	timer_set(t, 3000);
+	fprintf(stderr, "--- heartbeat ---\n");
+	timer_set(t, 1000);
 }
 
 int map_start(void *priv)
@@ -102,7 +94,7 @@ int map_start(void *priv)
 
 	fprintf(stderr, "%s() TODO ====>\n", __func__);
 
-	fprintf(stderr, "Setup timer +++++++++++++++++++++++\n");
+	fprintf(stderr, "Starting heartbeat...\n");
 	timer_set(&p->t, 1000);
 
 	return 0;
@@ -114,7 +106,7 @@ int map_stop(void *priv)
 
 	fprintf(stderr, "%s() TODO ====>\n", __func__);
 
-	fprintf(stderr, "Delete timer +++++++++++++++++++++++\n");
+	fprintf(stderr, "Stopping heartbeat\n");
 	timer_del(&p->t);
 
 	return 0;
@@ -148,6 +140,18 @@ struct i1905_extmodule map = {
 	.process_cmdu = map_process_cmdu,
 };
 
+static int map_init_private(struct map_private *map)
+{
+	map->ctx = ubus_connect(NULL);
+	if (!map->ctx) {
+		fprintf(stderr, "map: Failed to connect to ubus\n");
+		return -1;
+	}
+
+	ubus_add_uloop(map->ctx);
+
+	return 0;
+}
 
 int map_init(void **priv, void *cfg)
 {
@@ -163,7 +167,10 @@ int map_init(void **priv, void *cfg)
 	sprintf((char *)p->buf, "plugin 'map' private data");
 	p->module = &map;
 
-	fprintf(stderr, "Init timer ............\n");
+	map_init_private(p);
+
+	map_publish_object(p, "i1905.map");
+
 	timer_init(&p->t, timer_cb);
 	//timer_set(&p->t, 1000);
 

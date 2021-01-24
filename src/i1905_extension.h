@@ -46,7 +46,7 @@ struct i1905_extmodule {
 	int num_ext;
 	uint16_t from_newtype;
 	uint16_t to_newtype;
-	cmdu_res_t (*process_cmdu)(void *handle, struct cmdu_buff *rxf);
+	cmdu_res_t (*process_cmdu)(void *priv, struct cmdu_buff *rxf);
 	void *handle;
 	struct list_head list;
 };
