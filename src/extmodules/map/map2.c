@@ -29,6 +29,8 @@
 #include "i1905.h"
 #include "i1905_extension.h"
 
+#include "map2.h"
+
 
 struct map_private {
 	void *module;
@@ -42,10 +44,46 @@ static int map_exit(void *priv);
 
 
 
-int map_process_cmdu(void *handle, struct cmdu_buff *rxf)
+int map_process_cmdu(void *handle, struct cmdu_buff *frm)
 {
-	fprintf(stderr, "%s(): --------->\n", __func__);
-	return 0;
+	uint16_t type;
+	struct map_private *priv;
+	int ret;
+
+	if (!frm)
+		return -1;
+
+	type = cmdu_get_type(frm);
+
+	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s\n", __func__,
+		cmdu_type2str(type));
+
+
+	//if (mapftable[type])
+	//	ret = mapftable[type](frm->dev_ifname, frm->origin, frm, priv, cookie);
+
+	if (type == CMDU_TYPE_TOPOLOGY_QUERY) {
+		struct tlv *t;
+
+		t = cmdu_reserve_tlv(frm, 4);
+			if (!t) {
+				cmdu_free(frm);
+				return -1;
+			}
+
+			t->type = MAP_TLV_MULTIAP_PROFILE;
+			t->len = 1;
+			t->data[0] = MULTIAP_PROFILE_2;
+
+			ret = cmdu_put_tlv(frm, t);
+			if (ret) {
+				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				cmdu_free(frm);
+				return -1;
+			}
+	}
+
+	return CMDU_OK;
 }
 
 void timer_cb(atimer_t *t)
@@ -127,7 +165,7 @@ int map_init(void **priv, void *cfg)
 
 	fprintf(stderr, "Init timer ............\n");
 	timer_init(&p->t, timer_cb);
-	timer_set(&p->t, 1000);
+	//timer_set(&p->t, 1000);
 
 	return 0;
 }

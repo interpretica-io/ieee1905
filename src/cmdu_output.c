@@ -50,9 +50,11 @@
 
 int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 {
+	struct i1905_interface_private *ifpriv = iface->priv;
 	struct cmdu_buff *frm = NULL;
-	int ret = 0;
+	struct i1905_private *priv;
 	uint16_t mid = 0;
+	int ret = 0;
 
 
 	if (!dest)
@@ -66,6 +68,28 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 	if (!frm) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
+	}
+
+	if (ifpriv) {
+		int res;
+
+		priv = (struct i1905_private *)ifpriv->i1905private;
+
+		// TODO: hook macro for extensions
+		res = extmodule_maybe_process_cmdu(&priv->extlist, frm);
+		switch (res) {
+		case CMDU_NOK:
+			break;
+		case CMDU_DROP:
+			break;
+		case CMDU_OK:
+			fprintf(stderr, "Extension return OK\n");
+			break;
+		case CMDU_SKIP:
+			break;
+		default:
+			break;
+		}
 	}
 
 	cmdu_put_eom(frm);
