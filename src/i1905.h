@@ -27,6 +27,7 @@ struct i1905_private {
 
 	struct ubus_context *ctx;
 	struct ubus_object obj;
+	struct ubus_object objext;
 };
 
 

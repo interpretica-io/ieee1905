@@ -26,6 +26,7 @@
 #include "cmdu_ackq.h"
 #include "i1905_dm.h"
 #include "i1905.h"
+#include "i1905_extension.h"
 
 
 static const char *ubus_object_to_ifname(struct ubus_object *obj)
@@ -172,51 +173,6 @@ int i1905_ubus_status(struct ubus_context *ctx, struct ubus_object *obj,
 	int ret = 0;
 
 	//ret = i1905_get_status(p);	// TODO
-
-	return ret;
-}
-
-enum {
-	I1905_EXT_NAME,
-	I1905_EXT_CMD,
-	NUM_I1905_EXT_POLICY,
-};
-
-static const struct blobmsg_policy extension_policy[NUM_I1905_EXT_POLICY] = {
-	[I1905_EXT_NAME] = { .name = "name", .type = BLOBMSG_TYPE_STRING },
-	[I1905_EXT_CMD] = { .name = "cmd", .type = BLOBMSG_TYPE_STRING },
-};
-
-int i1905_ubus_extension(struct ubus_context *ctx, struct ubus_object *obj,
-			struct ubus_request_data *req, const char *method,
-			struct blob_attr *msg)
-{
-	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
-	struct blob_attr *tb[NUM_I1905_EXT_POLICY];
-	char extname[64] = { 0 };
-	char cmd[64] = { 0 };
-	int ret = UBUS_STATUS_INVALID_ARGUMENT;
-
-	blobmsg_parse(extension_policy, NUM_I1905_EXT_POLICY, tb,
-			blob_data(msg), blob_len(msg));
-
-
-	if (tb[I1905_EXT_NAME])
-		strncpy(extname, blobmsg_data(tb[I1905_EXT_NAME]), 63);
-
-
-	if (tb[I1905_EXT_CMD]) {
-		strncpy(cmd, blobmsg_data(tb[I1905_EXT_CMD]), 63);
-
-		if (!strcmp(cmd, "load"))
-			ret = i1905_extension_register(p, extname);
-		else if (!strcmp(cmd, "unload"))
-			ret = i1905_extension_unregister(p, extname);
-		else if (!strcmp(cmd, "start"))
-			ret = i1905_extension_start(p, extname);
-		else if (!strcmp(cmd, "stop"))
-			ret = i1905_extension_stop(p, extname);
-	}
 
 	return ret;
 }
@@ -439,13 +395,141 @@ out_rollback:
 	return ret;
 }
 
+enum {
+	I1905_EXT_NAME,
+	NUM_I1905_EXT_POLICY,
+};
+
+static const struct blobmsg_policy extension_policy[NUM_I1905_EXT_POLICY] = {
+	[I1905_EXT_NAME] = { .name = "name", .type = BLOBMSG_TYPE_STRING },
+};
+
+int i1905_ubus_extension_cmd(struct ubus_context *ctx, struct ubus_object *obj,
+			     struct ubus_request_data *req, const char *method,
+			     struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, objext);
+	struct blob_attr *tb[NUM_I1905_EXT_POLICY];
+	int ret = UBUS_STATUS_INVALID_ARGUMENT;
+	char extname[64] = { 0 };
+	char cmd[64] = { 0 };
+
+	blobmsg_parse(extension_policy, NUM_I1905_EXT_POLICY, tb,
+			blob_data(msg), blob_len(msg));
+
+
+	if (!tb[I1905_EXT_NAME]) {
+		if (!strcmp(method, "list")) {
+			struct i1905_extmodule *m;
+			struct blob_buf bb;
+			void *a, *b;
+
+			memset(&bb, 0, sizeof(bb));
+			blob_buf_init(&bb, 0);
+			a = blobmsg_open_array(&bb, "extensions");
+
+			list_for_each_entry(m, &p->extlist, list) {
+				char tmpstr[8] = {0};
+
+				b = blobmsg_open_table(&bb, "");
+				blobmsg_add_string(&bb, "name", m->name);
+				blobmsg_add_string(&bb, "status", m->paused ?
+						   "paused" : "active");
+				blobmsg_add_u8(&bb, "extends",
+					       m->num_ext > 0 ? true : false);
+				sprintf(tmpstr, "0x%04x", m->from_newtype);
+				blobmsg_add_string(&bb, "newcmdu_from", tmpstr);
+				sprintf(tmpstr, "0x%04x", m->to_newtype);
+				blobmsg_add_string(&bb, "newcmdu_upto", tmpstr);
+				blobmsg_close_table(&bb, b);
+			}
+
+			blobmsg_close_array(&bb, a);
+			ubus_send_reply(ctx, req, bb.head);
+			blob_buf_free(&bb);
+			ret = 0;
+		}
+
+		return ret;
+	}
+
+	strncpy(extname, blobmsg_data(tb[I1905_EXT_NAME]), 63);
+
+	if (!strcmp(method, "load"))
+		ret = i1905_extension_register(p, extname);
+	else if (!strcmp(method, "unload"))
+		ret = i1905_extension_unregister(p, extname);
+	else if (!strcmp(method, "start"))
+		ret = i1905_extension_start(p, extname);
+	else if (!strcmp(method, "stop"))
+		ret = i1905_extension_stop(p, extname);
+
+	return ret;
+}
+
+int i1905_publish_extension_object(struct i1905_private *p, const char *objname)
+{
+	struct ubus_object *obj;
+	struct ubus_object_type *obj_type;
+	struct ubus_method *obj_methods;
+	struct ubus_method m[5] = {
+		UBUS_METHOD("load", i1905_ubus_extension_cmd, extension_policy),
+		UBUS_METHOD("unload", i1905_ubus_extension_cmd, extension_policy),
+		UBUS_METHOD("start", i1905_ubus_extension_cmd, extension_policy),
+		UBUS_METHOD("stop", i1905_ubus_extension_cmd, extension_policy),
+		UBUS_METHOD_NOARG("list", i1905_ubus_extension_cmd),
+	};
+	int num_methods = ARRAY_SIZE(m);
+	int ret;
+
+
+	obj = &p->objext;
+	memset(obj, 0, sizeof(*obj));
+
+	obj_type = calloc(1, sizeof(struct ubus_object_type));
+	if (!obj_type)
+		return -1;
+
+	obj_methods = calloc(num_methods, sizeof(struct ubus_method));
+	if (!obj_methods) {
+		free(obj_type);
+		return -1;
+	}
+
+	obj->name = strdup(objname);
+	memcpy(obj_methods, m, num_methods * sizeof(struct ubus_method));
+
+
+	obj->methods = obj_methods;
+	obj->n_methods = num_methods;
+
+	obj_type->name = obj->name;
+	obj_type->n_methods = obj->n_methods;
+	obj_type->methods = obj->methods;
+	obj->type = obj_type;
+
+	ret = ubus_add_object(p->ctx, obj);
+	if (ret) {
+		fprintf(stderr, "Failed to add '%s' err = %s\n",
+			ubus_strerror(ret), objname);
+		free(obj_methods);
+		free(obj_type);
+
+		return ret;
+	}
+
+	fprintf(stderr, "Added object '%s'\n", objname);
+
+	return 0;
+}
+
 int i1905_publish_object(struct i1905_private *p, const char *objname)
 {
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[8] = {
+	struct ubus_method m[7] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
@@ -453,7 +537,6 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		UBUS_METHOD_NOARG("neighbors", i1905_ubus_neighbors),
 		UBUS_METHOD("apconfig", i1905_ubus_apconfig, apconfig_policy),
 		UBUS_METHOD_NOARG("refresh", i1905_ubus_refresh),
-		UBUS_METHOD("extension", i1905_ubus_extension, extension_policy),
 	};
 	int num_methods = ARRAY_SIZE(m);
 
@@ -505,7 +588,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	fprintf(stderr, "Added object '%s'\n", objname);
 
 	i1905_publish_interface_objects(p);
-
+	i1905_publish_extension_object(p, "i1905.extension");
 	return 0;
 }
 
