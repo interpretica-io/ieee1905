@@ -185,6 +185,7 @@ struct i1905_interface {
 	uint8_t macaddr[6];
 	uint8_t aladdr[6];		/* FIXME: or have i1905_device ptr? */
 	uint32_t ifstatus;
+	bool authenticated;
 
 	bool is_brif;			/* whether a bridged interface */
 	uint32_t brport;

@@ -231,7 +231,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 		uint8_t s = 0;
 		int ret;
 
-		fprintf(stderr, "Interface type is WiFi ");
+		fprintf(stderr, "[%s] Interface type is WiFi ", ifname);
 
 		n->mediainfo = calloc(1, sizeof(struct ieee80211_info));
 		if (!n->mediainfo) {
@@ -239,6 +239,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 			free(n);
 			return NULL;
 		}
+		n->media = I1905_MEDIA_UNKNOWN;
 
 		wifi = (struct ieee80211_info *)n->mediainfo;
 
@@ -303,7 +304,14 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 				break;
 			}
 		}
+		uint32_t channel;
 
+		ret = wifi_get_channel(ifname, &channel, &bw);
+		if (!ret) {
+			//TODO:
+			if (n->media == I1905_MEDIA_UNKNOWN)
+				n->media = channel < 14 ? I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;	//FIXME
+		}
 		/* get channel seg0, seg1 */
 		if (bw == BW8080) {
 			//TODO
@@ -312,6 +320,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 		fprintf(stderr, "Interface type is Ethernet\n");
 		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
 		n->mediainfo = NULL;
+		n->authenticated = true;
 	}
 
 	n->allow_ifpower = true;
@@ -447,9 +456,33 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	if (data)
 		ret = cmdu_put(frm, data, datalen);
 
+
+#if 1	// TODO: extension handling
+	if (ifpriv) {
+		int res;
+
+		priv = (struct i1905_private *)ifpriv->i1905private;
+
+		// TODO: hook macro for extensions
+		res = extmodule_maybe_process_cmdu(&priv->extlist, frm);
+		switch (res) {
+		case CMDU_NOK:
+			break;
+		case CMDU_DROP:
+			break;
+		case CMDU_OK:
+			fprintf(stderr, "Extension return OK\n");
+			break;
+		case CMDU_SKIP:
+			break;
+		default:
+			break;
+		}
+	}
+#endif
+
 	if (!ret)
 		ret = cmdu_put_eom(frm);
-
 
 	if (ret) {
 		cmdu_free(frm);
@@ -747,6 +780,10 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	struct i1905_interface_private_wsc *wsc;
 	struct i1905_private *priv= (struct i1905_private *)p->i1905private;
 
+	uint32_t channel;
+	enum wifi_bw bw;
+	int ret;
+
 
 	wsc = calloc(1, sizeof(*wsc));
 	if (!wsc) {
@@ -761,6 +798,12 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 
 	//wifi_get_wps_device_info(n->ifname, struct wps_device *info)
 
+	//XXX: get this through n->media
+	ret = wifi_get_channel(n->ifname, &channel, &bw);
+	if (!ret) {
+		p->wsc->band = (channel > 0 && channel < 14) ?
+						WPS_RF_24GHZ : WPS_RF_50GHZ;
+	}
 
 
 	snprintf(wsc->manufacturer, 64, "Unknown");
@@ -768,6 +811,7 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	snprintf(wsc->model_name, 32, "Unknown");
 	wsc->os_version = 0x00000001;
 
+#if 0
 	if (IS_MEDIA_WIFI_2GHZ(n->media)) {
 		p->wsc->band = WPS_RF_24GHZ;
 
@@ -775,16 +819,17 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 			p->registrar = true;
 	}
 
-	if (IS_MEDIA_WIFI_5GHZ(n->media)) {
+	if (IS_MEDIA_WIFI_5GHZ(n->media) || n->media == I1905_802_11AX) {
 		p->wsc->band |= WPS_RF_50GHZ;
 
 		if (!!(priv->cfg.registrar & I1905_CONFIG_REGISTRAR_5G))
 			p->registrar = true;
 	}
-
+#endif
 
 	// TODO: get 'enum wps_state' and decide
 	p->configured = false;
+	fprintf(stderr, "[%s]   WSC band = %d\n", n->ifname, p->wsc->band);
 
 	return 0;
 }
