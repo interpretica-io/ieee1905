@@ -6,10 +6,24 @@
 #include <dlfcn.h>
 #include <sys/time.h>
 
+#include <json-c/json.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+
+#include "worker.h"
 #include "timer.h"
+#include "util.h"
 #include "bufutil.h"
+#include "config.h"
 #include "cmdu.h"
+#include "cmdu_ackq.h"
 #include "1905_tlvs.h"
+#include "i1905_dm.h"
+#include "i1905.h"
 #include "i1905_extension.h"
 
 #define I1905_EXTMODULE_PATH	"./"
@@ -61,7 +75,8 @@ int i1905_unload_extmodule(struct i1905_extmodule *mod)
 	return -1;
 }
 
-struct i1905_extmodule *i1905_load_extmodule(const char *name)
+struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
+					     const char *name)
 {
 	struct i1905_extmodule *p;
 	char extmodule_file[128] = {0};
@@ -90,9 +105,9 @@ struct i1905_extmodule *i1905_load_extmodule(const char *name)
 	p->handle = handle;
 
 	if (p->init)
-		p->init(&p->priv, NULL);
+		p->init(&p->priv, priv->ctx);
 
-	fprintf(stderr, "Loaded extension %s\n", name);
+	fprintf(stderr, "Loaded extension %s (priv = 0x%x)\n", name, p->priv);
 
 	return p;
 }
@@ -166,14 +181,14 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions, struct cmdu_buff 
 
 		if (e->from_newtype <= type && type <= e->to_newtype
 		    && e->process_cmdu) {
-			ret = e->process_cmdu(e->handle, frm);
+			ret = e->process_cmdu(e->priv, frm);
 			return ret;
 		}
 
 		if (type >= CMDU_TYPE_TOPOLOGY_DISCOVERY && type <= CMDU_TYPE_MAX) {
 			for (i = 0; i < e->num_ext; i++)
 				if (e->ext[i].type == type) {
-					ret = e->process_cmdu(e->handle, frm);
+					ret = e->process_cmdu(e->priv, frm);
 					return ret;
 				}
 		}

@@ -106,7 +106,7 @@ static void i1905_load_extensions(struct i1905_private *p)
 			continue;
 
 		fprintf(stderr, "load extension '%s'\n", e->name);
-		mod = i1905_load_extmodule(e->name);
+		mod = i1905_load_extmodule(p, e->name);
 		if (mod)
 			list_add_tail(&mod->list, &p->extlist);
 	}
@@ -122,7 +122,7 @@ int i1905_extension_register(struct i1905_private *p, char *name)
 		return 0;
 	}
 
-	m = i1905_load_extmodule(name);
+	m = i1905_load_extmodule(p, name);
 	if (m) {
 		list_add_tail(&m->list, &p->extlist);
 		return 0;

@@ -151,7 +151,8 @@ int i1905_publish_object(struct i1905_private *p, const char *objname);
 int i1905_remove_object(struct i1905_private *p);
 
 
-struct i1905_extmodule *i1905_load_extmodule(const char *name);
+struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
+					     const char *name);
 int i1905_unload_extmodule(struct i1905_extmodule *mod);
 
 struct i1905_dm *i1905_dm_get();

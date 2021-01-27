@@ -37,9 +37,32 @@ static int map_init(void **priv, void *cfg);
 static int map_exit(void *priv);
 
 
+int map_notify_clients(void *priv, struct cmdu_buff *frm)
+{
+	struct map_private *p = (struct map_private *)priv;
+	struct registered_map_module *m = NULL;
+	int ret = 0;
+
+
+	list_for_each_entry(m, &p->rmodlist, list) {
+		struct blob_buf bb = {};
+
+		memset(&bb, 0, sizeof(bb));
+		blob_buf_init(&bb, 0);
+		blobmsg_add_string(&bb, "data", "Hello");
+		ret = ubus_notify(p->ctx, &p->obj_notify, "i1905.mapcmdu", bb.head, 1000);
+		if (ret)
+			fprintf(stderr, "Failed to notify map clients...\n");
+
+		blob_buf_free(&bb);
+	}
+
+	return ret;
+}
+
 int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 {
-	struct map_private *map = (struct map_private *)priv;
+	struct map_private *p = (struct map_private *)priv;
 	uint16_t type;
 	int ret;
 
@@ -52,6 +75,7 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s\n", __func__,
 		cmdu_type2str(type));
 
+	map_notify_clients(p, frm);	//XXX: testing
 
 	//if (mapftable[type])
 	//	ret = mapftable[type](frm->dev_ifname, frm->origin, frm, priv, cookie);
@@ -140,16 +164,8 @@ struct i1905_extmodule map = {
 	.process_cmdu = map_process_cmdu,
 };
 
-static int map_init_private(struct map_private *map)
+static int map_init_private(struct map_private *p)
 {
-	map->ctx = ubus_connect(NULL);
-	if (!map->ctx) {
-		fprintf(stderr, "map: Failed to connect to ubus\n");
-		return -1;
-	}
-
-	ubus_add_uloop(map->ctx);
-
 	return 0;
 }
 
@@ -167,12 +183,17 @@ int map_init(void **priv, void *cfg)
 	sprintf((char *)p->buf, "plugin 'map' private data");
 	p->module = &map;
 
+	if (cfg)
+		p->ctx = (struct ubus_context *)cfg;
+
+
+	INIT_LIST_HEAD(&p->rmodlist);
+
 	map_init_private(p);
 
 	map_publish_object(p, "i1905.map");
 
 	timer_init(&p->t, timer_cb);
-	//timer_set(&p->t, 1000);
 
 	return 0;
 }

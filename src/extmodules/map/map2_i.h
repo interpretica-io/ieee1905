@@ -30,6 +30,7 @@ struct map_private {
 	struct list_head rmodlist;	/* list of registered_map_module */
 	struct ubus_context *ctx;
 	struct ubus_object obj;
+	struct ubus_object obj_notify;
 };
 
 

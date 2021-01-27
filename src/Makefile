@@ -36,9 +36,9 @@ LIBS += -rdynamic -ldl
 
 
 
-.PHONY: all clean
+.PHONY: all clean tests
 
-all: i1905d extmods
+all: i1905d extmods tests
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -47,14 +47,16 @@ i1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 
-
 extmods:
 	@echo "$(extmod_subdirs)"
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
 
+tests:
+	$(MAKE) -C tests all
 
 
 clean:
 	rm -f *.o $(EXECS)
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done
+	$(MAKE) -C tests clean
 
