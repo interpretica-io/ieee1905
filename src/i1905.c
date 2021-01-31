@@ -1357,10 +1357,24 @@ int i1905_apconfig_renew(void *priv, uint8_t band)
 	return ret;
 }
 
+static int signal_pending;
+
+static void i1905_sighandler(int sig)
+{
+	signal_pending = sig;
+}
+
 int i1905_init(void **priv, void *cfg)
 {
 	struct i1905_private *p;
 	int ret;
+
+
+	//signal_pending = 0;
+	//set_sighandler(SIGINT, i1905_sighandler);
+	//set_sighandler(SIGTERM, i1905_sighandler);
+	//set_sighandler(SIGHUP, i1905_sighandler);
+	set_sighandler(SIGPIPE, SIG_IGN);
 
 	*priv = NULL;
 	p = calloc(1, sizeof(struct i1905_private));
