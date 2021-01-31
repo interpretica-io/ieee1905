@@ -27,7 +27,16 @@ static void *worker_run(void *data)
 
 int worker_init(struct worker *w)
 {
+	struct sched_param sp;
 	int ret;
+
+	ret = pthread_attr_init(&w->attr);
+	if (!ret) {
+		sp.sched_priority = 99;
+		pthread_attr_setinheritsched(&w->attr, PTHREAD_EXPLICIT_SCHED);
+		pthread_attr_setschedpolicy(&w->attr, SCHED_RR);
+		pthread_attr_setschedparam(&w->attr, &sp);
+	}
 
 	ret = pthread_create(&w->id, NULL, worker_run, w);
 	if (ret)

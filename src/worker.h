@@ -14,6 +14,7 @@
 
 /* worker thread */
 struct worker {
+	pthread_attr_t attr;
 	pthread_t id;
 	void *data;
 	int (*func)(void *data);
