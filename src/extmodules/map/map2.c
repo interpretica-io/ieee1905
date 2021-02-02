@@ -46,16 +46,20 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 	int ret = 0;
 
 
+	memset(frmbuffer, 0, 2 * len + 1);
 	btostr((uint8_t *)frm->cdata, len, frmbuffer);
-	frmbuffer[2 * len] = '\0';
 
 	list_for_each_entry(m, &p->rmodlist, list) {
 		struct blob_buf bb = {};
+		uint16_t type = cmdu_get_type(frm);
+		uint16_t mid = cmdu_get_mid(frm);
 
 		memset(&bb, 0, sizeof(bb));
 		blob_buf_init(&bb, 0);
+		blobmsg_add_u32(&bb, "type", type);
+		blobmsg_add_u32(&bb, "mid", mid);
 		blobmsg_add_string(&bb, "cmdu", frmbuffer);
-		ret = ubus_notify(p->ctx, &p->obj_notify, "i1905.mapcmdu", bb.head, -1);
+		ret = ubus_notify(p->ctx, &p->obj_notify, "i1905.cmdu", bb.head, -1);
 		if (ret)
 			fprintf(stderr, "Failed to notify map clients...\n");
 
