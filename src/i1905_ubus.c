@@ -199,7 +199,7 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 	struct i1905_interface *iface = i1905_interface_priv(ifp);
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_device *rdev = NULL;
-	char almacstr[16] = {0};
+	char almacstr[18] = {0};
 	struct blob_buf bb;
 	void *a;
 
