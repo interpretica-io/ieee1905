@@ -7,7 +7,7 @@ typedef uint32_t mapmodule_object_t;
 
 struct map_module {
 	mapmodule_object_t id;
-	uint16_t cbitmap[64];
+	uint32_t cmdu_mask;
 	char process_cmdu_funcname[64];
 };
 

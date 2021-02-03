@@ -86,11 +86,40 @@ static int map_subscribe_module(struct map_private *p, struct map_module *m)
 }
 #endif
 
-static int map_register_multiap_module(struct map_private *p, char *name,
-				       struct map_module *m)
+static void map_client_subscribe_cb(struct ubus_context *ctx, struct ubus_object *obj)
+{
+	fprintf(stderr, "map: active subscribers = %d\n", obj->has_subscribers);
+}
+
+static int map_create_client_notify_object(struct map_private *p, void *notify)
+{
+	struct ubus_object *obj = notify;
+	int ret;
+
+
+	if (!obj)
+		return -1;
+
+
+	memset(obj, 0, sizeof(*obj));
+	obj->subscribe_cb = map_client_subscribe_cb;
+	ret = ubus_add_object(p->ctx, obj);
+	if (ret) {
+		fprintf(stderr, "Failed to add 'notify' object (err = %s)\n",
+			ubus_strerror(ret));
+		return ret;
+	}
+
+	fprintf(stderr, "Added notify object '0x%x'\n", obj->id);
+
+	return 0;
+}
+
+static uint32_t map_register_multiap_module(struct map_private *p, char *name,
+					 struct map_module *m)
 {
 	struct registered_map_module *mod;
-	int ret = 0;
+
 
 	if (!m)
 		return -1;
@@ -104,12 +133,14 @@ static int map_register_multiap_module(struct map_private *p, char *name,
 	strncpy(mod->name, name, strlen(name));
 	memcpy(&mod->module, m, sizeof(*m));
 
+	map_create_client_notify_object(p, &mod->notify);
+
 	list_add_tail(&mod->list, &p->rmodlist);
 
 	/* Subscribe for receiving notifications from the new module */
 	//map_subscribe_module(p, &mod->module);
 
-	return ret;
+	return mod->notify.id;
 }
 
 enum {
@@ -137,6 +168,7 @@ static int map_register_module(struct ubus_context *ctx,
 	char modname[64] = {0};
 	struct map_module m;
 	struct blob_buf bb;
+	uint32_t oid;
 	int datalen;
 	int ret;
 
@@ -168,13 +200,13 @@ static int map_register_module(struct ubus_context *ctx,
 	fprintf(stderr, "map: registering module %s with id %x ...\n",
 		modname, m.id);
 
-	ret = map_register_multiap_module(p, modname, &m);
-	if (ret)
+	oid = map_register_multiap_module(p, modname, &m);
+	if (oid == -1)
 		return UBUS_STATUS_UNKNOWN_ERROR;
 
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
-	blobmsg_add_u32(&bb, "oid", p->obj_notify.id);
+	blobmsg_add_u32(&bb, "oid", oid);
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
 

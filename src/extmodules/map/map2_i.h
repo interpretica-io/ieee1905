@@ -20,6 +20,7 @@ struct registered_map_module {
 	void *handle;
 	struct ubus_subscriber sub;
 	struct list_head list;
+	struct ubus_object notify;
 };
 
 struct map_private {

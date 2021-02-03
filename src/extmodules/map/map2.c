@@ -32,6 +32,10 @@
 #include "map2.h"
 #include "map2_i.h"
 
+#ifndef BIT
+#define BIT(n)	(1U << (n))
+#endif
+
 
 static int map_init(void **priv, void *cfg);
 static int map_exit(void *priv);
@@ -43,6 +47,9 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 	struct registered_map_module *m = NULL;
 	int len = cmdu_size(frm);
 	char frmbuffer[2 * len + 1];
+	uint16_t type = cmdu_get_type(frm);
+	uint16_t mid = cmdu_get_mid(frm);
+	char originstr[18] = {0};
 	int ret = 0;
 
 
@@ -51,15 +58,19 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 
 	list_for_each_entry(m, &p->rmodlist, list) {
 		struct blob_buf bb = {};
-		uint16_t type = cmdu_get_type(frm);
-		uint16_t mid = cmdu_get_mid(frm);
+
+		if (!(m->module.cmdu_mask & BIT(type)))
+			continue;
 
 		memset(&bb, 0, sizeof(bb));
 		blob_buf_init(&bb, 0);
-		blobmsg_add_u32(&bb, "type", type);
-		blobmsg_add_u32(&bb, "mid", mid);
+		blobmsg_add_u16(&bb, "type", type);
+		blobmsg_add_u16(&bb, "mid", mid);
+		blobmsg_add_string(&bb, "ifname", frm->dev_ifname);
+		hwaddr_ntoa(frm->origin, originstr);
+		blobmsg_add_string(&bb, "source", originstr);
 		blobmsg_add_string(&bb, "cmdu", frmbuffer);
-		ret = ubus_notify(p->ctx, &p->obj_notify, "i1905.cmdu", bb.head, -1);
+		ret = ubus_notify(p->ctx, &m->notify, "i1905.cmdu", bb.head, -1);
 		if (ret)
 			fprintf(stderr, "Failed to notify map clients...\n");
 
@@ -69,11 +80,34 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 	return ret;
 }
 
+#if 0
+typedef int (*cmdu_handler_t)(const char *ifname, uint8_t *from,
+			      struct cmdu_buff *rxf, void *priv, void *cookie);
+
+static struct cmdu_ftable {
+	uint16_t type;
+	cmdu_handler_t func;
+} mapftable[] = {
+	{ .type = 0x00, .func = map_handle_topology_discovery },
+	{ .type = 0x01, .func = map_handle_topology_notification },
+	{ .type = 0x02, .func = map_handle_topology_query },
+	{ .type = 0x03, .func = map_handle_topology_response },
+	{ .type = 0x04, .func = map_handle_vendor_request },
+	{ .type = 0x07, .func = map_handle_ap_autoconfig_search },
+	{ .type = 0x08, .func = map_handle_ap_autoconfig_response },
+	{ .type = 0x09, .func = map_handle_ap_autoconfig_wsc },
+	{ .type = 0x0d, .func = map_handle_higherlayer_query },
+	{ .type = 0x0e, .func = map_handle_higherlayer_response },
+};
+size_t mapftable_size = ARRAY_SIZE(mapftable);
+#endif
+
 int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 {
 	struct map_private *p = (struct map_private *)priv;
 	uint16_t type;
 	int ret;
+	int i;
 
 
 	if (!frm)
@@ -84,31 +118,18 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s\n", __func__,
 		cmdu_type2str(type));
 
-	map_notify_clients(p, frm);	//XXX: testing
+	map_notify_clients(p, frm);
 
-	//if (mapftable[type])
-	//	ret = mapftable[type](frm->dev_ifname, frm->origin, frm, priv, cookie);
-
-	if (type == CMDU_TYPE_TOPOLOGY_QUERY) {
-		struct tlv *t;
-
-		t = cmdu_reserve_tlv(frm, 4);
-			if (!t) {
-				cmdu_free(frm);
-				return -1;
-			}
-
-			t->type = MAP_TLV_MULTIAP_PROFILE;
-			t->len = 1;
-			t->data[0] = MULTIAP_PROFILE_2;
-
-			ret = cmdu_put_tlv(frm, t);
-			if (ret) {
-				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
-				cmdu_free(frm);
-				return -1;
-			}
+#if 0
+	for (i = 0; i < mapftable_size; i++) {
+		if (mapftable.type == type && mapftable.func)
+			ret = mapftable.func(frm->dev_ifname,
+					     frm->origin,
+					     frm,
+					     priv,
+					     NULL);
 	}
+#endif
 
 	return CMDU_OK;
 }
