@@ -613,12 +613,12 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 		else
 			continue;
 
-		strncpy(cred.ssid, reg->ssid, 32);
-		cred.ssidlen = strlen(reg->ssid);
+		memcpy(cred.ssid, reg->ssid, reg->ssidlen);
+		cred.ssidlen = reg->ssidlen;
 		cred.auth_type = WPS_AUTH_WPA2PSK;	// FIXME
 		cred.enc_type = WPS_ENCR_AES;
-		strncpy(cred.key, reg->key, 63);
-		cred.keylen = strlen(reg->key);
+		memcpy(cred.key, reg->key, reg->keylen);
+		cred.keylen = reg->keylen;
 		break;
 	}
 
@@ -790,7 +790,6 @@ int i1905_handle_higherlayer_query(const char *ifname, uint8_t *from,
 				   void *cookie)
 {
 	struct i1905_interface *iface;
-	int ret;
 
 
 	iface = i1905_ifname_to_interface(priv, ifname);
