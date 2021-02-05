@@ -417,6 +417,75 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 	return 0;
 }
 
+int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
+				uint8_t *dst, uint8_t *src, uint16_t ethtype,
+				struct cmdu_buff *frm)
+{
+	struct i1905_selfdevice *self;
+	struct i1905_interface *ifs;
+	struct ether_header *eh;
+	struct sockaddr_ll sa;
+	int ret;
+
+
+
+	if (!priv || !frm || !frm->cdata)
+		return -1;
+
+
+	if (!IS_CMDU_RELAY_MCAST(frm->cdata))
+		return -1;
+
+
+	self = &priv->dm.self;
+
+	if (frm->cdata && frm->cdata->hdr.mid == 0)
+		frm->cdata->hdr.mid = cmdu_get_next_mid();
+
+
+
+	/* copy ethhdr + vlan tag? */
+	frm->head += 4;		// TODO: vlan
+
+	eh = (struct ether_header *)frm->head;
+	frm->len = frm->datalen + sizeof(struct ether_header) +
+						sizeof(struct cmdu_header);
+
+
+	list_for_each_entry(ifs, &self->iflist, list) {
+		struct i1905_interface_private *ifpriv = ifs->priv;
+
+		/* skip sending out of the receiving interface */
+		if (ifname && !strncmp(ifname, ifs->ifname, 16))
+			continue;
+
+		if (hwaddr_is_zero(src))
+			memcpy(eh->ether_shost, ifs->macaddr, 6);
+		else
+			memcpy(eh->ether_shost, src, 6);
+
+
+		if (hwaddr_is_zero(dst))
+			memcpy(eh->ether_dhost, ifs->aladdr, 6);
+		else
+			memcpy(eh->ether_dhost, dst, 6);
+
+		eh->ether_type = htons(ethtype);
+		sa.sll_ifindex = ifs->ifindex;
+		sa.sll_halen = ETH_ALEN;
+		memcpy(sa.sll_addr, dst, 6);
+
+		ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0,
+			     (struct sockaddr*)&sa, sizeof(struct sockaddr_ll));
+		if (ret < 0) {
+			fprintf(stderr, "Error sending relay mcast through '%s'\n",
+				ifs->ifname);
+		}
+	}
+
+	return 0;
+}
+
 int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
 		  uint8_t *data, int datalen)
@@ -457,7 +526,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		ret = cmdu_put(frm, data, datalen);
 
 
-#if 1	// TODO: extension handling
+#if 0	// TODO: extension handling
 	if (ifpriv) {
 		int res;
 

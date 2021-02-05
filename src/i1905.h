@@ -114,6 +114,10 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm);
 
+int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
+				uint8_t *dst, uint8_t *src, uint16_t ethtype,
+				struct cmdu_buff *frm);
+
 int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf);
 
 
