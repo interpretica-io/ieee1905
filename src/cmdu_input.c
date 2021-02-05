@@ -430,14 +430,13 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 		ret = i1905_send_ap_autoconfig_response(iface, aladdr_origin,
 							freq->band,
 							cmdu_get_mid(rxf));
-	} else {
-		fprintf(stderr, "%s: XXXXXXXXXXXX %d XXXXXXXXXXXX\n", __func__, __LINE__);
-		//TODO: TODO: TODO
-		//ret = i1905_send_cmdu(pif, MCAST_1905, iface->aladdr,
-		//		      ETHERTYPE_1905, rxf);
-		//if (ret)
-		//	fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
 	}
+
+	/* relay mcast the received cmdu */
+	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, iface->aladdr,
+					  ETHERTYPE_1905, rxf);
+	if (ret)
+		fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
 
 	return ret;
 }
