@@ -37,6 +37,159 @@ static const char *ubus_object_to_ifname(struct ubus_object *obj)
 	return NULL;
 }
 
+static const char *media_type2str(enum i1905_mediatype m)
+{
+#define C2S(x)	case I1905_ ## x: return "IEEE " #x;
+
+	switch (m) {
+	C2S(802_3U_FAST_ETHERNET)
+	C2S(802_3AB_GIGABIT_ETHERNET)
+	C2S(802_11B_2_4_GHZ)
+	C2S(802_11G_2_4_GHZ)
+	C2S(802_11A_5_GHZ)
+	C2S(802_11N_2_4_GHZ)
+	C2S(802_11N_5_GHZ)
+	C2S(802_11AC_5_GHZ)
+	C2S(802_11AD_60_GHZ)
+	C2S(802_11AF_GHZ)
+	C2S(802_11AX)
+	C2S(1901_WAVELET)
+	C2S(1901_FFT)
+	C2S(MOCA_V1_1)
+	case I1905_MEDIA_UNKNOWN:
+		break;
+	}
+
+	return "Unknown";
+
+#undef C2S
+}
+
+static int i1905_ubus_dump_neighbors(struct i1905_private *priv, struct blob_buf *bb)
+{
+
+
+	return 0;
+}
+
+static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_config *cfg = &priv->cfg;
+	struct i1905_registrar_config *r;
+	struct i1905_interface *iface;
+	char almacstr[18] = {0};
+	void *a, *aa;
+
+
+	blobmsg_add_string(bb, "version", self->version == I1905_VERSION_DOT_1 ?
+			   "1905.1" : "1905.1a");
+
+	hwaddr_ntoa(self->aladdr, almacstr);
+	blobmsg_add_string(bb, "ieee1905id", almacstr);
+	blobmsg_add_string(bb, "status", "TODO");
+
+	if (cfg->registrar) {
+		blobmsg_add_u8(bb, "registrar", true);
+		a = blobmsg_open_array(bb, "registrar_band");
+		if (!!(cfg->registrar & I1905_REGISTRAR_5G))
+			blobmsg_add_string(bb, "", "5GHz");
+
+		if (!!(cfg->registrar & I1905_REGISTRAR_2G))
+			blobmsg_add_string(bb, "", "2.4GHz");
+
+		if (!!(cfg->registrar & I1905_REGISTRAR_60G))
+			blobmsg_add_string(bb, "", "60GHz");
+
+		blobmsg_close_array(bb, a);
+	} else {
+		blobmsg_add_u8(bb, "registrar", false);
+	}
+
+	blobmsg_add_u32(bb, "num_interfaces", self->num_interface);
+
+	aa = blobmsg_open_array(bb, "interface");
+	list_for_each_entry(iface, &self->iflist, list) {
+		char ifmacstr[18] = {0};
+		struct i1905_vendor_info *v;
+		struct i1905_neighbor_interface *link;
+		void *aaa;
+
+		aaa = blobmsg_open_table(bb, "");
+		hwaddr_ntoa(iface->macaddr, ifmacstr);
+		blobmsg_add_string(bb, "macaddress", ifmacstr);
+		blobmsg_add_string(bb, "status", !!(iface->ifstatus & IFF_UP) ?
+				   "up" : "down");
+
+		blobmsg_add_string(bb, "media", media_type2str(iface->media));
+
+		if (self->version == I1905_VERSION_DOT_1A) {
+			blobmsg_add_string(bb, "genphy_oui", "TODO");
+			blobmsg_add_string(bb, "genphy_variant", "TODO");
+			blobmsg_add_string(bb, "genphy_url", "TODO");
+		}
+
+		blobmsg_add_string(bb, "power", !!(iface->ifstatus & IFF_UP) ?
+				   "on" : "off");	//FIXME
+
+		blobmsg_add_u32(bb, "num_vendor_properties", iface->num_vendor);
+		a = blobmsg_open_array(bb, "properties");
+		list_for_each_entry(v, &iface->vendorlist, list) {
+			blobmsg_add_string(bb, "oui", "TODO");
+			blobmsg_add_string(bb, "data", "TODO");
+		}
+		blobmsg_close_array(bb, a);
+
+		blobmsg_add_u32(bb, "num_links", 0);	//TODO
+
+		a = blobmsg_open_array(bb, "links");
+		list_for_each_entry(link, &iface->nbriflist, list) {
+			char peer_macstr[18] = {0};
+			char peer_almacstr[18] = {0};
+			struct i1905_device *rdev;
+			void *t, *tt;
+
+			t = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(link->macaddr, peer_macstr);
+			blobmsg_add_string(bb, "macaddress", peer_macstr);
+			hwaddr_ntoa(link->aladdr, peer_almacstr);
+			blobmsg_add_string(bb, "ieee1905id", peer_almacstr);
+
+			blobmsg_add_string(bb, "media", media_type2str(link->media));
+
+			rdev = i1905_dm_neighbor_lookup(iface, link->aladdr);
+			if (rdev && rdev->version == I1905_VERSION_DOT_1A) {
+				blobmsg_add_string(bb, "genphy_oui", "TODO");
+				blobmsg_add_string(bb, "genphy_variant", "TODO");
+				blobmsg_add_string(bb, "genphy_url", "TODO");
+			}
+
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_u8(bb, "has_bridge",
+				       link->metric.br_present ? true : false);
+
+			blobmsg_add_u32(bb, "tx_errors", link->metric.tx_errors);
+			blobmsg_add_u32(bb, "rx_errors", link->metric.rx_errors);
+			blobmsg_add_u32(bb, "tx_packets", link->metric.tx_packets);
+			blobmsg_add_u32(bb, "rx_packets", link->metric.rx_packets);
+
+			blobmsg_add_u32(bb, "max_macrate", link->metric.max_rate);
+			blobmsg_add_u32(bb, "max_phyrate", link->metric.max_phyrate);
+			blobmsg_add_u32(bb, "rssi", link->metric.rssi);
+			blobmsg_close_table(bb, tt);
+
+
+			blobmsg_close_table(bb, t);
+		}
+		blobmsg_close_array(bb, a);
+		blobmsg_close_table(bb, aaa);
+	}
+	blobmsg_close_array(bb, aa);
+
+
+	return 0;
+}
+
 int i1905_ubus_info(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -47,7 +200,7 @@ int i1905_ubus_info(struct ubus_context *ctx, struct ubus_object *obj,
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 
-	//i1905_dump_all(p, &bb);		//TODO
+	i1905_ubus_dump_info(p, &bb);
 
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
@@ -65,7 +218,7 @@ int i1905_ubus_neighbors(struct ubus_context *ctx, struct ubus_object *obj,
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 
-	//i1905_dump_neighbors(p, &bb);		//TODO
+	i1905_ubus_dump_neighbors(p, &bb);
 
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
@@ -201,7 +354,7 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 	struct i1905_device *rdev = NULL;
 	char almacstr[18] = {0};
 	struct blob_buf bb;
-	void *a;
+	void *a, *b;
 
 
 	memset(&bb, 0, sizeof(bb));
