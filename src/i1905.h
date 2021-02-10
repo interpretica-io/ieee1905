@@ -126,6 +126,9 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest);
 int i1905_send_topology_response(struct i1905_interface *iface, uint8_t *dest,
 				 uint16_t mid);
 
+
+int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest);
+
 int i1905_send_link_metric_response(struct i1905_interface *iface, uint8_t *dest,
 				    uint8_t *neighbor, uint8_t query_type,
 				    uint16_t mid);
@@ -143,6 +146,9 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 				    uint8_t *msg, uint16_t msglen,
 				    uint16_t mid, uint8_t *dest);
+
+
+int i1905_send_higherlayer_query(struct i1905_interface *pif, uint8_t *dest);
 
 int i1905_send_higherlayer_response(struct i1905_interface *pif, uint8_t *dest,
 				    uint16_t mid);

@@ -98,7 +98,12 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
-	return 0;
+	//TODO: conditionally send topology query
+	ret = i1905_send_topology_query(iface, aladdr_origin);
+	ret |= i1905_send_link_metric_query(iface, aladdr_origin);
+	ret |= i1905_send_higherlayer_query(iface, aladdr_origin);
+
+	return ret;
 }
 
 int i1905_handle_topology_notification(const char *ifname, uint8_t *from,

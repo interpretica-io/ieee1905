@@ -80,6 +80,19 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 
 	cmdu_free(frm);
 
+	//TODO: move following to i1905_send_cmdu()
+	if (ifpriv) {
+		uint16_t resp_type;
+
+		priv = (struct i1905_private *)ifpriv->i1905private;
+
+		resp_type = cmdu_expect_response(CMDU_TYPE_TOPOLOGY_QUERY);
+		if (resp_type != CMDU_TYPE_NONE) {
+			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
+					  2 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));
+		}
+	}
+
 	return 0;
 }
 
@@ -265,6 +278,75 @@ next_tlv:
 	}
 
 	cmdu_free(resp);
+
+	return 0;
+}
+
+int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest)
+{
+	struct i1905_interface_private *ifpriv = iface->priv;
+	struct cmdu_buff *frm = NULL;
+	struct i1905_private *priv;
+	struct tlv_linkmetric_query *lq;
+	uint16_t mid = 0;
+	struct tlv *t;
+	int ret = 0;
+
+
+	if (!dest)
+		return -1;
+
+
+	fprintf(stderr, "%s: Send LINK_METRIC_QUERY to " MACFMT "\n", __func__,
+		MAC2STR(dest));
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_QUERY, &mid);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t) {
+		cmdu_free(frm);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_LINK_METRIC_QUERY;
+	t->len = sizeof(*lq);
+	lq = (struct tlv_linkmetric_query *)t->data;
+	lq->nbr_type = LINKMETRIC_QUERY_NEIGHBOR_ALL;
+	lq->query_type = LINKMETRIC_QUERY_TYPE_BOTH;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(frm);
+		return -1;
+	}
+
+	cmdu_put_eom(frm);
+
+	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr,
+			      ETHERTYPE_1905, frm);
+	if (ret) {
+		fprintf(stderr, "Error sending TOPOLOGY QUERY\n");
+	}
+
+	cmdu_free(frm);
+
+	//TODO: move following to i1905_send_cmdu()
+	if (ifpriv) {
+		uint16_t resp_type;
+
+		priv = (struct i1905_private *)ifpriv->i1905private;
+
+		resp_type = cmdu_expect_response(CMDU_TYPE_LINK_METRIC_QUERY);
+		if (resp_type != CMDU_TYPE_NONE) {
+			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
+					  2 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));
+		}
+	}
 
 	return 0;
 }
@@ -861,6 +943,54 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 	cmdu_free(frm);
 
 	return ret;
+}
+
+int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
+{
+	struct i1905_interface_private *ifpriv = iface->priv;
+	struct cmdu_buff *frm = NULL;
+	struct i1905_private *priv;
+	uint16_t mid = 0;
+	int ret = 0;
+
+
+	if (!dest)
+		return -1;
+
+
+	fprintf(stderr, "%s: Send LINK_METRIC_QUERY to " MACFMT "\n", __func__,
+		MAC2STR(dest));
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_QUERY, &mid);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	cmdu_put_eom(frm);
+
+	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr,
+			      ETHERTYPE_1905, frm);
+	if (ret) {
+		fprintf(stderr, "Error sending TOPOLOGY QUERY\n");
+	}
+
+	cmdu_free(frm);
+
+	//TODO: move following to i1905_send_cmdu()
+	if (ifpriv) {
+		uint16_t resp_type;
+
+		priv = (struct i1905_private *)ifpriv->i1905private;
+
+		resp_type = cmdu_expect_response(CMDU_TYPE_HIGHER_LAYER_QUERY);
+		if (resp_type != CMDU_TYPE_NONE) {
+			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
+					  2 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));
+		}
+	}
+
+	return 0;
 }
 
 int i1905_send_higherlayer_response(struct i1905_interface *iface,
