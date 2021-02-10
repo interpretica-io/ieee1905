@@ -493,6 +493,18 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
+	if (freq->band >= IEEE80211_FREQUENCY_BAND_2_4_GHZ &&
+	    freq->band <= IEEE80211_FREQUENCY_BAND_60_GHZ) {
+
+		if (!hwaddr_is_zero(self->netregistrar[freq->band]) &&
+		    !hwaddr_equal(self->netregistrar[freq->band], from)) {
+			//TODO: notify another registrar or duplicate found
+		} else {
+			memcpy(self->netregistrar[freq->band], from, 6);
+		}
+	}
+
+
 	//TODO: ubus notify discovered registrar
 	//If this is in response to discover_registrar(), then set
 	//registrar_established.
@@ -518,7 +530,6 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 	return ret;
 }
-
 
 int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 				     struct cmdu_buff *rxf, void *priv,
