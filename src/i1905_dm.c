@@ -858,8 +858,6 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 
 	self->security.method = I1905_SECURITY_PBC;
 
-	INIT_LIST_HEAD(&self->reglist);
-
 	return 0;
 }
 

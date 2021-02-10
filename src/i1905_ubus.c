@@ -462,26 +462,20 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	blobmsg_close_table(bb, a);
 
 
-	aaa = blobmsg_open_array(bb, "network_registrars");
-	list_for_each_entry(reg, &self->reglist, list) {
+	a = blobmsg_open_table(bb, "network_registrars");
+	{
 		char macstr[18] = {0};
-		void *tt;
 
-		tt = blobmsg_open_table(bb, "");
+		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_2_4_GHZ], macstr);
+		blobmsg_add_string(bb, "registrar_2", macstr);
 
-		if (!!(reg->type & I1905_REGISTRAR_5G))
-			blobmsg_add_string(bb, "", "5GHz");
-		else if (!!(reg->type & I1905_REGISTRAR_2G))
-			blobmsg_add_string(bb, "", "2.4GHz");
-		else if (!!(reg->type & I1905_REGISTRAR_60G))
-			blobmsg_add_string(bb, "", "60GHz");
+		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_5_GHZ], macstr);
+		blobmsg_add_string(bb, "registrar_5", macstr);
 
-		hwaddr_ntoa(reg->macaddr, macstr);
-		blobmsg_add_string(bb, "macaddress", macstr);
-
-		blobmsg_close_table(bb, tt);
+		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_60_GHZ], macstr);
+		blobmsg_add_string(bb, "registrar_60", macstr);
 	}
-	blobmsg_close_array(bb, aaa);
+	blobmsg_close_table(bb, a);
 
 	return 0;
 }

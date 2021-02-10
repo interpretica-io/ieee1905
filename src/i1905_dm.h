@@ -327,7 +327,7 @@ struct i1905_selfdevice {
 	struct i1905_topology topology;
 
 	struct i1905_security security;
-	struct list_head reglist;	/* list of i1905_registrar in network */
+	uint8_t netregistrar[3][6];	/* macaddress of network registrars */
 };
 
 
