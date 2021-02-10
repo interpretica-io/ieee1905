@@ -209,7 +209,7 @@ struct i1905_interface {
 	//uint32_t num_links;
 	//struct list_head iflinklist;	/* i1905_iflink (or i1905_neighbor_interface) */
 
-
+	uint32_t num_neighbor_non1905;
 	struct list_head non1905_nbrlist; // XXX: moved from device due to TLV
 	struct list_head nbriflist;       /* list of i1905_neighbor_interface */
 

@@ -240,10 +240,12 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 		rif->device = rdev;
 		rif->priv = NULL;
 		list_add_tail(&rif->list, &rdev->iflist);
+		rdev->num_interface++;
 	}
 
 	/* XXX: replace old non-1905 nbrlist with this one */
 	list_flush(&rif->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
+	rif->num_neighbor_non1905 = 0;
 
 	for (j = 0; j < non1905_nbr->num_non1905_nbrs; j++) {
 		struct i1905_net_non1905_neighbor *rdev_xnbr = NULL;
@@ -252,6 +254,7 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 		if (rdev_xnbr) {
 			memcpy(rdev_xnbr->macaddr, non1905_nbr->non1905_nbr[j].macaddr, 6);
 			list_add_tail(&rdev_xnbr->list, &rif->non1905_nbrlist);
+			rif->num_neighbor_non1905++;
 		}
 	}
 
@@ -280,6 +283,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 		rif->device = rdev;
 		rif->priv = NULL;
 		list_add_tail(&rif->list, &rdev->iflist);
+		rdev->num_interface++;
 	}
 
 	/* XXX: quickest way is to replace old nbrlist with this one */
@@ -317,6 +321,7 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 
 	/* replace old brlist with this one */
 	list_flush(&rdev->brlist, struct i1905_bridge_tuple, list);
+	rdev->num_brtuple = 0;
 
 #if 0
 	list_for_each_entry_safe(bp, tmp, &rdev->brlist, list) {
@@ -344,6 +349,7 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 		br->num_macs = num_macaddrs;
 		memcpy(br->macaddrs, brcaps->tuple[i].addr, 6 * num_macaddrs);
 		list_add_tail(&br->list, &rdev->brlist);
+		rdev->num_brtuple++;
 	}
 
 	return 0;
@@ -384,6 +390,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 			}
 
 			list_add_tail(&rif->list, &rdev->iflist);
+			rdev->num_interface++;
 		} else {
 			memcpy(rif->aladdr, rdev->aladdr, 6);
 			rif->media = buf_get_be16((uint8_t *)&tif->mediatype);
@@ -448,6 +455,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		rif->device = rdev;
 		rif->priv = NULL;
 		list_add_tail(&rif->list, &rdev->iflist);
+		rdev->num_interface++;
 	}
 
 	/* XXX: quickest way is to replace old nbrlist with this one */
@@ -565,6 +573,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 
 
 	list_flush(&rdev->ipv4list, struct i1905_ipv4, list);
+	rdev->num_ipv4 = 0;
 
 	for (i = 0; i < ip->num_interfaces; i++) {
 		if (!hwaddr_equal(rdev->aladdr, ip->interface[i].macaddr)) {
@@ -583,6 +592,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 				rif->device = rdev;
 				rif->priv = NULL;
 				list_add_tail(&rif->list, &rdev->iflist);
+				rdev->num_interface++;
 			}
 			//XXX: store ipaddress per interface?
 		}
@@ -601,6 +611,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 			memcpy(&ip4->dhcpserver, ip->interface[i].ipv4[j].dhcpserver,
 			       sizeof(struct in_addr));
 			list_add_tail(&ip4->list, &rdev->ipv4list);
+			rdev->num_ipv4++;
 		}
 	}
 
@@ -615,6 +626,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 
 
 	list_flush(&rdev->ipv6list, struct i1905_ipv6, list);
+	rdev->num_ipv6 = 0;
 
 	for (i = 0; i < ip->num_interfaces; i++) {
 		if (!hwaddr_equal(rdev->aladdr, ip->interface[i].macaddr)) {
@@ -633,6 +645,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 				rif->device = rdev;
 				rif->priv = NULL;
 				list_add_tail(&rif->list, &rdev->iflist);
+				rdev->num_interface++;
 			}
 			//XXX: store ipaddress per interface?
 		}
@@ -652,6 +665,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 			memcpy(&ip6->origin, ip->interface[i].ipv6[j].origin,
 			       sizeof(struct in6_addr));
 			list_add_tail(&ip6->list, &rdev->ipv6list);
+			rdev->num_ipv6++;
 		}
 	}
 
@@ -738,6 +752,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 		memcpy(rdev->aladdr, aladdr, 6);
 		list_add_tail(&rdev->list, &self->topology.devlist);
+		self->topology.num_devices++;
 		fprintf(stderr, "%s: New neighbor " MACFMT " discovered.\n",
 			__func__, MAC2STR(aladdr));
 	}
@@ -768,6 +783,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		rif->priv = NULL;
 
 		list_add_tail(&rif->list, &rdev->iflist);
+		rdev->num_interface++;
 
 		/* add this macaddr as if_peer if not already done */
 		if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
@@ -810,6 +826,7 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 
 		memcpy(rdev->aladdr, aladdr, 6);
 		list_add_tail(&rdev->list, &self->topology.devlist);
+		self->topology.num_devices++;
 	}
 
 	//TODO: update timestamp of rdev

@@ -366,18 +366,25 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_close_array(bb, aaa);
 
 
-#if 0
 		aaa = blobmsg_open_array(bb, "non1905_neighbors");
-		list_for_each_entry(non, &nbr->non1905_nbrlist, list) {
-			char non_macstr[18] = {0};
+		list_for_each_entry(rif, &nbr->iflist, list) {
+			char rif_macstr[18] = {0};
 
-			tt = blobmsg_open_table(bb, "");
-			hwaddr_ntoa(non->macaddr, non_macstr);
-			blobmsg_add_string(bb, "macaddress", non_macstr);
-			blobmsg_close_table(bb, tt);
+			aaaa = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(rif->macaddr, rif_macstr);
+			blobmsg_add_string(bb, "interface_macaddress", rif_macstr);
+
+			tt = blobmsg_open_array(bb, "neighbors");
+			list_for_each_entry(non, &rif->non1905_nbrlist, list) {
+				char non_macstr[18] = {0};
+
+				hwaddr_ntoa(non->macaddr, non_macstr);
+				blobmsg_add_string(bb, "macaddress", non_macstr);
+			}
+			blobmsg_close_array(bb, tt);
+			blobmsg_close_table(bb, aaaa);
 		}
 		blobmsg_close_array(bb, aaa);
-#endif
 
 #if 0	//TODO
 		aaa = blobmsg_open_array(bb, "l2_neighbors");
@@ -391,7 +398,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_close_array(bb, aaa);
 #endif
 
-#if 1
 		aaa = blobmsg_open_array(bb, "ieee1905_neighbors");
 		list_for_each_entry(nbrnbr, &nbr->nbrlist, list) {
 			struct i1905_net_neighbor_metric *met;
@@ -449,7 +455,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, aaa);
-#endif
 
 		blobmsg_close_table(bb, t);
 	}
@@ -457,7 +462,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	blobmsg_close_table(bb, a);
 
 
-#if 0
 	aaa = blobmsg_open_array(bb, "network_registrars");
 	list_for_each_entry(reg, &self->reglist, list) {
 		char macstr[18] = {0};
@@ -478,7 +482,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_close_table(bb, tt);
 	}
 	blobmsg_close_array(bb, aaa);
-#endif
 
 	return 0;
 }
