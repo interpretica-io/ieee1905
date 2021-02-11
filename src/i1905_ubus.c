@@ -566,8 +566,12 @@ int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
 
 	if (!strcmp(action, "renew"))
 		ret = i1905_apconfig_renew(p, band);
-	else if (action[0] == '\0' || !strcmp(action, "search"))
+	else if (!strcmp(action, "search"))
 		ret = i1905_apconfig_request(p, band);
+	else {
+		p->start_apconfig = 1;
+		ret = i1905_apconfig_request(p, band);
+	}
 
 	return ret;
 }

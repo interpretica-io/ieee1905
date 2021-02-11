@@ -103,6 +103,9 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	ret |= i1905_send_link_metric_query(iface, aladdr_origin);
 	ret |= i1905_send_higherlayer_query(iface, aladdr_origin);
 
+	ret |= i1905_send_ap_autoconfig_search(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ);
+	ret |= i1905_send_ap_autoconfig_search(priv, IEEE80211_FREQUENCY_BAND_5_GHZ);
+
 	return ret;
 }
 
@@ -504,6 +507,10 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		}
 	}
 
+	/* return from here if apconfig is not requested */
+	if (priv && ((struct i1905_private *)priv)->start_apconfig != 1)
+		return 0;
+
 
 	//TODO: ubus notify discovered registrar
 	//If this is in response to discover_registrar(), then set
@@ -527,6 +534,8 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 			}
 		}
 	}
+
+	((struct i1905_private *)priv)->start_apconfig = 0;
 
 	return ret;
 }

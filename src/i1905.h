@@ -25,6 +25,8 @@ struct i1905_private {
 	int al_ifindex;
 	char al_ifname[16];
 
+	int start_apconfig;
+
 	struct ubus_context *ctx;
 	struct ubus_object obj;
 	struct ubus_object objext;
