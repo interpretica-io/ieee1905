@@ -224,6 +224,7 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 	struct tlv_non1905_neighbor *non1905_nbr =
 				(struct tlv_non1905_neighbor *)t->data;
 	struct i1905_interface *rif;
+	int num;
 	int j;
 
 
@@ -245,9 +246,12 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 
 	/* XXX: replace old non-1905 nbrlist with this one */
 	list_flush(&rif->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
+	rdev->num_neighbor_non1905 -= rif->num_neighbor_non1905;
 	rif->num_neighbor_non1905 = 0;
 
-	for (j = 0; j < non1905_nbr->num_non1905_nbrs; j++) {
+	num = (tlv_length(t) - 6) / 6;
+
+	for (j = 0; j < num; j++) {
 		struct i1905_net_non1905_neighbor *rdev_xnbr = NULL;
 
 		rdev_xnbr = i1905_dm_neighbor_non1905_nbr_create();
@@ -255,6 +259,7 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 			memcpy(rdev_xnbr->macaddr, non1905_nbr->non1905_nbr[j].macaddr, 6);
 			list_add_tail(&rdev_xnbr->list, &rif->non1905_nbrlist);
 			rif->num_neighbor_non1905++;
+			rdev->num_neighbor_non1905++;
 		}
 	}
 

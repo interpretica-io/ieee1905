@@ -195,7 +195,6 @@ struct non1905_neighbor {
 /* TLV: non-1905 neighbor devices */
 struct tlv_non1905_neighbor {
 	uint8_t local_macaddr[6];
-	uint8_t num_non1905_nbrs;
 	struct non1905_neighbor non1905_nbr[];
 } __attribute__((packed));
 

@@ -958,7 +958,7 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 		return -1;
 
 
-	fprintf(stderr, "%s: Send LINK_METRIC_QUERY to " MACFMT "\n", __func__,
+	fprintf(stderr, "%s: Send HIGHER_LAYER_QUERY to " MACFMT "\n", __func__,
 		MAC2STR(dest));
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_QUERY, &mid);
