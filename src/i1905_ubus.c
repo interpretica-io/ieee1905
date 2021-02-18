@@ -118,10 +118,22 @@ static const char *role_type2str(uint8_t r)
 	return "Unknown";
 }
 
-
 static int i1905_ubus_dump_neighbors(struct i1905_private *priv, struct blob_buf *bb)
 {
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_device *nbr;
+	void *a;
 
+
+	a = blobmsg_open_array(bb, "neighbors");
+	list_for_each_entry(nbr, &self->topology.devlist, list) {
+		char nbr_almacstr[18] = {0};
+
+		hwaddr_ntoa(nbr->aladdr, nbr_almacstr);
+		blobmsg_add_string(bb, "", nbr_almacstr);
+
+	}
+	blobmsg_close_array(bb, a);
 
 	return 0;
 }
@@ -130,11 +142,11 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct i1905_config *cfg = &priv->cfg;
-	struct i1905_registrar_config *r;
+	//struct i1905_registrar_config *r;
 	struct i1905_interface *iface;
 	struct i1905_vendor_info *ven;
 	struct i1905_bridge_tuple *br;
-	struct i1905_registrar *reg;
+	//struct i1905_registrar *reg;
 	struct i1905_interface *rif;
 	struct i1905_device *nbr;
 	void *a, *aa, *aaa, *aaaa;
@@ -580,7 +592,7 @@ int i1905_ubus_refresh(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
-	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	//struct i1905_private *p = container_of(obj, struct i1905_private, obj);
 	int ret = 0;
 
 	//ret = i1905_refresh(p);		//TODO
@@ -616,7 +628,7 @@ int i1905_ubus_status(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
-	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	//struct i1905_private *p = container_of(obj, struct i1905_private, obj);
 	int ret = 0;
 
 	//ret = i1905_get_status(p);	// TODO
@@ -628,8 +640,8 @@ int i1905_ubus_iface_status(struct ubus_context *ctx, struct ubus_object *obj,
 			    struct ubus_request_data *req, const char *method,
 			    struct blob_attr *msg)
 {
-	struct i1905_interface_private *ifp =
-			container_of(obj, struct i1905_interface_private, obj);
+	//struct i1905_interface_private *ifp =
+	//		container_of(obj, struct i1905_interface_private, obj);
 	int ret = 0;
 
 	//ret = i1905_get_interface_status(ifp);	// TODO
@@ -870,7 +882,7 @@ int i1905_ubus_extension_cmd(struct ubus_context *ctx, struct ubus_object *obj,
 	struct blob_attr *tb[NUM_I1905_EXT_POLICY];
 	int ret = UBUS_STATUS_INVALID_ARGUMENT;
 	char extname[64] = { 0 };
-	char cmd[64] = { 0 };
+
 
 	blobmsg_parse(extension_policy, NUM_I1905_EXT_POLICY, tb,
 			blob_data(msg), blob_len(msg));

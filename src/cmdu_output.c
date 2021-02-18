@@ -536,6 +536,61 @@ out_send:
 	return ret;
 }
 
+int i1905_send_topology_notification(struct i1905_private *priv, uint8_t *nbr_aladdr)
+{
+	struct i1905_selfdevice *self;
+	struct cmdu_buff *frm = NULL;
+	uint16_t mid = 0;
+	struct tlv *t;
+	int ret = 0;
+
+
+	if (!priv)
+		return -1;
+
+
+	self = &priv->dm.self;
+
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_NOTIFICATION, &mid);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	CMDU_SET_RELAY_MCAST(frm->cdata);
+
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t) {
+		cmdu_free(frm);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+	t->len = 6;
+	memcpy(t->data, nbr_aladdr, 6);
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(frm);
+		return -1;
+	}
+
+	cmdu_put_eom(frm);
+
+	ret = i1905_send_cmdu_relay_mcast(priv, NULL, MCAST_1905, self->aladdr,
+					  ETHERTYPE_1905, frm);
+	if (ret) {
+		fprintf(stderr, "Error sending TOPOLOGY_NOTIFICATION\n");
+	}
+
+	cmdu_free(frm);
+
+	return 0;
+}
+
 int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband)
 {
 	struct i1905_selfdevice *self;

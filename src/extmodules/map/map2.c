@@ -106,8 +106,7 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 {
 	struct map_private *p = (struct map_private *)priv;
 	uint16_t type;
-	int ret;
-	int i;
+	//int i;
 
 
 	if (!frm)
@@ -136,7 +135,7 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 
 void timer_cb(atimer_t *t)
 {
-	struct map_private *p = container_of(t, struct map_private, t);
+	//struct map_private *p = container_of(t, struct map_private, t);
 
 	fprintf(stderr, "--- heartbeat ---\n");
 	timer_set(t, 1000);

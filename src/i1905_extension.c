@@ -107,7 +107,7 @@ struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 	if (p->init)
 		p->init(&p->priv, priv->ctx);
 
-	fprintf(stderr, "Loaded extension %s (priv = 0x%x)\n", name, p->priv);
+	fprintf(stderr, "Loaded extension %s (priv = 0x%p)\n", name, p->priv);
 
 	return p;
 }

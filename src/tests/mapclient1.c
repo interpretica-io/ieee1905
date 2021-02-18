@@ -117,8 +117,8 @@ static int mapclient_handle_cmdu_notification(struct blob_attr *msg)
 	char ifname[16] = {0};
 	uint8_t origin[6] = {0};
 	char origin_str[18] = {0};
+	int ret = 0;
 	int idx;
-	int ret;
 
 
 	blobmsg_parse(attr, 5, tb, blob_data(msg), blob_len(msg));
@@ -161,7 +161,7 @@ static int mapclient_handle_cmdu_notification(struct blob_attr *msg)
 	if (data)
 		free(data);
 
-	return 0;
+	return ret;
 }
 
 static int mapclient_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,

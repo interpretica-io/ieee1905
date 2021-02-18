@@ -103,6 +103,7 @@ extern uint8_t MCAST_LLDP[];
 #define IEEE80211_FREQUENCY_BAND_60_GHZ            (0x02)
 #define IEEE80211_FREQUENCY_BAND_UNKNOWN           (0xff)
 
+#define IEEE80211_FREQUENCY_BAND_NUM                3
 
 /* IEEE80211 roles */
 #define IEEE80211_ROLE_REGISTRAR                   (0x00)

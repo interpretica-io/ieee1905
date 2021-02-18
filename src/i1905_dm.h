@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <time.h>
 
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -260,10 +261,13 @@ struct i1905_bridge_tuple {
 	struct list_head list;
 };
 
+struct i1905_selfdevice;
+
 /* represents another 1905 device in the network */
 struct i1905_device {
-	uint32_t tsp;
-	bool changed;			/* flag topo change notification */
+	time_t tsp;
+	atimer_t agetimer;
+	//bool changed;			/* flag topo change notification */
 	bool enabled;
 	uint8_t aladdr[6];		/* AL macaddress */
 	enum i1905_version version;
@@ -293,8 +297,9 @@ struct i1905_device {
 	struct list_head brlist;	/* list of i1905_bridge_tuple */
 
 	struct i1905_security security;
-	struct list_head reglist;	/* list of i1905_registrar in network */
+	//struct list_head reglist;	/* list of i1905_registrar in network */
 
+	struct i1905_selfdevice *dev;
 	struct list_head list;
 };
 

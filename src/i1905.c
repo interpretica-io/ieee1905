@@ -561,10 +561,8 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
 		fprintf(stderr, "%s: failed!!!!!!!\n", __func__);
-		return -1;
+		goto out;
 	}
-
-	cmdu_free(frm);
 
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
@@ -573,7 +571,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 				  CMDU_DEFAULT_TIMEOUT, NULL);
 	}
 
-	return 0;
+out:
+	cmdu_free(frm);
+	return ret;
 }
 
 
@@ -1129,7 +1129,7 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 
 		/* prepare and append TLVs */
 
-		/* XXX: lldp tlvs are not compatible with 1905's.
+		/* lldp tlvs are not compatible with 1905's.
 		 * So, the same struct tlv cannot be used here.
 		 */
 		lldpbuf = calloc(1, 256 * sizeof(uint8_t));

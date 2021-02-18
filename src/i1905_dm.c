@@ -37,6 +37,23 @@
 #include "lldp_tlvs.h"
 
 
+static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
+{
+	struct i1905_device *rdev = container_of(t, struct i1905_device, agetimer);
+	struct i1905_selfdevice *dev = rdev->dev;
+	int i;
+
+	list_del(&rdev->list);
+
+	/* clear netregistrar */
+	for (i = 0; i < IEEE80211_FREQUENCY_BAND_NUM; i++) {
+		if (hwaddr_equal(dev->netregistrar[i], rdev->aladdr))
+			memset(dev->netregistrar[i], 0, 6);
+	}
+
+	fprintf(stderr, "TODO: FREE device " MACFMT "\n", MAC2STR(rdev->aladdr));
+}
+
 struct i1905_bridge_tuple *i1905_dm_neighbor_brtuple_create(int num_macaddr)
 {
 	struct i1905_bridge_tuple *br;
@@ -169,7 +186,10 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	INIT_LIST_HEAD(&rdev->nbrlist);
 	INIT_LIST_HEAD(&rdev->l2_nbrlist);
 	INIT_LIST_HEAD(&rdev->brlist);
-	INIT_LIST_HEAD(&rdev->reglist);
+	//INIT_LIST_HEAD(&rdev->reglist);
+
+	timer_init(&rdev->agetimer, i1905_dm_neighbor_agetimer_cb);
+	timer_set(&rdev->agetimer, 70000);	/* 70s */
 
 	return rdev;
 }
@@ -210,10 +230,11 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	struct i1905_device *rdev = NULL;
 
 	//TODO: improve lookup
-
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
-		if (hwaddr_equal(rdev->aladdr, aladdr))
+		if (hwaddr_equal(rdev->aladdr, aladdr)) {
+			timer_set(&rdev->agetimer, 70000); /* reset ageout */
 			return rdev;
+		}
 	}
 
 	return NULL;
@@ -742,11 +763,6 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 
 
-	/* This function looksup neighbor device in DM.
-	 * If present, then updates tsp.
-	 * Moreover, if last-updated-tsp = 0 or > 10s, sends topo query.
-	 */
-
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
 		rdev = i1905_dm_neighbor_create();
@@ -758,11 +774,12 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		memcpy(rdev->aladdr, aladdr, 6);
 		list_add_tail(&rdev->list, &self->topology.devlist);
 		self->topology.num_devices++;
+		rdev->dev = self;
 		fprintf(stderr, "%s: New neighbor " MACFMT " discovered.\n",
 			__func__, MAC2STR(aladdr));
 	}
 
-	//TODO: update timestamp of rdev
+	rdev->tsp = time(NULL);
 
 	/* record macaddr of origin interface if not already done */
 	if (macaddr /* && !hwaddr_equal(aladdr, macaddr) */) {	// FIXME
@@ -815,10 +832,6 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 	struct i1905_device *rdev = NULL;
 
 
-	/* This function looksup neighbor device in DM.
-	 * If present, then updates tsp and flag 'changed'.
-	 * Moreover, it sends topo query to know what changed.
-	 */
 
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
@@ -832,10 +845,11 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 		memcpy(rdev->aladdr, aladdr, 6);
 		list_add_tail(&rdev->list, &self->topology.devlist);
 		self->topology.num_devices++;
+		rdev->dev = self;
 	}
 
-	//TODO: update timestamp of rdev
-	rdev->changed = true;
+	//rdev->changed = true;
+	rdev->tsp = time(NULL);
 
 	return 0;
 }

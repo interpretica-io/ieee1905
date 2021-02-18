@@ -170,7 +170,6 @@ static int map_register_module(struct ubus_context *ctx,
 	struct blob_buf bb;
 	uint32_t oid;
 	int datalen;
-	int ret;
 
 
 
@@ -227,7 +226,7 @@ int map_create_notify_object(void *priv)
 	int ret;
 
 
-	fprintf(stderr, "map_private = 0x%x\n", p);
+	fprintf(stderr, "map_private = 0x%p\n", p);
 	obj = &p->obj_notify;
 	memset(obj, 0, sizeof(*obj));
 	obj->subscribe_cb = map_subscribe_cb;

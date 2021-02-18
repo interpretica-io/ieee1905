@@ -152,8 +152,10 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 			__func__, MAC2STR(aladdr_origin));
 	}
 
-	/* query what changed? */
+	/* query what changed */
 	ret = i1905_send_topology_query(iface, aladdr_origin);
+
+	//TODO: relay mcast
 
 	return ret;
 }
@@ -502,8 +504,13 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		if (!hwaddr_is_zero(self->netregistrar[freq->band]) &&
 		    !hwaddr_equal(self->netregistrar[freq->band], from)) {
 			//TODO: notify another registrar or duplicate found
+			fprintf(stderr, "WARN! Multiple registrars for band = %d detected!\n",
+				freq->band);
 		} else {
 			memcpy(self->netregistrar[freq->band], from, 6);
+			//TODO: ubus notify discovered registrar
+			fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
+				freq->band);
 		}
 	}
 
@@ -512,11 +519,7 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		return 0;
 
 
-	//TODO: ubus notify discovered registrar
-	//If this is in response to discover_registrar(), then set
-	//registrar_established.
-	//Else, send WSC-M1 for each unconfigured i1905 WiFi radios
-	fprintf(stderr, "%s:%d: egress-ifname = %s\n", __func__, __LINE__, ifname);
+	/* Send WSC-M1 for each unconfigured 1905 WiFi radios */
 	list_for_each_entry(ifs, &self->iflist, list) {
 		if (IS_MEDIA_WIFI_2GHZ(ifs->media) && freq->band != IEEE80211_FREQUENCY_BAND_2_4_GHZ)
 			continue;
