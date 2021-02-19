@@ -536,7 +536,7 @@ out_send:
 	return ret;
 }
 
-int i1905_send_topology_notification(struct i1905_private *priv, uint8_t *nbr_aladdr)
+int i1905_send_topology_notification(struct i1905_private *priv)
 {
 	struct i1905_selfdevice *self;
 	struct cmdu_buff *frm = NULL;
@@ -569,7 +569,7 @@ int i1905_send_topology_notification(struct i1905_private *priv, uint8_t *nbr_al
 
 	t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
 	t->len = 6;
-	memcpy(t->data, nbr_aladdr, 6);
+	memcpy(t->data, self->aladdr, 6);
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {

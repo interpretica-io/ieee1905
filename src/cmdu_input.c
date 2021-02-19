@@ -152,10 +152,14 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 			__func__, MAC2STR(aladdr_origin));
 	}
 
+	/* relay mcast the change notification */
+	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, iface->aladdr,
+					  ETHERTYPE_1905, rxf);
+	if (ret)
+		fprintf(stderr, "Error sending relaying TOPOLOGY_CHANGE\n");
+
 	/* query what changed */
 	ret = i1905_send_topology_query(iface, aladdr_origin);
-
-	//TODO: relay mcast
 
 	return ret;
 }
@@ -437,9 +441,12 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	}
 
 	if (i1905_has_registrar(priv, freq->band)) {
+		fprintf(stderr, "%s: sending autoconfig response for band = %d\n",
+			__func__, freq->band);
 		ret = i1905_send_ap_autoconfig_response(iface, aladdr_origin,
 							freq->band,
 							cmdu_get_mid(rxf));
+		return ret;
 	}
 
 	/* relay mcast the received cmdu */
@@ -977,8 +984,8 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	mid = buf_get_be16((uint8_t *)&rxf->cdata->hdr.mid);
 	src = rxf->head + 6;
 
-	fprintf(stderr, "%s: from src " MACFMT ", type = %hu\n",
-			__func__, MAC2STR(src), type);
+	fprintf(stderr, "%s: from src " MACFMT ", type = %s\n",
+			__func__, MAC2STR(src), cmdu_type2str(type));
 
 
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);
