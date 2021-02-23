@@ -762,15 +762,6 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 		uint16_t mid = 0;
 
 
-		/*
-		if (!strncmp(iface->ifname, ifs->ifname, 16) &&
-				!memcmp(iface->macaddr, ifs->macaddr, 6)) {
-
-			//continue;	//TODO: revisit
-		}
-		*/
-
-
 		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, &mid);
 		if (!frm) {
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);

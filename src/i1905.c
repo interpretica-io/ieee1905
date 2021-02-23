@@ -267,11 +267,6 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 			}
 		}
 
-		/* get bssid */
-		ret = wifi_get_bssid(ifname, wifi->bssid);
-		if (ret)
-			fprintf(stderr, "error wifi_get_bssid()\n");
-
 		/* get role/mode */
 		ret = wifi_get_mode(ifname, &mode);
 		if (!ret) {
@@ -282,6 +277,15 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 			else
 				wifi->role = IEEE80211_ROLE_UNKNOWN;
 		}
+
+		/* get bssid */
+		ret = wifi_get_bssid(ifname, wifi->bssid);
+		if (ret)
+			fprintf(stderr, "error wifi_get_bssid()\n");
+
+		if (wifi->role == IEEE80211_ROLE_AP ||
+		    (wifi->role == IEEE80211_ROLE_STA && !hwaddr_is_zero(wifi->bssid)))
+			n->authenticated = true;
 
 		/* get ap bandwidth */
 		ret = wifi_get_bandwidth(ifname, &bw);
@@ -1185,29 +1189,14 @@ int i1905_apconfig_request(void *priv, uint8_t band)
 		return -EINVAL;
 	}
 
+	if (!forall_radios) {
 #if 0
-	if (ifname && ifname[0] != '\0') {
-		iface = i1905_lookup_interface(p, ifname);
-		if (!iface || (iface && !IS_MEDIA_WIFI(iface->media))) {
-			fprintf(stderr, "%s: Not a i1905 WiFi interface\n", ifname);
+		if (i1905_has_registrar(p, freqband) && p->start_apconfig == 1) {
+			fprintf(stderr, "Self is registrar on band %d\n", band);
+			p->start_apconfig = 0;
 			return -EINVAL;
 		}
-	}
-
-	if (iface && !forall_radios) {
-		if (IS_MEDIA_WIFI_2GHZ(iface->media) && freqband != IEEE80211_FREQUENCY_BAND_2_4_GHZ)
-			return -EINVAL;
-
-		if (IS_MEDIA_WIFI_5GHZ(iface->media) && freqband != IEEE80211_FREQUENCY_BAND_5_GHZ)
-			return -EINVAL;
-
-		return i1905_send_ap_autoconfig_search(iface->priv, freqband);
-	}
 #endif
-
-	if (!forall_radios) {
-		//if (!i1905_has_registrar(priv, freqband))
-		//	return -EINVAL;
 
 		return i1905_send_ap_autoconfig_search(priv, freqband);
 	}
@@ -1215,18 +1204,6 @@ int i1905_apconfig_request(void *priv, uint8_t band)
 	/* for all wifi bands */
 	for (i = 0; i < ARRAY_SIZE(bands); i++)
 		ret |= i1905_send_ap_autoconfig_search(priv, freqband);
-
-#if 0
-	list_for_each_entry(iface, &p->dm.self.iflist, list) {
-		if (!IS_MEDIA_WIFI(iface->media))
-			continue;
-
-		// FIXME: IS_MEDIA_WIFI_5/2GHZ()...
-		//if (freqband != IEEE80211_FREQUENCY_BAND_UNKNOWN && freqband != iface->media)
-		//	continue;
-		ret |= i1905_send_ap_autoconfig_search(iface->priv, freqband);
-	}
-#endif
 
 	return ret;
 }
