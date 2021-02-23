@@ -123,6 +123,10 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf);
 
 
+int i1905_send_bridge_discovery(struct i1905_interface *iface);
+
+int i1905_send_topology_discovery(struct i1905_interface *iface);
+
 int i1905_send_topology_notification(struct i1905_private *priv);
 
 int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest);
