@@ -152,7 +152,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		const char *val = tb[I1905_AP_ENCRYPTION]->v.string;
 
 		if (strstr(val, "psk2")) {
-			ap->encryption = 0x4;	//FIXME
+			ap->encryption = 0x0020;  /* WPS_AUTH_WPA2PSK */
 		} else {
 			free(ap);
 			fprintf(stderr, "Unsupported ap encryption in config\n");
