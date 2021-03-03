@@ -806,16 +806,119 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 				  struct cmdu_buff *rxf, void *priv,
 				  void *cookie)
 {
-	//TODO
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[2][16];
+	uint8_t aladdr_origin[6] = {0};
+	struct tlv_pbc_notification *pbc;
+	struct i1905_selfdevice *self;
+	struct i1905_interface *iface, *ifs;
+	bool has_wifi_info = false;
+	int ret;
+	int i;
+
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+
+	if (!tv[0][0] || !tv[1][0])
+		return -1;
+
+
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	if (hwaddr_is_zero(aladdr_origin)) {
+		fprintf(stderr,
+			"%s: Discard PBC event from aladdr = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	pbc = (struct tlv_pbc_notification *)tv[1][0]->data;
+	for (i = 0; i < pbc->num_media; i++) {
+		if (IS_MEDIA_WIFI(pbc->media[i].type)) {
+			has_wifi_info = true;
+			break;
+		}
+	}
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (!iface) {
+		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		return -1;
+	}
+
+	self = (struct i1905_selfdevice *)iface->device;
+
+	list_for_each_entry(ifs, &self->iflist, list) {
+		//TODO: power up interface if down
+	}
+
+	list_for_each_entry(ifs, &self->iflist, list) {
+		if (strncmp(ifs->ifname, ifname, 16) && ifs->authenticated) {
+			/* relay the notification */
+			ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+					      ETHERTYPE_1905, rxf);
+		}
+
+		if (!ifs->pbc_supported)
+			continue;
+
+		if (IS_MEDIA_WIFI(ifs->media)) {
+			struct ieee80211_info *wifi =
+				(struct ieee80211_info *)ifs->mediainfo;
+
+			if (wifi->role != IEEE80211_ROLE_AP)
+				continue;
+
+			if (wifi->role == IEEE80211_ROLE_AP && !ifs->is_registrar)
+				continue;
+
+			if (has_wifi_info)
+				continue;
+		}
+
+		//TODO: platform_start_pbc(ifs->ifname);
+	}
+
 	return 0;
 }
-
 
 int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 				       struct cmdu_buff *rxf, void *priv,
 				       void *cookie)
 {
-	//TODO
+	struct tlv_policy a_policy[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION, .present = TLV_PRESENT_ONE },
+	};
+	struct tlv *tv[2][16];
+	uint8_t aladdr_origin[6] = {0};
+	struct tlv_pbc_join_notification *join;
+	struct i1905_selfdevice *self;
+	struct i1905_interface *ifs;
+
+
+	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+
+	if (!tv[0][0] || !tv[1][0])
+		return -1;
+
+
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	if (hwaddr_is_zero(aladdr_origin)) {
+		fprintf(stderr,
+			"%s: Discard PBC event from aladdr = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	join = (struct tlv_pbc_join_notification *)tv[1][0]->data;
+
+	//TODO TODO
+
 	return 0;
 }
 
