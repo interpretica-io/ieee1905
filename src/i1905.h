@@ -25,6 +25,7 @@ struct i1905_private {
 	int al_ifindex;
 	char al_ifname[16];
 
+	bool paused;
 	int start_apconfig;
 
 	struct ubus_context *ctx;
@@ -161,6 +162,12 @@ int i1905_send_higherlayer_query(struct i1905_interface *pif, uint8_t *dest);
 int i1905_send_higherlayer_response(struct i1905_interface *pif, uint8_t *dest,
 				    uint16_t mid);
 
+int i1905_send_pbc_event_notification(struct i1905_private *priv,
+				      uint8_t num_media, uint16_t media_type[],
+				      void *media_info[]);
+
+int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macaddr,
+				     uint8_t *new_macaddr);
 
 int extmodule_maybe_process_cmdu(struct list_head *extensions,
 				 struct cmdu_buff *rxf);

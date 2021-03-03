@@ -1395,3 +1395,172 @@ int i1905_send_higherlayer_response(struct i1905_interface *iface,
 	return ret;
 }
 
+int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_media,
+				      uint16_t type[], void *info[])
+{
+	struct i1905_selfdevice *self;
+	struct i1905_interface *ifs;
+
+
+	if (!priv)
+		return -1;
+
+	self = &priv->dm.self;
+	list_for_each_entry(ifs, &self->iflist, list) {
+		struct cmdu_buff *frm = NULL;
+		struct tlv_pbc_notification *pbc;
+		struct tlv *t;
+		int ret = 0;
+		uint16_t mid = 0;
+		int i;
+
+
+		frm = cmdu_alloc_simple(CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION, &mid);
+		if (!frm) {
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		CMDU_SET_RELAY_MCAST(frm->cdata);
+
+
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
+
+		t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+		t->len = 6;
+		memcpy(t->data, ifs->aladdr, 6);
+
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			return -1;
+		}
+
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
+
+		t->type = TLV_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION;
+		t->len = sizeof(*pbc);
+		pbc = (struct tlv_pbc_notification *)t->data;
+		pbc->num_media = num_media;
+		for (i = 0; i < num_media; i++) {
+			BUF_PUT_BE16(pbc->media[i].type, type[i]);
+
+			if (IS_MEDIA_WIFI(pbc->media[i].type)) {
+				pbc->media[i].sizeof_info = sizeof(struct ieee80211_info);
+				memcpy(pbc->media[i].info, info[i], pbc->media[i].sizeof_info);
+			} else if (IS_MEDIA_1901(pbc->media[i].type)) {
+				pbc->media[i].sizeof_info = sizeof(struct ieee1901_info);
+				memcpy(pbc->media[i].info, info[i], pbc->media[i].sizeof_info);
+			}
+		}
+
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			return -1;
+		}
+
+		cmdu_put_eom(frm);
+
+		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
+		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+				      ETHERTYPE_1905, frm);
+		if (ret) {
+			fprintf(stderr, "Error sending PBC_EVENT_NOTIFICATION\n");
+		}
+
+		cmdu_free(frm);
+	}
+
+	return 0;
+}
+
+int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macaddr,
+				     uint8_t *new_macaddr)
+{
+	struct i1905_selfdevice *self;
+	struct i1905_interface *ifs;
+
+
+	if (!priv)
+		return -1;
+
+	self = &priv->dm.self;
+	list_for_each_entry(ifs, &self->iflist, list) {
+		struct cmdu_buff *frm = NULL;
+		struct tlv_pbc_join_notification *join;
+		struct tlv *t;
+		int ret = 0;
+		uint16_t mid = 0;
+
+
+		frm = cmdu_alloc_simple(CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION, &mid);
+		if (!frm) {
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		CMDU_SET_RELAY_MCAST(frm->cdata);
+
+
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
+
+		t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+		t->len = 6;
+		memcpy(t->data, ifs->aladdr, 6);
+
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			return -1;
+		}
+
+		t = cmdu_reserve_tlv(frm, 256);
+		if (!t) {
+			cmdu_free(frm);
+			return -1;
+		}
+
+		t->type = TLV_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION;
+		t->len = sizeof(*join);
+		join = (struct tlv_pbc_join_notification *)t->data;
+		memcpy(join->aladdr, ifs->aladdr, 6);
+		BUF_PUT_BE16(join->mid, mid);
+		memcpy(join->macaddr, macaddr, 6);
+		memcpy(join->new_macaddr, new_macaddr, 6);
+		ret = cmdu_put_tlv(frm, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(frm);
+			return -1;
+		}
+
+		cmdu_put_eom(frm);
+
+		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
+		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+				      ETHERTYPE_1905, frm);
+		if (ret) {
+			fprintf(stderr, "Error sending PBC_JOIN_NOTIFICATION\n");
+		}
+
+		cmdu_free(frm);
+	}
+
+	return 0;
+}
