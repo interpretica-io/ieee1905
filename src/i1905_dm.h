@@ -135,6 +135,11 @@ enum i1905_mediatype {
 	I1905_MEDIA_UNKNOWN              = (0xFFFF),
 };
 
+
+#define IS_MEDIA_1901(m)	\
+	((m) == I1905_1901_WAVELET || (m) == I1905_1901_FFT)
+
+
 #define IS_MEDIA_WIFI(m)	\
 	((m) >= I1905_802_11B_2_4_GHZ && (m) <= I1905_802_11AX)
 
