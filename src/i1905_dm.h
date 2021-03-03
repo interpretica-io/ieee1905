@@ -187,6 +187,9 @@ struct i1905_interface {
 	uint8_t aladdr[6];		/* FIXME: or have i1905_device ptr? */
 	uint32_t ifstatus;
 	bool authenticated;
+	bool pbc_supported;
+	bool pbc_ongoing;
+	bool is_registrar;
 
 	bool is_brif;			/* whether a bridged interface */
 	uint32_t brport;

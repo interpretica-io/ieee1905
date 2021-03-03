@@ -209,7 +209,8 @@ int i1905_cmdu_rxq_handler(void *data)
 	return ret;
 }
 
-static struct i1905_interface *i1905_alloc_interface(const char *ifname,
+static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
+						     const char *ifname,
 						     int sizeof_ifpriv)
 {
 	struct i1905_interface *n = NULL;
@@ -228,6 +229,7 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 		struct ieee80211_info *wifi;
 		enum wifi_mode mode;
 		enum wifi_bw bw;
+		enum wps_status wpsstatus = WPS_STATUS_IDLE;
 		uint8_t s = 0;
 		int ret;
 
@@ -283,9 +285,6 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 		if (ret)
 			fprintf(stderr, "error wifi_get_bssid()\n");
 
-		if (wifi->role == IEEE80211_ROLE_AP ||
-		    (wifi->role == IEEE80211_ROLE_STA && !hwaddr_is_zero(wifi->bssid)))
-			n->authenticated = true;
 
 		/* get ap bandwidth */
 		ret = wifi_get_bandwidth(ifname, &bw);
@@ -312,23 +311,48 @@ static struct i1905_interface *i1905_alloc_interface(const char *ifname,
 
 		ret = wifi_get_channel(ifname, &channel, &bw);
 		if (!ret) {
-			//TODO:
+			wifi->ap_channel_seg0_idx = channel;
+			//FIXME:
 			if (n->media == I1905_MEDIA_UNKNOWN)
 				n->media = channel < 14 ? I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;	//FIXME
 		}
+
 		/* get channel seg0, seg1 */
 		if (bw == BW8080) {
 			//TODO
 		}
+
+		if (wifi->role == IEEE80211_ROLE_AP ||
+		    (wifi->role == IEEE80211_ROLE_STA && !hwaddr_is_zero(wifi->bssid)))
+			n->authenticated = true;
+
+		if (wifi->role == IEEE80211_ROLE_AP) {
+			if (IS_MEDIA_WIFI_2GHZ(n->media) &&
+			    i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ)) {
+				n->is_registrar = true;
+			} else if (IS_MEDIA_WIFI_5GHZ(n->media) &&
+				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_5_GHZ)) {
+				n->is_registrar = true;
+			}
+		}
+
+		n->pbc_supported = true;
+		n->pbc_ongoing = false;
+		wifi_get_wps_status(ifname, &wpsstatus);
+		if (wpsstatus == WPS_STATUS_PROCESSING)
+			n->pbc_ongoing = true;
+
 	} else {
 		fprintf(stderr, "%s: is Ethernet\n", ifname);
 		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
 		n->mediainfo = NULL;
 		n->authenticated = true;
+		n->pbc_supported = false;
+		n->pbc_ongoing = false;
 	}
 
 	n->allow_ifpower = true;
-	n->power = I1905_IFPOWER_ON;			// FIXME
+	n->power = I1905_IFPOWER_ON;	// TODO: if_get_powerstate()
 
 	//n->genphy.	// TODO
 
@@ -866,10 +890,16 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 
 	p->wsc = wsc;
 
-	//TODO: get real data -
-	// auth_type, enc_type
+	//wifi_get_security(n->ifname, &auth, &enc);	// TODO
+	wsc->auth_types = WPS_AUTH_WPA2PSK;
+	wsc->enc_types = WPS_ENCR_AES;
 
-	//wifi_get_wps_device_info(n->ifname, struct wps_device *info)
+	//wifi_get_wps_device_info(n->ifname, struct wps_device *info); //TODO
+	snprintf(wsc->manufacturer, 64, "Unknown");
+	snprintf(wsc->device_name, 32, "Unknown");
+	snprintf(wsc->model_name, 32, "Unknown");
+	wsc->os_version = 0x00000001;
+
 
 	//XXX: get this through n->media
 	ret = wifi_get_channel(n->ifname, &channel, &bw);
@@ -877,12 +907,6 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 		p->wsc->band = (channel > 0 && channel < 14) ?
 						WPS_RF_24GHZ : WPS_RF_50GHZ;
 	}
-
-
-	snprintf(wsc->manufacturer, 64, "Unknown");
-	snprintf(wsc->device_name, 32, "Unknown");
-	snprintf(wsc->model_name, 32, "Unknown");
-	wsc->os_version = 0x00000001;
 
 #if 0
 	if (IS_MEDIA_WIFI_2GHZ(n->media)) {
@@ -907,34 +931,44 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	return 0;
 }
 
-static int i1905_setup_interface_priv(struct i1905_interface *n)
+static int i1905_setup_interface_priv(struct i1905_private *priv,
+				      struct i1905_interface *iface)
 {
 	struct i1905_interface_private *p =
-			(struct i1905_interface_private *)n->priv;
+			(struct i1905_interface_private *)iface->priv;
 
 
-	p->iface = n;
+	p->iface = iface;
 	p->sock_1905 = -1;
 	p->sock_lldp = -1;
 
 	cmdufrag_queue_init(&p->rxfrag_queue);
 
-	if (IS_MEDIA_WIFI(n->media))
-		i1905_init_interface_private_wsc(n);
+	if (IS_MEDIA_WIFI(iface->media))
+		i1905_init_interface_private_wsc(iface);
 
-	i1905_init_interface_socket_1905(n, p);
-	i1905_init_interface_socket_lldp(n, p);
+	i1905_init_interface_socket_1905(iface, p);
+	i1905_init_interface_socket_lldp(iface, p);
+
+	p->i1905private = priv;
 
 	return 0;
 }
 
-static int i1905_init_interface(struct i1905_interface *n,
-				int (*setup_priv)(struct i1905_interface *n))
+static int i1905_init_interface(struct i1905_private *priv,
+				struct i1905_interface *iface,
+				int (*setup_ifpriv)(struct i1905_private *priv,
+						    struct i1905_interface *iface))
 {
+	struct i1905_config *cfg = &priv->cfg;
 	int ret = 0;
 
-	if (setup_priv)
-		ret = setup_priv(n);
+
+	iface->device = &priv->dm.self;
+	memcpy(iface->aladdr, cfg->macaddr, 6);
+
+	if (setup_ifpriv)
+		ret = setup_ifpriv(priv, iface);
 
 	return ret;
 }
@@ -977,18 +1011,12 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				return -1;
 
 			for (i = 0; i < n; i++) {
-				iface = i1905_alloc_interface(ifnames[i],
+				iface = i1905_alloc_interface(p, ifnames[i],
 						sizeof(struct i1905_interface_private));
 
-
-				//TODO: improve following assignment
-				((struct i1905_interface_private *)iface->priv)->i1905private = p;
-
-				i1905_init_interface(iface, i1905_setup_interface_priv);
-				iface->device = &p->dm.self;
+				i1905_init_interface(p, iface, i1905_setup_interface_priv);
 				iface->is_brif = true;
 				iface->brport = 0xffffffff;	//TODO
-				memcpy(iface->aladdr, cfg->macaddr, 6);
 				/* fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr)); */
 
@@ -1024,15 +1052,12 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			if (i1905_lookup_interface(p, f->ifname) != NULL)
 				continue;
 
-			iface = i1905_alloc_interface(f->ifname,
+			iface = i1905_alloc_interface(p, f->ifname,
 					sizeof(struct i1905_interface_private));
 			if (iface) {
-				i1905_init_interface(iface, i1905_setup_interface_priv);
-				iface->device = &p->dm.self;
+				i1905_init_interface(p, iface, i1905_setup_interface_priv);
 				iface->is_brif = false;
 				iface->brport = 0xffffffff;
-				memcpy(iface->aladdr, cfg->macaddr, 6);
-				((struct i1905_interface_private *)iface->priv)->i1905private = p;
 				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr));
 
