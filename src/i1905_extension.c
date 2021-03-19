@@ -1,3 +1,13 @@
+/*
+ * i1905_extension.c - for extending core IEEE-1905 CMDUs.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,3 +1,13 @@
+/*
+ * bufutil.h - utility functions for unaligned buffer access.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 #ifndef BUFUTIL_H

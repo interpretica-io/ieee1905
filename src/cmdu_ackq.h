@@ -2,7 +2,7 @@
  * cmdu_ackq.h
  * CMDU pending response and ack queue management
  *
- * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *
  * Author: anjan.chanda@iopsys.eu
  *
@@ -51,6 +51,7 @@ struct cmdu_ackq {
 };
 
 extern int cmdu_ackq_init(void *q);
+extern void cmdu_ackq_free(void *q);
 extern void cmdu_ackq_reset(void *q);
 extern int cmdu_ackq_dequeue(void *q, uint16_t type, uint16_t mid, uint8_t *src, void **cookie);
 extern int cmdu_ackq_enqueue(void *q, uint16_t type, uint16_t mid, uint8_t *dest,

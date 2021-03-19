@@ -5,7 +5,7 @@
  * iterating a hash list is significant, it means the hash function is NOT
  * formulated well and should be revisited.
  *
- * Copyright (C) 2019 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *
  * Author: anjan.chanda@iopsys.eu
  *

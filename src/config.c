@@ -1,3 +1,13 @@
+/*
+ * config.c - IEEE-1905 config handling.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 #include <stdio.h>
@@ -68,13 +78,13 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		const char *val = tb[I1905_REGISTRAR]->v.string;
 
 		if (strstr(val, "5"))
-			cfg->registrar |= I1905_CONFIG_REGISTRAR_5G;
+			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_5G);
 
 		if (strstr(val, "2"))
-			cfg->registrar |= I1905_CONFIG_REGISTRAR_2G;
+			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_2G);
 
 		if (strstr(val, "60"))
-			cfg->registrar |= I1905_CONFIG_REGISTRAR_60G;
+			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_60G);
 	}
 
 
@@ -235,7 +245,7 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 	return 0;
 }
 
-int i1905_reconfig(struct i1905_config *cfg, const char *conffile)
+int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
 {
 	struct uci_context *ctx;
 	struct uci_package *pkg;
@@ -245,10 +255,12 @@ int i1905_reconfig(struct i1905_config *cfg, const char *conffile)
 	if (!ctx)
 		return -1;
 
-	if (conffile)
-		uci_set_confdir(ctx, conffile);
+	fprintf(stderr, "config path: %s  file: %s\n", path, file);
 
-	if (uci_load(ctx, "ieee1905", &pkg)) {
+	if (path)
+		uci_set_confdir(ctx, path);
+
+	if (uci_load(ctx, file, &pkg)) {
 		uci_free_context(ctx);
 		return -1;
 	}
@@ -270,7 +282,7 @@ int i1905_reconfig(struct i1905_config *cfg, const char *conffile)
 
 int i1905_config_defaults(struct i1905_config *cfg)
 {
-	cfg->registrar = I1905_CONFIG_REGISTRAR_NONE;
+	cfg->registrar = 0;
 
 	INIT_LIST_HEAD(&cfg->iflist);
 	INIT_LIST_HEAD(&cfg->extlist);
@@ -307,7 +319,7 @@ int i1905_dump_config(struct i1905_config *cfg)
 			fprintf(stderr, "    Freq band   : %d GHz\n", etoband[reg->band]);
 			fprintf(stderr, "    AP-creds\n");
 			fprintf(stderr, "      Ssid      : %s\n", reg->ssid);
-			fprintf(stderr, "      Encryption: %u\n", reg->encryption);
+			fprintf(stderr, "      Encryption: 0x%x\n", reg->encryption);
 		}
 	}
 	fprintf(stderr, "---\n");

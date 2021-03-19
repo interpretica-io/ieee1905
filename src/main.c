@@ -1,7 +1,7 @@
 /*
- * main.c
+ * main.c - main entry point.
  *
- * Copyright (C) 2020 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *
  * See LICENSE file for license related information.
  *
@@ -24,6 +24,8 @@
 #include <libubus.h>
 
 
+#include "util.h"
+#include "debug.h"
 #include "timer.h"
 #include "worker.h"
 #include "config.h"
@@ -32,6 +34,7 @@
 #include "i1905_dm.h"
 #include "i1905.h"
 
+const char *PROG_NAME = "i1905d";
 
 void do_daemonize(const char *pidfile)
 {
@@ -64,76 +67,93 @@ void do_daemonize(const char *pidfile)
 
 static void usage(void)
 {
-	fprintf(stderr, "Usage: i1905d [options]\n");
+	fprintf(stderr, "Usage: %s [options]\n", PROG_NAME);
 	fprintf(stderr, "\n");
 	fprintf(stderr, "options:\n");
 	fprintf(stderr, "   -h               usage\n");
 	fprintf(stderr, "   -s <socket path> ubus socket\n");
-	fprintf(stderr, "   -d,              debug mode; i.e. don't daemonize\n");
+	fprintf(stderr, "   -D,              run as a daemon\n");
+	fprintf(stderr, "   -d,              debug level; more 'v's mean more verbose\n");
 	fprintf(stderr, "   -p <pidfile>     pid file path\n");
+	fprintf(stderr, "   -o <file>,       log to file\n");
+	fprintf(stderr, "   -f,              treat above file as fifo\n");
 	fprintf(stderr, "\n");
 }
 
 int main(int argc, char **argv)
 {
-	const char *ubus_socket = NULL;
-	struct ubus_context *ubus_ctx;
-	struct i1905_config cfg = {0};
-	const char *pidfile = NULL;
-	bool daemonize = true;
+	struct i1905_useropts opts = {
+		.ubus_sockpath = NULL,
+		.pidfile = "/var/run/i1905.pid",
+		.objname = IEEE1905_OBJECT,
+		.daemonize = false,
+		.conffile = "ieee1905",
+		.confpath = "/etc/config",
+		.debug_level = 2,
+		.syslogging = false,
+		.logfile = NULL,
+		.logfile_isfifo = false,
+	};
 	void *i1905_handle;
 	int ret;
 	int ch;
 
-	while ((ch = getopt(argc, argv, "hdp:s:")) != -1) {
+	while ((ch = getopt(argc, argv, "hdDp:s:O:d:c:o:fl")) != -1) {
 		switch (ch) {
 		case 'h':
 			usage();
 			exit(0);
-		case 's':
-			ubus_socket = optarg;
-			break;
 		case 'd':
-			daemonize = false;
+			opts.debug_level++;
+			break;
+		case 's':
+			opts.ubus_sockpath = optarg;
+			break;
+		case 'D':
+			opts.daemonize = true;
 			break;
 		case 'p':
-			pidfile = optarg;
+			opts.pidfile = optarg;
+			break;
+		case 'c':
+			opts.conffile = optarg;
+			break;
+		case 'O':
+			opts.objname = optarg;
+			break;
+		case 'o':
+			opts.logfile = optarg;
+			break;
+		case 'f':
+			opts.logfile_isfifo = true;
+			break;
+		case 'l':
+			opts.syslogging = true;
 			break;
 		default:
 			break;
 		}
 	}
 
-
 	argc -= optind;
 	argv += optind;
 
-	if (!pidfile)
-		pidfile = "/var/run/i1905.pid";
+	if (opts.daemonize)
+		do_daemonize(opts.pidfile);
 
-	if (daemonize)
-		do_daemonize(pidfile);
+	start_logging(&opts);
 
-	uloop_init();
-	ubus_ctx = ubus_connect(ubus_socket);
-	if (!ubus_ctx) {
-		fprintf(stderr, "Failed to connect to ubus\n");
-		return -1;
-	}
-	ubus_add_uloop(ubus_ctx);
-	cfg.uctx = ubus_ctx;
-
-	ret = i1905_init(&i1905_handle, &cfg);
+	ret = i1905_init(&i1905_handle, &opts);
 	if (ret) {
 		fprintf(stderr, "i1905: Failed to init.\n");
-		goto out_exit;
+		return -1;
 	}
 
-	uloop_run();
+	i1905_run(i1905_handle);
 
 	i1905_exit(i1905_handle);
 
-out_exit:
-	uloop_done();
+	stop_logging();
+
 	return 0;
 }

@@ -1,3 +1,14 @@
+/*
+ * i1905_wcs.h
+ * IEEE-1905 AP-autoconfig WSC messages defintions.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 #ifndef I1905_WSC_H

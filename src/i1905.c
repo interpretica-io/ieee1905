@@ -1,3 +1,13 @@
+/*
+ * i1905.c - IEEE-1905 core functions.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1173,10 +1183,9 @@ bool i1905_has_registrar(void *priv, uint8_t freqband)
 
 	switch (freqband) {
 	case IEEE80211_FREQUENCY_BAND_2_4_GHZ:
-		return !!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_2G);
 	case IEEE80211_FREQUENCY_BAND_5_GHZ:
-		return !!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_5G);
 	case IEEE80211_FREQUENCY_BAND_60_GHZ:
+		return !!(p->cfg.registrar & BIT(freqband));
 	default:
 		break;
 	}
@@ -1286,8 +1295,9 @@ static void i1905_sighandler(int sig)
 	signal_pending = sig;
 }
 
-int i1905_init(void **priv, void *cfg)
+int i1905_init(void **priv, void *opts)
 {
+	struct i1905_useropts *uopts = (struct i1905_useropts *)opts;
 	struct i1905_private *p;
 	int ret;
 
@@ -1307,23 +1317,23 @@ int i1905_init(void **priv, void *cfg)
 	INIT_LIST_HEAD(&p->extlist);
 	sprintf(p->al_ifname, "%s", "i1905");	//TODO:
 
-	p->ctx = ubus_connect(NULL);
+	uloop_init();
+	p->ctx = ubus_connect(uopts->ubus_sockpath);
 	if (!p->ctx) {
 		fprintf(stderr, "Failed to connect to ubus\n");
-		return -1;
+		goto out_err;
 	}
-
 	ubus_add_uloop(p->ctx);
 
 	/* read from config */
 	i1905_config_defaults(&p->cfg);
-	i1905_reconfig(&p->cfg, NULL);
+	i1905_reconfig(&p->cfg, uopts->confpath, uopts->conffile);
 	i1905_dump_config(&p->cfg);
 
 	fprintf(stderr, "%s:  priv = %p  registrar (2G = %d, 5G = %d))\n",
 		__func__, p,
-		!!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_2G),
-		!!(p->cfg.registrar & I1905_CONFIG_REGISTRAR_5G));
+		!!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_2G)),
+		!!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_5G)));
 
 
 	ret = i1905_init_al(p);
@@ -1331,7 +1341,7 @@ int i1905_init(void **priv, void *cfg)
 		goto out_err;
 
 
-	ret = i1905_publish_object(p, "i1905");
+	ret = i1905_publish_object(p, uopts->objname);
 	if (ret)
 		goto out_err;
 
@@ -1356,13 +1366,21 @@ int i1905_init(void **priv, void *cfg)
 	return 0;
 
 out_err:
+	uloop_done();
 	free(p);
 	return -1;
 }
 
+void i1905_run(void *handle)
+{
+	UNUSED(handle);
+
+	uloop_run();
+}
 
 int i1905_exit(void *ctx)
 {
+	uloop_done();
 
 	fprintf(stderr, "TODO\n");
 	return 0;

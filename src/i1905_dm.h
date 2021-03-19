@@ -1,3 +1,14 @@
+/*
+ * 1905_dm.h
+ * IEEE-1905 data model definitions as per TR-181.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 #ifndef I1905_DM_H
 #define I1905_DM_H

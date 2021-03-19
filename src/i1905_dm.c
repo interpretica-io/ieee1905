@@ -1,3 +1,13 @@
+/*
+ * i1905_dm.c - IEEE-1905 datamodel related functions.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 #include <stdio.h>

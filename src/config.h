@@ -1,3 +1,14 @@
+/*
+ * config.h
+ * IEEE-1905 configuration structs and functions.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 #ifndef CONFIG_H
@@ -18,10 +29,9 @@ struct i1905_iface_config {
 };
 
 enum i1905_apband_config {
-	I1905_CONFIG_REGISTRAR_NONE,
-	I1905_CONFIG_REGISTRAR_2G   = 1 << 0,
-	I1905_CONFIG_REGISTRAR_5G   = 1 << 1,
-	I1905_CONFIG_REGISTRAR_60G  = 1 << 2,
+	I1905_CONFIG_REGISTRAR_2G,
+	I1905_CONFIG_REGISTRAR_5G,
+	I1905_CONFIG_REGISTRAR_60G,
 };
 
 struct i1905_registrar_config {
@@ -35,7 +45,8 @@ struct i1905_registrar_config {
 };
 
 struct i1905_config {
-	struct ubus_context *uctx;
+	//struct ubus_context *uctx;
+	const char *objname;
 	bool enabled;
 	uint32_t registrar;		/* bitmap of I1905_CONFIG_REGISTRAR_* */
 	bool extensions;		/* allow extensions ? */
@@ -47,7 +58,7 @@ struct i1905_config {
 
 
 
-int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
+int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file);
 int i1905_config_defaults(struct i1905_config *cfg);
 int i1905_dump_config(struct i1905_config *cfg);
 

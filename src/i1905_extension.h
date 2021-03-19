@@ -1,3 +1,15 @@
+/*
+ * i1905_extension.h
+ * IEEE-1905 extension modules definitions and functions.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
+
 #ifndef I1905_EXTENSION_H
 #define I1905_EXTENSION_H
 

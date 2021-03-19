@@ -213,6 +213,15 @@ void cmdu_ackq_reset(void *cmdu_q)
 	pthread_mutex_unlock(&q->qlock);
 }
 
+void cmdu_ackq_free(void *cmdu_q)
+{
+	struct cmdu_ackq *q = (struct cmdu_ackq *)cmdu_q;
+
+	cmdu_ackq_reset(q);
+
+	timer_del(&q->ageing_timer);
+	pthread_mutex_destroy(&q->qlock);
+}
 
 /* In this function, type = cmdutype that is expected with 'mid' from 'dest' */
 int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,

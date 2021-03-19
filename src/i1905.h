@@ -1,3 +1,14 @@
+/*
+ * i1905.h
+ * IEEE-1905 core definitions and functions.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 #ifndef I1905_H
@@ -8,6 +19,10 @@
 
 
 #define OBJECT_INVALID	((uint32_t)-1)
+
+#define IEEE1905_OBJECT		"i1905"
+#define IEEE1905_OBJECT_EXT	IEEE1905_OBJECT".extension"
+
 
 struct i1905_private {
 	struct i1905_config cfg;
@@ -94,11 +109,11 @@ int i1905_extension_start(struct i1905_private *p, char *name);
 int i1905_extension_stop(struct i1905_private *p, char *name);
 
 
-int i1905_init(void **priv, void *config);
+int i1905_init(void **priv, void *user_opts);
 int i1905_exit(void *priv);
+void i1905_run(void *priv);
 int i1905_start();
 int i1905_stop(struct i1905_private *p);
-int i1905_reconfig(struct i1905_config *cfg, const char *conffile);
 
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 

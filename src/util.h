@@ -1,12 +1,36 @@
+/*
+ * util.h
+ * implements utility functions and definitions.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
-#ifndef NETIF_UTIL_H
-#define NETIF_UTIL_H
+#ifndef UTIL_H
+#define UTIL_H
 
 
 #include <libubox/list.h>
 #include <arpa/inet.h>
 #include <sys/time.h>
 
+
+struct i1905_useropts {
+	const char *ubus_sockpath;
+	const char *pidfile;
+	const char *objname;
+	bool daemonize;
+	const char *conffile;
+	const char *confpath;
+	int debug_level;
+	const char *logfile;
+	bool logfile_isfifo;
+	bool syslogging;
+};
 
 int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res);
 void get_random_bytes(int num, uint8_t *buf);
@@ -26,6 +50,10 @@ enum if_mediatype {
 int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
 
+#ifndef BIT
+#define BIT(x)	(1 << (x))
+#endif
+
 #define MACFMT		"%02x:%02x:%02x:%02x:%02x:%02x"
 #define MAC2STR(_m)	(_m)[0], (_m)[1], (_m)[2], (_m)[3], (_m)[4], (_m)[5]
 
@@ -44,4 +72,4 @@ do {									\
 } while (0)
 #endif
 
-#endif /* NETIF_UTIL_H */
+#endif /* UTIL_H */

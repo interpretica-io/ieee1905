@@ -1,3 +1,14 @@
+/*
+ * cmdu.h
+ * implments structs and functions for CMDU manipulation.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 

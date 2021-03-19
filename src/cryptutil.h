@@ -1,3 +1,14 @@
+/*
+ * cryptutil.h
+ * utility functions for crypt and hashing.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 
 #ifndef CRYPT_UTIL_H

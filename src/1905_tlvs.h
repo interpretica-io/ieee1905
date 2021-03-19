@@ -1,5 +1,12 @@
 /*
  * 1905_tlvs.h: 1905 tlvs definition in flat format.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
  */
 
 #ifndef _1905_TLVS_H_

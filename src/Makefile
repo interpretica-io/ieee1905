@@ -14,6 +14,7 @@ OBJS = cmdu.o \
        i1905_extension.o \
        i1905_ubus.o \
        main.o \
+       debug.o \
        timer.o \
        util.o \
        cmdu_ackq.o \

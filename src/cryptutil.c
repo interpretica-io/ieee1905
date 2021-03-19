@@ -1,5 +1,9 @@
 /*
  * cryptutil.c - crypto utility functions
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * See LICENSE file for license related information.
  */
 
 #include <stdio.h>

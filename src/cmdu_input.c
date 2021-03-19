@@ -1,3 +1,13 @@
+/*
+ * cmdu_input.c - received CMDU and TLV handling
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -636,7 +646,7 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 
 	//FIXME: cred from config file
 	list_for_each_entry(reg, &cfg->reglist, list) {
-		if (!(reg->band & e_band))
+		if (!(BIT(reg->band) & e_band))
 			continue;
 
 		if (!!(e_band & WPS_RF_24GHZ))

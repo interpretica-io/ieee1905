@@ -1,3 +1,13 @@
+/*
+ * i1905_ubus.c - implements IEEE-1905 UBUS APIs.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -667,6 +677,7 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 	blob_buf_init(&bb, 0);
 	a = blobmsg_open_array(&bb, "neighbors");
 
+#if 0
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
 		struct i1905_interface *rif;
 		char ifmacstr[18] = {0};
@@ -682,6 +693,22 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 		}
 		blobmsg_close_table(&bb, b);
 	}
+#endif
+	struct i1905_neighbor_interface *nif;
+	list_for_each_entry(nif, &iface->nbriflist, list) {
+		char ifmacstr[18] = {0};
+
+		b = blobmsg_open_table(&bb, "");
+		hwaddr_ntoa(nif->aladdr, almacstr);
+		hwaddr_ntoa(nif->macaddr, ifmacstr);
+		blobmsg_add_string(&bb, "aladdr", almacstr);
+		blobmsg_add_string(&bb, "macaddress", ifmacstr);
+		blobmsg_add_string(&bb, "media", IS_MEDIA_WIFI(nif->media) ?
+				   "wifi" : "ethernet");
+		blobmsg_close_table(&bb, b);
+	}
+
+
 
 	blobmsg_close_array(&bb, a);
 	ubus_send_reply(ctx, req, bb.head);
@@ -1058,7 +1085,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	fprintf(stderr, "Added object '%s'\n", objname);
 
 	i1905_publish_interface_objects(p);
-	i1905_publish_extension_object(p, "i1905.extension");
+	i1905_publish_extension_object(p, IEEE1905_OBJECT_EXT);
 	return 0;
 }
 
