@@ -1345,11 +1345,9 @@ int i1905_init(void **priv, void *opts)
 	if (ret)
 		goto out_err;
 
-#if 0
 	ret = i1905_register_nlevents(p);
 	if (ret)
 		goto out_err;
-#endif
 
 	i1905_load_extensions(p);
 

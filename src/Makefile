@@ -13,12 +13,14 @@ OBJS = cmdu.o \
        i1905_wsc.o \
        i1905_extension.o \
        i1905_ubus.o \
+       i1905_netlink.o \
        main.o \
        debug.o \
        timer.o \
        util.o \
        cmdu_ackq.o \
        cmduqueue.o \
+       neigh.o \
        worker.o
 
 
