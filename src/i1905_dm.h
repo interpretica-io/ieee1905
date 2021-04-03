@@ -195,6 +195,10 @@ struct i1905_neighbor_interface {
 	struct list_head list;
 };
 
+struct i1905_non1905_neighbor {
+	uint8_t macaddr[6];
+	struct list_head list;
+};
 
 struct i1905_interface {
 	char ifname[16];
@@ -209,6 +213,7 @@ struct i1905_interface {
 
 	bool is_brif;			/* whether a bridged interface */
 	uint32_t brport;
+	uint32_t br_ifindex;		/* when is_brif = true */
 
 	void *device;			/* points to device it belongs */
 

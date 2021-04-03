@@ -118,10 +118,15 @@ void i1905_run(void *priv);
 int i1905_start();
 int i1905_stop(struct i1905_private *p);
 
+int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname);
+
+int i1905_register_nlevents(struct i1905_private *priv);
+
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 
 int i1905_apconfig_request(void *priv, uint8_t band);
 int i1905_apconfig_renew(void *priv, uint8_t band);
+
 
 
 struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,

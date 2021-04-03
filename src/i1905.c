@@ -1012,10 +1012,12 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			char cmd[512] = {0};
 			char ifnames[32][16] = {0};
 			int n = 32;
+			uint32_t br_ifindex = 0;
 			int ret;
 			int i;
 
 			fprintf(stderr, "%s: %s is bridge\n", __func__, f->ifname);
+			br_ifindex = if_nametoindex(f->ifname);
 			ret = br_get_iflist(f->ifname, &n, ifnames);
 			if (ret)
 				return -1;
@@ -1026,7 +1028,8 @@ static int i1905_init_interfaces(struct i1905_private *p)
 
 				i1905_init_interface(p, iface, i1905_setup_interface_priv);
 				iface->is_brif = true;
-				iface->brport = 0xffffffff;	//TODO
+				iface->brport = if_brportnum(ifnames[i]);
+				iface->br_ifindex = br_ifindex;
 				/* fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr)); */
 
@@ -1055,6 +1058,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				MAC2STR(MCAST_1905));
 			system(cmd);
 
+			i1905_get_known_neighbors(p, f->ifname);
 		} else {
 			/* config cannot be trusted; ensure that ifname is not added
 			 * more than ones.
@@ -1091,6 +1095,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 						}
 					}
 				}
+				i1905_get_known_neighbors(p, f->ifname);
 			}
 		}
 	}
@@ -1115,6 +1120,7 @@ static int i1905_init_al(struct i1905_private *p)
 
 	cmdu_queue_init(&p->rxqueue);
 	cmdu_ackq_init(&p->txack_q);
+	neigh_queue_init(&p->neigh_q);
 
 	fprintf(stderr, "%s: starting rx worker...\n", __func__);
 	p->rxwork.data = p;
