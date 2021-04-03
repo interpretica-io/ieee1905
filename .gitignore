@@ -18,4 +18,5 @@ i1905d
 *.so
 *.xml
 .DS_Store
-
+src/tests/mapclient1
+src/tests/mapclient2
