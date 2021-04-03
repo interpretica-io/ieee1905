@@ -145,6 +145,23 @@ int if_getmediatype(const char *ifname, enum if_mediatype *mtype)
 	return 0;
 }
 
+int if_brportnum(const char *ifname)
+{
+	char path[512] = {0};
+	int portnum = -1;
+	FILE *f;
+
+	snprintf(path, 512, "/sys/class/net/%s/brport/port_no", ifname);
+	f = fopen(path, "r");
+	if (!f)
+		return -1;
+
+	fscanf(f, "%d", &portnum);
+	fclose(f);
+
+	return portnum;
+}
+
 int test_util()
 {
 	ifopstatus_t op;
