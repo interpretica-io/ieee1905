@@ -257,7 +257,8 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 {
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct tlv_device_bridge_caps *brcaps;
-	//struct tlv_non1905_neighbor *non1905;
+	struct tlv_non1905_neighbor *non1905;
+	struct i1905_non1905_neighbor *nnbr;
 	struct tlv_device_info *devinfo;
 	struct tlv_1905neighbor *nbrs;
 	//struct i1905_device *rdev = NULL;
@@ -313,43 +314,78 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 	}
 
 
-	/* append bridge-caps, if present */
-	if (iface->is_brif) {
-		int bridx;
+	/* append bridge-caps */
+	do {
+		if (iface->is_brif) {
+			int bridx;
 
 
-		t = cmdu_reserve_tlv(resp, 128);
+			fprintf(stderr, "%s: Adding br-tuples\n", __func__);
+			t = cmdu_reserve_tlv(resp, 128);
+			if (!t) {
+				cmdu_free(resp);
+				return -1;
+			}
+
+			bridx = if_isbridge_interface(iface->ifname);
+			if (bridx > 0) {
+				char brname[16] = {0};
+				char brifs[32][16] = {0};
+				int n = 32;
+				struct device_bridge_tuple *tuple;
+
+
+				if_indextoname(bridx, brname);
+				ret = br_get_iflist(brname, &n, brifs);
+				if (ret)
+					break;
+
+				t->type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES;
+				t->len = sizeof(*brcaps) + sizeof(*tuple);
+				brcaps = (struct tlv_device_bridge_caps *)t->data;
+				brcaps->num_tuples = 1;
+				tuple = brcaps->tuple;
+				tuple->num_macaddrs = n;
+				for (i = 0; i < n; i++) {
+					uint8_t macaddr[6] = {0};
+
+					if_gethwaddr(brifs[i], macaddr);
+					memcpy(tuple->addr[i].macaddr, macaddr, 6);
+					t->len += 6;
+				}
+				ret = cmdu_put_tlv(resp, t);
+				if (ret) {
+					fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+					cmdu_free(resp);
+					return -1;
+				}
+			}
+		}
+	} while (0);
+
+
+	/* append non-1905 neighbors */
+	list_for_each_entry(lif, &self->iflist, list) {
+		fprintf(stderr, "%s: Adding non-1905nbr for iface " MACFMT "\n",
+			__func__, MAC2STR(lif->macaddr));
+
+		t = cmdu_reserve_tlv(resp, 256);
 		if (!t) {
 			cmdu_free(resp);
 			return -1;
 		}
 
-		bridx = if_isbridge_interface(iface->ifname);
-		if (bridx > 0) {
-			char brname[16] = {0};
-			char brifs[32][16] = {0};
-			int n = 32;
-			struct device_bridge_tuple *tuple;
+		t->type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST;
+		t->len = sizeof(*non1905);
+		non1905 = (struct tlv_non1905_neighbor *)t->data;
+		memcpy(non1905->local_macaddr, lif->macaddr, 6);
+		i = 0;
 
+		list_for_each_entry(nnbr, &lif->non1905_nbrlist, list) {
+			struct non1905_neighbor *non = &non1905->non1905_nbr[i++];
 
-			if_indextoname(bridx, brname);
-			ret = br_get_iflist(brname, &n, brifs);
-			if (ret)
-				goto next_tlv;
-
-			t->type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES;
-			t->len = sizeof(*brcaps) + sizeof(*tuple);
-			brcaps = (struct tlv_device_bridge_caps *)t->data;
-			brcaps->num_tuples = 1;
-			tuple = brcaps->tuple;
-			tuple->num_macaddrs = n;
-			for (i = 0; i < n; i++) {
-				uint8_t macaddr[6] = {0};
-
-				if_gethwaddr(brifs[i], macaddr);
-				memcpy(tuple->addr[i].macaddr, macaddr, 6);
-				t->len += 6;
-			}
+			t->len += sizeof(*non);
+			memcpy(non->macaddr, nnbr->macaddr, 6);
 			ret = cmdu_put_tlv(resp, t);
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
@@ -359,15 +395,11 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 		}
 	}
 
-
-next_tlv:
-	//TODO: non1905 nbrs tlv
-
+	/* append 1905 neighbors */
 	list_for_each_entry(lif, &self->iflist, list) {
 		fprintf(stderr, "%s: Adding 1905nbr for iface " MACFMT "\n",
 			__func__, MAC2STR(lif->macaddr));
 
-		/* append 1905 neighbors */
 		t = cmdu_reserve_tlv(resp, 256);
 		if (!t) {
 			cmdu_free(resp);
@@ -395,36 +427,6 @@ next_tlv:
 			}
 		}
 	}
-
-
-#if 0
-	/* append 1905 neighbors */
-	t = cmdu_reserve_tlv(resp, 256);
-	if (!t) {
-		cmdu_free(resp);
-		return -1;
-	}
-
-	t->type = TLV_TYPE_NEIGHBOR_DEVICE_LIST;
-	t->len = sizeof(*nbrs);
-	nbrs = (struct tlv_1905neighbor *)t->data;
-	memcpy(nbrs->local_macaddr, iface->macaddr, 6);
-
-	i = 0;
-	list_for_each_entry(rdev, &self->topology.devlist, list) {
-		struct i1905_neighbor *nbr = &nbrs->nbr[i++];
-
-		t->len += sizeof(*nbr);
-		memcpy(nbr->aladdr, rdev->aladdr, 6);
-		nbr->has_bridge = rdev->num_brtuple ? 0x8 : 0;
-	}
-	ret = cmdu_put_tlv(resp, t);
-	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
-		cmdu_free(resp);
-		return -1;
-	}
-#endif
 
 	cmdu_put_eom(resp);
 
