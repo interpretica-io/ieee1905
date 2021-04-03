@@ -997,6 +997,18 @@ struct i1905_interface *i1905_lookup_interface(struct i1905_private *p,
 	return NULL;
 }
 
+char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port)
+{
+	struct i1905_interface *iface;
+
+	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		if (iface->is_brif && iface->brport == port)
+			return iface->ifname;
+	}
+
+	return NULL;
+}
+
 static int i1905_init_interfaces(struct i1905_private *p)
 {
 	struct i1905_config *cfg = &p->cfg;
