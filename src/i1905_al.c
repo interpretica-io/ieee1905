@@ -75,7 +75,8 @@ int i1905_get_link_info(struct i1905_interface *iface, uint8_t *peer_macaddr)
 	return 0;
 }
 
-int i1905_dm_update_interface_self(struct i1905_interface *iface)
+int i1905_dm_update_interface_self(struct i1905_private *p,
+				   struct i1905_interface *iface)
 {
 	struct ip_address ips[32] = {0};
 	enum if_mediatype mtype;
@@ -108,6 +109,36 @@ int i1905_dm_update_interface_self(struct i1905_interface *iface)
 
 		iface->num_ipaddrs = num;
 		memcpy(iface->ipaddrs, ips, num * sizeof(struct ip_address));
+	}
+
+	//TODO: improve
+	{
+		struct neigh_queue *q = (struct neigh_queue *)&p->neigh_q;
+		struct neigh_entry *e = NULL;
+		int idx = 0;
+
+
+		/* replace old non-1905 nbrlist */
+		list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
+		iface->num_neighbor_non1905 = 0;
+
+		pthread_mutex_lock(&q->qlock);
+		for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
+			hlist_for_each_entry(e, &q->table[idx], hlist) {
+				if ((iface->brport && e->brport == iface->brport) ||
+				    !strncmp(e->ifname, iface->ifname, 16)) {
+					struct i1905_non1905_neighbor *nnbr;
+
+					nnbr = calloc(1, sizeof(*nnbr));
+					if (nnbr) {
+						memcpy(nnbr->macaddr, e->macaddr, 6);
+						list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
+						iface->num_neighbor_non1905++;
+					}
+				}
+			}
+		}
+		pthread_mutex_unlock(&q->qlock);
 	}
 
 	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
@@ -220,7 +251,7 @@ int i1905_dm_refresh_self(struct i1905_private *p)
 
 
 	list_for_each_entry(iface, &p->dm.self.iflist, list) {
-		i1905_dm_update_interface_self(iface);
+		i1905_dm_update_interface_self(p, iface);
 	}
 
 	return 0;
