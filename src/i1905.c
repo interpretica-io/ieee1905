@@ -290,6 +290,28 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 				wifi->role = IEEE80211_ROLE_UNKNOWN;
 		}
 
+		/* get associated STAs */
+		if (wifi->role == IEEE80211_ROLE_AP) {
+			uint8_t stas[768] = {0};
+			int num = 128;
+
+			ret = wifi_get_assoclist(ifname, stas, &num);
+			if (!ret) {
+				int i;
+
+				for (i = 0; i < num; i++) {
+					neigh_enqueue(&priv->neigh_q,
+						      &stas[i*6],
+						      NEIGH_STATE_UNKNOWN,
+						      ifname,
+						      NEIGH_TYPE_WIFI,
+						      NULL,
+						      NEIGH_AGEOUT_DEFAULT,
+						      NULL);
+				}
+			}
+		}
+
 		/* get bssid */
 		ret = wifi_get_bssid(ifname, wifi->bssid);
 		if (ret)
