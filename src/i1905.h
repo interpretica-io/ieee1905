@@ -15,6 +15,7 @@
 #define I1905_H
 
 
+#include "neigh.h"
 #include "i1905_wsc.h"
 
 
@@ -35,6 +36,8 @@ struct i1905_private {
 	struct cmdu_queue rxqueue;
 	struct worker rxwork;
 	struct cmdu_ackq txack_q;
+
+	struct neigh_queue neigh_q;
 
 	/* XXX: */
 	int al_ifindex;
