@@ -191,23 +191,19 @@ struct cmdu_ackq_entry *cmdu_ackq_lookup(void *cmdu_q, uint16_t type,
 	return NULL;
 }
 
-void cmdu_ackq_reset(void *cmdu_q)
+void cmdu_ackq_flush(void *cmdu_q)
 {
 	struct cmdu_ackq *q = (struct cmdu_ackq *)cmdu_q;
 	struct cmdu_ackq_entry *msg = NULL;
 	int idx = 0;
 
-	fprintf(stderr, "Resetting CMDU Message Queue..\n");
-	fprintf(stderr, "*****************************************\n");
 	pthread_mutex_lock(&q->qlock);
 	for (idx = 0; idx < CMDU_BACKLOG_MAX; idx++) {
-		hlist_for_each_entry(msg, &q->table[idx], hlist) {
-			fprintf(stderr, "idx:%d, type:%d, mid:%d\n", idx, msg->type, msg->mid);
+		hlist_for_each_entry(msg, &q->table[idx], hlist)
 			cmdu_ackq_delete_msg(msg);
-		}
+
 		q->table[idx].first = NULL;
 	}
-	fprintf(stderr, "*****************************************\n");
 
 	q->pending_cnt = 0;
 	pthread_mutex_unlock(&q->qlock);
@@ -217,8 +213,7 @@ void cmdu_ackq_free(void *cmdu_q)
 {
 	struct cmdu_ackq *q = (struct cmdu_ackq *)cmdu_q;
 
-	cmdu_ackq_reset(q);
-
+	cmdu_ackq_flush(q);
 	timer_del(&q->ageing_timer);
 	pthread_mutex_destroy(&q->qlock);
 }
