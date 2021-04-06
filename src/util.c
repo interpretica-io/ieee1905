@@ -156,7 +156,7 @@ int if_brportnum(const char *ifname)
 	if (!f)
 		return -1;
 
-	fscanf(f, "%d", &portnum);
+	fscanf(f, "%i", &portnum);
 	fclose(f);
 
 	return portnum;
