@@ -128,6 +128,7 @@ int i1905_apconfig_request(void *priv, uint8_t band);
 int i1905_apconfig_renew(void *priv, uint8_t band);
 
 
+char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port);
 
 struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 						  const char *ifname);
