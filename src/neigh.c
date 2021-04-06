@@ -451,7 +451,7 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 		}
 
 		pthread_mutex_unlock(&q->qlock);
-		return 0;
+		return 1;	/* XXX: when an entry gets added */
 	}
 
 	return -1;
