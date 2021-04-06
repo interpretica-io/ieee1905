@@ -48,9 +48,7 @@
 #include "i1905_extension.h"
 
 
-// TODO: combine following headers into one
 #include "1905_tlvs.h"
-#include "lldp_tlvs.h"
 
 
 

@@ -48,7 +48,6 @@
 
 
 #include "1905_tlvs.h"
-#include "lldp_tlvs.h"
 
 #if 0
 static struct i1905_ipv4 *alloc_ipv4(void)

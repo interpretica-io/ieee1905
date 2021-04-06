@@ -44,7 +44,6 @@
 #include "i1905_dm.h"
 
 #include "1905_tlvs.h"
-#include "lldp_tlvs.h"
 
 
 static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
