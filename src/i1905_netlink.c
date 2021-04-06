@@ -244,6 +244,10 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 	int ret;
 
 
+	if (hwaddr_is_zero(macaddr))
+		return 0;
+
+
 	ret = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
 			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
 
@@ -251,7 +255,7 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 	if (if_isbridge(ifname)) {
 		i1905_update_neigh_brport(priv, ifname);
 
-		if (ret > 0) {
+		if (1 /* ret > 0 */) {
 			uint16_t brport;
 
 			brport = neigh_get_brport(&priv->neigh_q, macaddr);
@@ -261,7 +265,7 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 	}
 
 	/* if the new neigh is of wifi type, mark it accordingly */
-	if (ret > 0 && ifname) {
+	if (/* ret > 0 && */ ifname) {
 		if (i1905_neigh_is_wifi_type(priv, ifname, macaddr))
 			neigh_set_type(&priv->neigh_q, macaddr, NEIGH_TYPE_WIFI);
 	}
@@ -477,7 +481,7 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 				memcpy(hwaddr, nl_addr_get_binary_addr(lladdr),
 					nl_addr_get_len(lladdr));
 
-			if (hwaddr_is_mcast(hwaddr)) {
+			if (hwaddr_is_zero(hwaddr) || hwaddr_is_mcast(hwaddr)) {
 				nl_object_put((struct nl_object *) neigh);
 				nobj = nl_cache_get_next(nobj);
 				neigh = (struct rtnl_neigh *)nobj;
