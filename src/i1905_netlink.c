@@ -42,6 +42,7 @@
 
 
 #include <easy/easy.h>
+#include <wifi.h>
 
 #include "debug.h"
 
@@ -55,6 +56,7 @@
 #include "i1905_dm.h"
 #include "i1905.h"
 
+#include "1905_tlvs.h"
 
 struct i1905_nlevent {
 	struct uloop_fd uloop;
@@ -105,18 +107,163 @@ static struct event_socket rtnl_event = {
 	.sock_bufsize = 0x20000,
 };
 
+struct br_fdb_entry {
+	uint8_t macaddr[6];
+	uint16_t port;
+};
+
+/* defined in linux/if_bridge.h */
+struct __fdb_entry {
+        __u8 mac_addr[6];
+        __u8 port_no;
+        __u8 is_local;
+        __u32 ageing_timer_value;
+        __u8 port_hi;
+        __u8 pad0;
+        __u16 unused;
+};
+
+int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
+{
+	struct br_fdb_entry fdbs[512];
+	struct __fdb_entry fdb[256];
+	bool skiplocal = true;
+	char path[512] = {0};
+	long offset = 0;
+	int i, n;
+	int num = 0;
+	FILE *f;
+
+
+	snprintf(path, 512, "/sys/class/net/%s/brforward", brname);
+	f = fopen(path, "r");
+	if (!f)
+		return -1;
+
+	do {
+		memset(fdb, 0, sizeof(fdb));
+		fseek(f, offset * sizeof(struct __fdb_entry), SEEK_SET);
+		n = fread(fdb, sizeof(struct __fdb_entry), 256, f);
+		if (n <= 0)
+			break;
+
+		//TODO: extend when more than 256 entries
+		if (num > 255)
+			break;
+
+		for (i = 0; i < n; i++) {
+			if (skiplocal && fdb[i].is_local == 1)
+				continue;
+
+			memcpy(fdbs[num].macaddr, fdb[i].mac_addr, 6);
+			fdbs[num].port = fdb[i].port_no;
+			num++;
+		}
+		offset += n;
+	} while (n > 0);
+
+	fclose(f);
+
+	for (i = 0; i < num; i++) {
+		struct neigh_entry *t;
+
+		fprintf(stderr, "FDB[%d] : " MACFMT "  port = %hu\n",
+			i, MAC2STR(fdbs[i].macaddr), fdbs[i].port);
+
+		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
+		if (t) {
+			t->brport = fdbs[i].port;
+#if 0
+			char *ifname;
+
+			ifname = i1905_brport_to_ifname(priv, fdbs[i].port);
+			if (ifname) {
+				memset(t->ifname, 0, 16);
+				strncpy(t->ifname, ifname, 16);
+			}
+#endif
+		}
+	}
+
+	fprintf(stderr, "\n");
+
+	return 0;
+}
+
+static int i1905_neigh_is_wifi_type(struct i1905_private *priv, char *ifname,
+				    uint8_t *macaddr)
+{
+	struct i1905_interface *iface;
+	struct ieee80211_info *wifi;
+	enum if_mediatype mtype;
+	uint8_t stas[768] = {0};
+	int num = 128;
+	int ret;
+	int i;
+
+
+
+	if (if_isbridge(ifname)) {
+		warn("Only non-composite ifname is allowed in this function\n");
+		return 0;
+	}
+
+
+	if_getmediatype(ifname, &mtype);
+	if (mtype != IF_MEDIA_WIFI)
+		return 0;
+
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (!iface || iface->mediainfo == NULL)
+		return 0;
+
+	wifi = (struct ieee80211_info *)iface->mediainfo;
+	if (wifi->role != IEEE80211_ROLE_AP)
+		return 0;
+
+
+	ret = wifi_get_assoclist(ifname, stas, &num);
+	if (ret)
+		return 0;
+
+	for (i = 0; i < num; i++) {
+		if (!memcmp(&stas[i*6], macaddr, 6)) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
 static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 					 char *ifname, uint8_t *macaddr,
 					 struct ip_address *ip,
 					 uint16_t state)
 {
-	neigh_enqueue(&priv->neigh_q, macaddr, state, ifname, NEIGH_TYPE_UNKNOWN,
-		      ip, NEIGH_AGEOUT_DEFAULT, NULL);
+	int ret;
 
+
+	ret = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
+			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
 
 	/* update bridge port_nos on which the hosts are last seen */
 	if (if_isbridge(ifname)) {
-		i1905_get_bridge_fdb(priv, ifname);
+		i1905_update_neigh_brport(priv, ifname);
+
+		if (ret > 0) {
+			uint16_t brport;
+
+			brport = neigh_get_brport(&priv->neigh_q, macaddr);
+			if (brport != 0xffff)
+				ifname = i1905_brport_to_ifname(priv, brport);
+		}
+	}
+
+	/* if the new neigh is of wifi type, mark it accordingly */
+	if (ret > 0 && ifname) {
+		if (i1905_neigh_is_wifi_type(priv, ifname, macaddr))
+			neigh_set_type(&priv->neigh_q, macaddr, NEIGH_TYPE_WIFI);
 	}
 
 	neigh_queue_print(&priv->neigh_q);
@@ -275,89 +422,6 @@ int hwaddr_is_mcast(const uint8_t *a)
 	return !!(a[0] & 0x01);
 }
 
-struct br_fdb_entry {
-	uint8_t macaddr[6];
-	uint16_t port;
-};
-
-/* defined in linux/if_bridge.h */
-struct __fdb_entry {
-        __u8 mac_addr[6];
-        __u8 port_no;
-        __u8 is_local;
-        __u32 ageing_timer_value;
-        __u8 port_hi;
-        __u8 pad0;
-        __u16 unused;
-};
-
-
-int i1905_get_bridge_fdb(struct i1905_private *priv, char *brname)
-{
-	struct br_fdb_entry fdbs[512];
-	struct __fdb_entry fdb[256];
-	bool skiplocal = true;
-	char path[512] = {0};
-	long offset = 0;
-	int i, n;
-	int num = 0;
-	FILE *f;
-
-
-	snprintf(path, 512, "/sys/class/net/%s/brforward", brname);
-	f = fopen(path, "r");
-	if (!f)
-		return -1;
-
-	do {
-		memset(fdb, 0, sizeof(fdb));
-		fseek(f, offset * sizeof(struct __fdb_entry), SEEK_SET);
-		n = fread(fdb, sizeof(struct __fdb_entry), 256, f);
-		if (n <= 0)
-			break;
-
-		//TODO: extend when more than 256 entries
-		if (num > 255)
-			break;
-
-		for (i = 0; i < n; i++) {
-			if (skiplocal && fdb[i].is_local == 1)
-				continue;
-
-			memcpy(fdbs[num].macaddr, fdb[i].mac_addr, 6);
-			fdbs[num].port = fdb[i].port_no;
-			num++;
-		}
-		offset += n;
-	} while (n > 0);
-
-	fclose(f);
-
-	for (i = 0; i < num; i++) {
-		struct neigh_entry *t;
-
-		fprintf(stderr, "FDB[%d] : " MACFMT "  port = %hu\n",
-			i, MAC2STR(fdbs[i].macaddr), fdbs[i].port);
-
-		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
-		if (t) {
-			t->brport = fdbs[i].port;
-#if 0
-			char *ifname;
-
-			ifname = i1905_brport_to_ifname(priv, fdbs[i].port);
-			if (ifname) {
-				memset(t->ifname, 0, 16);
-				strncpy(t->ifname, ifname, 16);
-			}
-#endif
-		}
-	}
-
-	fprintf(stderr, "\n");
-
-	return 0;
-}
 
 int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 {
@@ -445,28 +509,8 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 
 	if (if_isbridge(ifname)) {
 		/* bridge port_nos on which the hosts are last seen */
-		i1905_get_bridge_fdb(priv, ifname);
+		i1905_update_neigh_brport(priv, ifname);
 	}
-
-#if 0
-	struct i1905_interface *iface;
-
-	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-		if (IS_MEDIA_WIFI(iface->media)) {
-			struct ieee80211_info *w;
-
-			w = (struct ieee80211_info *)iface->mediainfo;
-			if (w->role == IEEE80211_ROLE_AP) {
-				uint8_t stas[768] = {0};
-				int num = 128;
-
-				ret = wifi_get_assoclist(ifname, stas, &num);
-				if (!ret) {
-				}
-			}
-		}
-	}
-#endif
 
 	fprintf(stderr, "-------------------------------\n");
 	neigh_queue_print(&priv->neigh_q);
