@@ -315,6 +315,41 @@ int ipaddr_equal(struct ip_address *a, struct ip_address *b)
 			sizeof(struct in6_addr));
 }
 
+int neigh_set_type(void *nq, uint8_t *macaddr, enum neigh_type type)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+
+
+	e = neigh_lookup(nq, macaddr);
+	if (!e)
+		return -1;
+
+	pthread_mutex_lock(&q->qlock);
+	e->type = type;
+	pthread_mutex_unlock(&q->qlock);
+
+	return 0;
+}
+
+uint16_t neigh_get_brport(void *nq, uint8_t *macaddr)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+	uint16_t brport = 0xffff;
+
+
+	e = neigh_lookup(nq, macaddr);
+	if (!e)
+		return 0xffff;
+
+	pthread_mutex_lock(&q->qlock);
+	brport = e->brport;
+	pthread_mutex_unlock(&q->qlock);
+
+	return brport;
+}
+
 int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 		  enum neigh_type type, struct ip_address *ip, uint32_t timeout,
 		  void *cookie)
