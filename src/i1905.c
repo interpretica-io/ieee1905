@@ -548,6 +548,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
 		  uint8_t *data, int datalen)
 {
+	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
 	struct cmdu_buff *frm = NULL;
 	struct i1905_private *priv;
 	uint16_t resp_type;
@@ -616,12 +617,37 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return ret;
 	}
 
+	if (hwaddr_equal(dst, iface->aladdr)) {
+		int res;
+
+		priv = (struct i1905_private *)ifpriv->i1905private;
+
+		res = extmodule_maybe_process_cmdu(&priv->extlist, frm);
+		switch (res) {
+		case CMDU_NOK:
+			break;
+		case CMDU_DROP:
+			break;
+		case CMDU_OK:
+			fprintf(stderr, "Extension return OK\n");
+			break;
+		case CMDU_SKIP:
+			break;
+		default:
+			break;
+		}
+
+		//TODO: check res and decide
+		goto out_enqueue;
+	}
+
 	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
 		fprintf(stderr, "%s: failed!!!!!!!\n", __func__);
 		goto out;
 	}
 
+out_enqueue:
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
 		priv = (struct i1905_private *)ifpriv->i1905private;
