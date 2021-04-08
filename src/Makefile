@@ -24,7 +24,9 @@ OBJS = cmdu.o \
 	worker.o
 
 LIBOBJS = cmdu.o \
-	i1905_wsc.o
+	i1905_wsc.o \
+	timer.o \
+	util.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -leasy
