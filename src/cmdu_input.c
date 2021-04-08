@@ -103,6 +103,8 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
+	neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
+
 	//TODO: conditionally send topology query
 	ret = i1905_send_topology_query(iface, aladdr_origin);
 	ret |= i1905_send_link_metric_query(iface, aladdr_origin);
@@ -156,6 +158,8 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 			"%s: Error handling neighbor " MACFMT" change notification\n",
 			__func__, MAC2STR(aladdr_origin));
 	}
+
+	neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
 
 	/* relay mcast the change notification */
 	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, iface->aladdr,

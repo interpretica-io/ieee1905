@@ -49,6 +49,7 @@ struct neigh_entry {
 	char ifname[16];
 	uint16_t brport;		/* valid when 'ifname' is bridge type */
 	enum neigh_type type;
+	uint8_t is1905;
 	void *cookie;
 	struct list_head iplist;	/* list of struct ip_address_entry */
 	struct hlist_node hlist;
@@ -75,6 +76,8 @@ struct neigh_entry *neigh_queue_print(void *q);
 
 int neigh_set_type(void *q, uint8_t *macaddr, enum neigh_type type);
 uint16_t neigh_get_brport(void *q, uint8_t *macaddr);
+int neigh_set_1905(void *q, uint8_t *macaddr);
+bool is_neigh_1905(void *q, uint8_t *macaddr);
 
 struct neigh_entry *neigh_lookup(void *q, uint8_t *macaddr);
 int neigh_dequeue(void *q, uint8_t *macaddr, void **cookie);

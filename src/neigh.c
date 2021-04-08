@@ -350,6 +350,41 @@ uint16_t neigh_get_brport(void *nq, uint8_t *macaddr)
 	return brport;
 }
 
+int neigh_set_1905(void *nq, uint8_t *macaddr)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+
+
+	e = neigh_lookup(nq, macaddr);
+	if (!e)
+		return -1;
+
+	pthread_mutex_lock(&q->qlock);
+	e->is1905 = 1;
+	pthread_mutex_unlock(&q->qlock);
+
+	return 0;
+}
+
+bool is_neigh_1905(void *nq, uint8_t *macaddr)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+	bool is1905;
+
+
+	e = neigh_lookup(nq, macaddr);
+	if (!e)
+		return false;
+
+	pthread_mutex_lock(&q->qlock);
+	is1905 = e->is1905 == 1 ? true : false;
+	pthread_mutex_unlock(&q->qlock);
+
+	return is1905;
+}
+
 int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 		  enum neigh_type type, struct ip_address *ip, uint32_t timeout,
 		  void *cookie)
