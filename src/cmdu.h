@@ -110,6 +110,10 @@ struct cmdu_buff *cmdu_alloc(int size);
 struct cmdu_buff *cmdu_alloc_default(void);
 struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t *mid);
 
+struct cmdu_buff *cmdu_alloc_custom(uint16_t type, uint16_t *mid,
+				    char *ifname, uint8_t *origin,
+				    uint8_t *tlvs, uint32_t tlvslen);
+
 void cmdu_free(struct cmdu_buff *c);
 
 static inline void cmdu_set_type(struct cmdu_buff *c, uint16_t type)

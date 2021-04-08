@@ -279,6 +279,34 @@ int cmdu_copy_tlvs_linear(struct cmdu_buff *c, uint8_t *tlvs, uint32_t tlvslen)
 	return 0;
 }
 
+struct cmdu_buff *cmdu_alloc_custom(uint16_t type, uint16_t *mid, char *ifname,
+				    uint8_t *origin, uint8_t *tlvs,
+				    uint32_t tlvslen)
+{
+	struct cmdu_buff *f;
+	int ret;
+
+
+	f = cmdu_alloc_simple(type, mid);
+	if (!f) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	ret = cmdu_copy_tlvs_linear(f, tlvs, tlvslen);
+	if (ret) {
+		fprintf(stderr, "%s: tlv-length > max cmdu size!\n", __func__);
+		cmdu_free(f);
+		return NULL;
+	}
+
+	memcpy(f->dev_macaddr, origin, 6);
+	if (ifname)
+		strncpy(f->dev_ifname, ifname, 15);
+
+	return f;
+}
+
 int cmdu_copy_tlvs(struct cmdu_buff *c, struct tlv *tv[], int tv_arrsize)
 {
 	uint16_t tlvslen = 0;
