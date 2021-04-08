@@ -42,7 +42,7 @@ LIBS += -rdynamic -ldl
 
 .PHONY: all clean tests
 
-all: i1905d libi1905 extmods tests
+all: i1905d libi1905.so extmods tests
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -50,7 +50,7 @@ all: i1905d libi1905 extmods tests
 i1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-libi1905: $(LIBOBJS)
+libi1905.so: $(LIBOBJS)
 	$(CC) -shared -Wl,-soname,libi1905.so $^ -o $@ $(LIBS)
 
 extmods:
