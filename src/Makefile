@@ -3,26 +3,27 @@ CFLAGS+=-I. -D_GNU_SOURCE
 CFLAGS+= -g -Wall
 
 OBJS = cmdu.o \
-       cmdu_input.o  \
-       cmdu_output.o \
-       config.o \
-       cryptutil.o \
-       i1905.o \
-       i1905_dm.o \
-       i1905_al.o \
-       i1905_wsc.o \
-       i1905_extension.o \
-       i1905_ubus.o \
-       i1905_netlink.o \
-       main.o \
-       debug.o \
-       timer.o \
-       util.o \
-       cmdu_ackq.o \
-       cmduqueue.o \
-       neigh.o \
-       worker.o
+	cmdu_input.o  \
+	cmdu_output.o \
+	config.o \
+	cryptutil.o \
+	i1905.o \
+	i1905_dm.o \
+	i1905_al.o \
+	i1905_wsc.o \
+	i1905_extension.o \
+	i1905_ubus.o \
+	i1905_netlink.o \
+	main.o \
+	debug.o \
+	timer.o \
+	util.o \
+	cmdu_ackq.o \
+	cmduqueue.o \
+	neigh.o \
+	worker.o
 
+LIBOBJS = cmdu.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -leasy
@@ -41,7 +42,7 @@ LIBS += -rdynamic -ldl
 
 .PHONY: all clean tests
 
-all: i1905d extmods tests
+all: i1905d libi1905 extmods tests
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -49,6 +50,8 @@ all: i1905d extmods tests
 i1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
+libi1905: $(LIBOBJS)
+	$(CC) -shared -Wl,-soname,libi1905.so $^ -o $@ $(LIBS)
 
 extmods:
 	@echo "$(extmod_subdirs)"
@@ -56,7 +59,6 @@ extmods:
 
 tests:
 	$(MAKE) -C tests all
-
 
 clean:
 	rm -f *.o $(EXECS)
