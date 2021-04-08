@@ -169,6 +169,11 @@ static int mapclient_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
 			    struct blob_attr *msg)
 {
 	char *str;
+	struct ubus_subscriber *s = container_of(obj, struct ubus_subscriber, obj);
+	struct mapclient_private *priv = container_of(s, struct mapclient_private, sub);
+
+
+	fprintf(stderr, "sub_cb: &mapclient_private = %p\n", priv);
 
 	str = blobmsg_format_json(msg, true);
 	fprintf(stderr, "Received notification '%s': %s\n", type, str);
@@ -204,6 +209,7 @@ static int mapclient_subscribe(struct mapclient_private *priv, uint32_t oid)
 	if (ret)
 		fprintf(stderr, "Failed to subscribe: %s\n", ubus_strerror(ret));
 
+	fprintf(stderr, "&mapclient_private = %p\n", priv);
 	return 0;
 }
 
@@ -225,6 +231,8 @@ static void register_cb(struct ubus_request *req, int type, struct blob_attr *ms
 		mapclient_subscribe(priv, oid);
 	}
 }
+
+
 
 static void mapclient_subscribe_for_cmdus(struct mapclient_private *priv)
 {
