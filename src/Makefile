@@ -23,7 +23,8 @@ OBJS = cmdu.o \
 	neigh.o \
 	worker.o
 
-LIBOBJS = cmdu.o
+LIBOBJS = cmdu.o \
+	i1905_wsc.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -leasy
