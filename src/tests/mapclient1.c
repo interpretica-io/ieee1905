@@ -87,7 +87,17 @@ typedef int (*cmdu_handler_t)(const char *ifname, uint8_t *from, uint8_t *rxdata
 
 
 static const cmdu_handler_t i1905ftable[] = {
+	[0x00] = NULL,
+	[0x01] = NULL,
 	[0x02] = handle_topology_query,
+	[0x03] = NULL,
+	[0x04] = NULL,
+	[0x05] = NULL,
+	[0x06] = NULL,
+	[0x07] = NULL,
+	[0x08] = NULL,
+	[0x09] = NULL,
+	[0x0a] = NULL,
 };
 
 #define CMDU_TYPE_MAP_START	0x8000
@@ -135,6 +145,7 @@ static int mapclient_handle_cmdu_notification(struct blob_attr *msg)
 
 	data_strlen = blobmsg_data_len(tb[4]);
 	data_len = (data_strlen - 1) / 2;
+
 	data_str = calloc(1, data_strlen * sizeof(char));
 	data = calloc(1, data_len * sizeof(uint8_t));
 	if (data_str && data) {
@@ -150,7 +161,7 @@ static int mapclient_handle_cmdu_notification(struct blob_attr *msg)
 		f = i1905ftable;
 	}
 
-	if (f[idx]) {
+	if (ARRAY_SIZE(f) > idx && f[idx]) {
 		ret = f[idx](ifname, origin, data, data_len, NULL, NULL);
 		//ret = f[idx](dev_ifname, origin, rxf, priv, cookie);
 	}
