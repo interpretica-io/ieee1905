@@ -617,7 +617,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return ret;
 	}
 
-	if (hwaddr_equal(dst, iface->aladdr)) {
+	if (hwaddr_equal(dst, iface->aladdr) || hwaddr_is_mcast(dst)) {
 		int res;
 
 		priv = (struct i1905_private *)ifpriv->i1905private;
@@ -648,6 +648,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	}
 
 out_enqueue:
+	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
 		priv = (struct i1905_private *)ifpriv->i1905private;
