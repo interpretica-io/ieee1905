@@ -413,6 +413,9 @@ struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 	struct i1905_selfdevice *self;
 
 
+	if (!ifname || !priv)
+		return NULL;
+
 	self = &priv->dm.self;
 
 	list_for_each_entry(ifs, &self->iflist, list) {
@@ -562,52 +565,14 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	}
 
 
-	frm = cmdu_alloc_default();
+	frm = cmdu_alloc_simple(type, mid);
 	if (!frm) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
-	frm->cdata = (struct cmdu_linear *)(frm->head + 18);
-	cmdu_set_type(frm, type);
-
-	if (*mid == 0)
-		*mid = cmdu_get_next_mid();
-
-	cmdu_set_mid(frm, *mid);
-	CMDU_SET_LAST_FRAGMENT(frm->cdata);
-
-	frm->data = (uint8_t *)(frm->cdata + 1);
-	frm->tail = frm->data;
-
-
-	if (data)
+	if (data && datalen > 0)
 		ret = cmdu_put(frm, data, datalen);
-
-
-#if 0	// TODO: extension handling
-	if (ifpriv) {
-		int res;
-
-		priv = (struct i1905_private *)ifpriv->i1905private;
-
-		// TODO: hook macro for extensions
-		res = extmodule_maybe_process_cmdu(&priv->extlist, frm);
-		switch (res) {
-		case CMDU_NOK:
-			break;
-		case CMDU_DROP:
-			break;
-		case CMDU_OK:
-			fprintf(stderr, "Extension return OK\n");
-			break;
-		case CMDU_SKIP:
-			break;
-		default:
-			break;
-		}
-	}
-#endif
 
 	if (!ret)
 		ret = cmdu_put_eom(frm);
@@ -617,6 +582,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return ret;
 	}
 
+#if 0
 	if (hwaddr_equal(dst, iface->aladdr) || hwaddr_is_mcast(dst)) {
 		int res;
 
@@ -640,6 +606,39 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		//TODO: check res and decide
 		goto out_enqueue;
 	}
+#endif
+	priv = (struct i1905_private *)ifpriv->i1905private;
+
+	/* NOTE: in receive path, ifname_to_interface() will
+	 * return -1, meaning no further receive processing by
+	 * the base 1905 will take place.
+	 * It is expected that extensions, if any, will consume
+	 * that looped back cmdu.
+	 */
+	if (hwaddr_equal(dst, iface->aladdr)) {
+		//dev_macaddr = zero
+		//dev_ifname = ""
+		cmdu_enqueue(&priv->rxqueue, frm);
+		cmdu_queue_signal(&priv->rxqueue);
+		return 0;
+	}
+
+	/* for multicast cmdu, a copy of the cmdu will be
+	 * looped back for the extensions to handle in the
+	 * receive path.
+	 */
+	if (hwaddr_is_mcast(dst)) {
+		struct cmdu_buff *frmdup;
+
+		frmdup = cmdu_clone(frm);
+		if (frmdup) {
+			//dev_macaddr = zero
+			//dev_ifname = ""
+			fprintf(stderr, "@@@@@@@@@@@@@@ TX Clone @@@@>>>>>>>>>>>>>>>>>>>>>>>>\n");
+			cmdu_enqueue(&priv->rxqueue, frmdup);
+			cmdu_queue_signal(&priv->rxqueue);
+		}
+	}
 
 	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
@@ -647,6 +646,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		goto out;
 	}
 
+	fprintf(stderr, "@@@@@@@@@@@@@@ TX @@@@>>>>>>>>>>>>>>>>>>>>>>>>\n");
 out_enqueue:
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
