@@ -196,11 +196,12 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions, struct cmdu_buff 
 		}
 
 		if (type >= CMDU_TYPE_TOPOLOGY_DISCOVERY && type <= CMDU_TYPE_MAX) {
-			for (i = 0; i < e->num_ext; i++)
+			for (i = 0; i < e->num_ext; i++) {
 				if (e->ext[i].type == type) {
 					ret = e->process_cmdu(e->priv, frm);
 					return ret;
 				}
+			}
 		}
 	}
 
