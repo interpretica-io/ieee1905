@@ -51,6 +51,8 @@ int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
 int if_brportnum(const char *ifname);
 
+int hwaddr_is_mcast(const uint8_t *a);
+
 #ifndef BIT
 #define BIT(x)	(1 << (x))
 #endif

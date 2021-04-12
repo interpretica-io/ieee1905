@@ -90,23 +90,25 @@ void log_message(int level, const char *fmt, ...)
 {
 	va_list args;
 
-	if (level > verbose) {
-		if (logfile_isfifo && ffd) {
-			time_t now = time(NULL);
-			struct tm *tm_now = localtime(&now);
-			const char *tm_fmt = "[%d-%02d-%02d %02d:%02d:%02d] ";
+	if (level > verbose)
+		return;
 
-			va_start(args, fmt);
-			dprintf(ffd, tm_fmt,
-				tm_now->tm_year + 1900,
-				tm_now->tm_mon + 1,
-				tm_now->tm_mday,
-				tm_now->tm_hour,
-				tm_now->tm_min,
-				tm_now->tm_sec);
-			vdprintf(ffd, fmt, args);
-			va_end(args);
-		}
+	if (logfile_isfifo && ffd) {
+		time_t now = time(NULL);
+		struct tm *tm_now = localtime(&now);
+		const char *tm_fmt = "[%d-%02d-%02d %02d:%02d:%02d] ";
+
+		va_start(args, fmt);
+		dprintf(ffd, tm_fmt,
+			tm_now->tm_year + 1900,
+			tm_now->tm_mon + 1,
+			tm_now->tm_mday,
+			tm_now->tm_hour,
+			tm_now->tm_min,
+			tm_now->tm_sec);
+		vdprintf(ffd, fmt, args);
+		va_end(args);
+
 		return;
 	}
 

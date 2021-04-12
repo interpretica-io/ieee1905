@@ -74,8 +74,8 @@ void cmdu_enqueue(struct cmdu_queue *q, struct cmdu_buff *m)
 {
 	pthread_mutex_lock(&q->lock);
 	list_add_tail(&m->list, &q->q);
-	fprintf(stderr, "After enqueue msg (%p),  qlen =%d\n",
-					m, __cmdu_queue_length(q));
+	/* fprintf(stderr, "After enqueue msg (%p),  qlen =%d\n",
+		m, __cmdu_queue_length(q)); */
 	pthread_mutex_unlock(&q->lock);
 }
 
@@ -99,8 +99,8 @@ struct cmdu_buff *cmdu_dequeue(struct cmdu_queue *q)
 		pthread_cond_wait(&q->empty, &q->lock);
 
 	m = __cmdu_dequeue(q);
-	fprintf(stderr, "After dequeue msg (%p),  qlen =%d\n",
-					m, __cmdu_queue_length(q));
+	/* fprintf(stderr, "After dequeue msg (%p),  qlen =%d\n",
+		m, __cmdu_queue_length(q)); */
 
 	pthread_mutex_unlock(&q->lock);
 

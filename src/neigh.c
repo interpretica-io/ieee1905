@@ -64,10 +64,10 @@ struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 	//e->ageing_tmo.tv_usec = roundup(e->ageing_tmo.tv_usec, 1000);
 	e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
 	e->cookie = cookie;
-	fprintf(stderr,
+	/* fprintf(stderr,
 		"    CREATE entry: " MACFMT " state = 0x%04x timeout = { %u (%lu:%lu) }\n",
 		MAC2STR(macaddr), state, e->ageing_time,
-		e->ageing_tmo.tv_sec, e->ageing_tmo.tv_usec / 1000);
+		e->ageing_tmo.tv_sec, e->ageing_tmo.tv_usec / 1000); */
 
 	return e;
 }
@@ -104,10 +104,10 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 
 
 	hlist_for_each_entry_safe(e, tmp, head, hlist) {
-		fprintf(stderr, "%s(): Checking for ageout: e->ageout = (%lu.%lu), now = (%lu.%lu)\n",
-				__func__,
-				e->ageing_tmo.tv_sec, e->ageing_tmo.tv_usec,
-				now.tv_sec, now.tv_usec);
+		/* fprintf(stderr, "%s(): Checking for ageout: e->ageout = (%lu.%lu), now = (%lu.%lu)\n",
+			__func__,
+			e->ageing_tmo.tv_sec, e->ageing_tmo.tv_usec,
+			now.tv_sec, now.tv_usec); */
 
 		if (timercmp(&e->ageing_tmo, &now, <=)) {
 			/* schedule a one-time probing for this entry after 1s.
@@ -125,8 +125,8 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 			} else {
 				st->pending_cnt--;
 				hlist_del(&e->hlist, head);
-				fprintf(stderr, MACFMT " state = 0x%04x aged out!\n",
-					MAC2STR(e->macaddr), e->state);
+				/* fprintf(stderr, MACFMT " state = 0x%04x aged out!\n",
+					MAC2STR(e->macaddr), e->state); */
 				neigh_entry_delete(e);
 			}
 		} else {
@@ -156,15 +156,15 @@ static void neigh_ageing_timer_run(atimer_t *t)
 
 	gettimeofday(&nu, NULL);
 
-	fprintf(stderr, "\n ----Timer now = %lu.%lu  --- cnt = %d---\n",
-		nu.tv_sec, nu.tv_usec, st->pending_cnt);
+	/* fprintf(stderr, "\n ----Timer now = %lu.%lu  --- cnt = %d---\n",
+		nu.tv_sec, nu.tv_usec, st->pending_cnt); */
 
 	//spin_lock(&st->hash_lock);
 	for (i = 0; i < NEIGH_ENTRIES_MAX; i++) {
 		if (hlist_empty(&st->table[i]))
 			continue;
 
-		fprintf(stderr, "i = %d\t", i);
+		//fprintf(stderr, "i = %d\t", i);
 		neigh_entry_ageout(st, &st->table[i], &min_next_tmo);
 	}
 
@@ -257,20 +257,20 @@ struct neigh_entry *neigh_queue_print(void *nq)
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
 			struct ip_address_entry *t;
 
-			fprintf(stderr, "Entry: " MACFMT " wifi = %d | ifname = %s (port = %hu)   state = %02x ipaddrs: ",
+			/* fprintf(stderr, "Entry: " MACFMT " wifi = %d | ifname = %s (port = %hu)   state = %02x ipaddrs: ",
 				MAC2STR(e->macaddr),
 				e->type == NEIGH_TYPE_WIFI ? 1 : 0,
 				e->ifname,
 				e->brport,
-				e->state);
+				e->state); */
 
 			list_for_each_entry(t, &e->iplist, list) {
 				char ipbuf[256] = {0};
 
 				inet_ntop(t->ip.family, &t->ip.addr, ipbuf, sizeof(ipbuf));
-				fprintf(stderr, "%s ", ipbuf);
+				/* fprintf(stderr, "%s ", ipbuf); */
 			}
-			fprintf(stderr, "\n");
+			/* fprintf(stderr, "\n"); */
 		}
 	}
 	pthread_mutex_unlock(&q->qlock);
@@ -364,9 +364,9 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 		struct ip_address_entry *ipaddr;
 		bool ipknown = false;
 
-		fprintf(stderr,
+		/* fprintf(stderr,
 			"Update: macaddr = " MACFMT " state = 0x%04x\n",
-			MAC2STR(macaddr), state);
+			MAC2STR(macaddr), state); */
 
 		pthread_mutex_lock(&q->qlock);
 		e->state = state;
@@ -375,8 +375,8 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 
 		/* reset probing if state becomes reachable */
 		if (e->probing && timer_pending(&e->probing_timer)) {
-			fprintf(stderr, "**** Resetting PROBING timer for " MACFMT "\n",
-				MAC2STR(e->macaddr));
+			/* fprintf(stderr, "**** Resetting PROBING timer for " MACFMT "\n",
+				MAC2STR(e->macaddr)); */
 			timer_del(&e->probing_timer);
 			e->probing = 0;
 		}
@@ -410,11 +410,11 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 				q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 
 				timer_set(&q->ageing_timer, e->ageing_time);
-				fprintf(stderr, "Update ageout timer for " MACFMT "========>\n",
-					MAC2STR(macaddr));
+				//fprintf(stderr, "Update ageout timer for " MACFMT "========>\n",
+				//	MAC2STR(macaddr));
 			}
 		} else {
-			fprintf(stderr, "Start ageout timer ========>\n");
+			//fprintf(stderr, "Start ageout timer ========>\n");
 			q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
 			q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, e->ageing_time);
@@ -431,9 +431,9 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 		hlist_add_head(&e->hlist, &q->table[idx]);
 
 		q->pending_cnt++;
-		fprintf(stderr,
+		/* fprintf(stderr,
 			"    ENQ:        " MACFMT " state = 0x%04x  ifname = %s\n",
-			MAC2STR(macaddr), state, ifname);
+			MAC2STR(macaddr), state, ifname); */
 
 
 		if (timer_pending(&q->ageing_timer)) {
@@ -444,7 +444,7 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
 				timer_set(&q->ageing_timer, e->ageing_time);
 			}
 		} else {
-			fprintf(stderr, "Start ageout timer ========>\n");
+			//fprintf(stderr, "Start ageout timer ========>\n");
 			q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
 			q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, e->ageing_time);
@@ -466,8 +466,8 @@ int neigh_dequeue(void *nq, uint8_t *macaddr, void **cookie)
 
 	e = neigh_lookup(nq, macaddr);
 	if (!e) {
-		fprintf(stderr, "DEQ: Entry " MACFMT " not found!\n",
-			MAC2STR(macaddr));
+		//fprintf(stderr, "DEQ: Entry " MACFMT " not found!\n",
+		//	MAC2STR(macaddr));
 		return -1;
 	}
 
@@ -478,7 +478,7 @@ int neigh_dequeue(void *nq, uint8_t *macaddr, void **cookie)
 	q->pending_cnt--;
 	pthread_mutex_unlock(&q->qlock);
 
-	fprintf(stderr, "DEQ: Entry " MACFMT "\n", MAC2STR(macaddr));
+	//fprintf(stderr, "DEQ: Entry " MACFMT "\n", MAC2STR(macaddr));
 
 
 	/* After returning cookie back to user, we can safely delete the e */

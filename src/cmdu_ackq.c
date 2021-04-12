@@ -18,6 +18,7 @@
 
 #include "timer.h"
 #include "cmdu_ackq.h"
+#include "debug.h"
 
 static int timeradd_msecs(struct timeval *a, unsigned long msecs,
 			  struct timeval *res)
@@ -48,7 +49,7 @@ struct cmdu_ackq_entry *cmdu_ackq_create_msg(uint16_t type, uint16_t mid,
 
 	msg = calloc(1, sizeof(*msg));
 	if (!msg) {
-		fprintf(stderr, "calloc failed. err = NOMEM\n");
+		err("calloc failed! -ENOMEM\n");
 		return NULL;
 	}
 
@@ -62,9 +63,9 @@ struct cmdu_ackq_entry *cmdu_ackq_create_msg(uint16_t type, uint16_t mid,
 	msg->ageing_tmo.tv_usec = (msg->ageing_tmo.tv_usec / 1000) * 1000;
 	memcpy(msg->origin, dest, 6);
 	msg->cookie = cookie;
-	fprintf(stderr,
-		"    CREATE msg: type = 0x%04x  mid = %hu origin = " MACFMT " timeout = { %u (%lu:%lu) }\n",
-		type, mid, MAC2STR(dest), msg->ageing_time, msg->ageing_tmo.tv_sec, msg->ageing_tmo.tv_usec / 1000);
+	loud("    CREATE msg: type = 0x%04x  mid = %hu origin = " MACFMT " timeout = { %u (%lu:%lu) }\n",
+		type, mid, MAC2STR(dest), msg->ageing_time,
+		msg->ageing_tmo.tv_sec, msg->ageing_tmo.tv_usec / 1000);
 
 	return msg;
 }
@@ -92,16 +93,16 @@ static void cmdu_ackq_ageout_entry(struct cmdu_ackq *st, struct hlist_head *head
 
 
 	hlist_for_each_entry_safe(msg, tmp, head, hlist) {
-		fprintf(stderr, "%s(): Entry msg->ageout = (%lu.%lu), now = (%lu.%lu)\n",
-				__func__,
-				msg->ageing_tmo.tv_sec, msg->ageing_tmo.tv_usec,
-				now.tv_sec, now.tv_usec);
+		loud("%s(): Entry msg->ageout = (%lu.%lu), now = (%lu.%lu)\n",
+		     __func__, msg->ageing_tmo.tv_sec, msg->ageing_tmo.tv_usec,
+		     now.tv_sec, now.tv_usec);
 
 		if (timercmp(&msg->ageing_tmo, &now, <=)) {
 			st->pending_cnt--;
 			hlist_del(&msg->hlist, head);
-			fprintf(stderr, "No response from " MACFMT " for CMDU 0x%x with mid = %hu\n",
-				MAC2STR(msg->origin), msg->type, msg->mid);
+			loud("No response from " MACFMT " for CMDU 0x%x with mid = %hu\n",
+			     MAC2STR(msg->origin), msg->type, msg->mid);
+
 			cmdu_ackq_delete_msg(msg);	//TODO: user decides timeout action
 		} else {
 			struct timeval new_next_tmo = { 0 };
@@ -130,15 +131,15 @@ static void cmdu_ackq_ageing_timer_run(atimer_t *t)
 
 	gettimeofday(&nu, NULL);
 
-	fprintf(stderr, "\n ----Timer now = %lu.%lu  --- cnt = %d---\n",
-		nu.tv_sec, nu.tv_usec, st->pending_cnt);
+	/* fprintf(stderr, "\n ----Timer now = %lu.%lu  --- cnt = %d---\n",
+		nu.tv_sec, nu.tv_usec, st->pending_cnt); */
 
 	//spin_lock(&st->hash_lock);
 	for (i = 0; i < CMDU_BACKLOG_MAX; i++) {
 		if (hlist_empty(&st->table[i]))
 			continue;
 
-		fprintf(stderr, "i = %d\t", i);
+		//fprintf(stderr, "i = %d\t", i);
 		cmdu_ackq_ageout_entry(st, &st->table[i], &min_next_tmo);
 	}
 
@@ -227,10 +228,8 @@ int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,
 
 	msg = cmdu_ackq_lookup(cmdu_q, type, mid, dest);
 	if (msg) {
-		fprintf(stderr,
-			"Duplicate: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
-			type, mid, MAC2STR(dest));
-
+		loud("Duplicate: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
+		     type, mid, MAC2STR(dest));
 		return -1;
 	}
 
@@ -242,10 +241,8 @@ int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,
 		hlist_add_head(&msg->hlist, &q->table[idx]);
 
 		q->pending_cnt++;
-		fprintf(stderr,
-			"    ENQ:        type = 0x%04x  mid = %hu origin = " MACFMT "\n",
-			type, mid, MAC2STR(dest));
-
+		loud("    ENQ:        type = 0x%04x  mid = %hu origin = " MACFMT "\n",
+		     type, mid, MAC2STR(dest));
 
 		if (timer_pending(&q->ageing_timer)) {
 			if (timercmp(&q->next_tmo, &msg->ageing_tmo, >)) {
@@ -253,10 +250,10 @@ int cmdu_ackq_enqueue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *dest,
 				q->next_tmo.tv_usec = msg->ageing_tmo.tv_usec;
 
 				timer_set(&q->ageing_timer, msg->ageing_time);
-				fprintf(stderr, "Adjust ageout timer ========>\n");
+				//fprintf(stderr, "Adjust ageout timer ===\n");
 			}
 		} else {
-			fprintf(stderr, "Start ageout timer ========>\n");
+			//fprintf(stderr, "Start ageout timer ===\n");
 			q->next_tmo.tv_sec = msg->ageing_tmo.tv_sec;
 			q->next_tmo.tv_usec = msg->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, msg->ageing_time);
@@ -277,10 +274,8 @@ int cmdu_ackq_dequeue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *src, v
 
 	msg = cmdu_ackq_lookup(cmdu_q, type, mid, src);
 	if (!msg) {
-		fprintf(stderr,
-			"DROP! CMDU not found: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
-			type, mid, MAC2STR(src));
-
+		loud("DROP! CMDU not found: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
+		     type, mid, MAC2STR(src));
 		return -1;
 	}
 
@@ -291,9 +286,8 @@ int cmdu_ackq_dequeue(void *cmdu_q, uint16_t type, uint16_t mid, uint8_t *src, v
 	q->pending_cnt--;
 	pthread_mutex_unlock(&q->qlock);
 
-	fprintf(stderr,
-		"DEQ: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
-		type, mid, MAC2STR(src));
+	loud("DEQ: type = 0x%04x  mid = %hu origin = " MACFMT "\n",
+	     type, mid, MAC2STR(src));
 
 
 	/* After returning cookie back to user, we can safely delete the msg */

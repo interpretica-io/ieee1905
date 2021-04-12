@@ -167,8 +167,8 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 	for (i = 0; i < num; i++) {
 		struct neigh_entry *t;
 
-		fprintf(stderr, "FDB[%d] : " MACFMT "  port = %hu\n",
-			i, MAC2STR(fdbs[i].macaddr), fdbs[i].port);
+		dbg("FDB[%d] : " MACFMT "  port = %hu\n", i,
+		    MAC2STR(fdbs[i].macaddr), fdbs[i].port);
 
 		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
 		if (t) {
@@ -184,8 +184,6 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 #endif
 		}
 	}
-
-	fprintf(stderr, "\n");
 
 	return 0;
 }
@@ -307,8 +305,8 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 
 	if_indextoname(ndm->ndm_ifindex, ifname);
 
-	err("Netlink neigh %s on %s   state = %s\n", ipbuf, ifname,
-	    rtnl_neigh_state2str(ndm->ndm_state, state, sizeof(state)));
+	loud("Netlink neigh %s on %s   state = %s\n", ipbuf, ifname,
+	     rtnl_neigh_state2str(ndm->ndm_state, state, sizeof(state)));
 
 
 	i1905_handle_neigh_tbl_change(priv, add, ifname, macaddr, &ip,
@@ -391,7 +389,7 @@ int i1905_register_nlevents(struct i1905_private *priv)
 	rtnl_event.sock = sk;
 
 	if (nl_socket_set_buffer_size(rtnl_event.sock, rtnl_event.sock_bufsize, 0)) {
-		fprintf(stderr, "%s: %d\n", __func__, __LINE__);
+		err("%s: %d\n", __func__, __LINE__);
 		goto out_err;
 	}
 
@@ -516,9 +514,11 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 		i1905_update_neigh_brport(priv, ifname);
 	}
 
+#ifdef NEIGH_DEBUG
 	fprintf(stderr, "-------------------------------\n");
 	neigh_queue_print(&priv->neigh_q);
 	fprintf(stderr, "-------------------------------\n");
+#endif
 
 	return 0;
 }

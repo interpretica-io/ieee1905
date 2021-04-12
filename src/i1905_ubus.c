@@ -736,9 +736,9 @@ static const struct blobmsg_policy cmdu_tx_policy[NUM_CMDU_TX_POLICY] = {
 	[CMDU_TX_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
 };
 
-int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
-		      struct ubus_request_data *req, const char *method,
-		      struct blob_attr *msg)
+int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
+			     struct ubus_request_data *req, const char *method,
+			     struct blob_attr *msg)
 {
 	struct i1905_interface_private *ifp =
 			container_of(obj, struct i1905_interface_private, obj);
@@ -821,6 +821,122 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
+		       struct ubus_request_data *req, const char *method,
+		       struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct blob_attr *tb[NUM_CMDU_TX_POLICY];
+	char dst_macstr[18] = {0};
+	char src_macstr[18] = {0};
+	struct blob_buf bb = {};
+	uint8_t dst[6] = {0};
+	uint8_t src[6] = {0};
+	char *data_str = NULL;
+	uint8_t *data = NULL;
+	const char *ifname;
+	uint16_t type = 0;
+	uint16_t mid = 0;
+	int data_len = 0;
+	int ret;
+
+
+
+	blobmsg_parse(cmdu_tx_policy, NUM_CMDU_TX_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	/* cmdu type and destination macaddress are mandatory */
+	if (!tb[CMDU_TX_DST] || !tb[CMDU_TX_TYPE])
+		return UBUS_STATUS_INVALID_ARGUMENT;
+
+
+	if (tb[CMDU_TX_DST]) {
+		strncpy(dst_macstr, blobmsg_data(tb[CMDU_TX_DST]),
+			sizeof(dst_macstr)-1);
+
+		if (hwaddr_aton(dst_macstr, dst) == NULL)
+			return UBUS_STATUS_INVALID_ARGUMENT;
+
+		if (hwaddr_is_zero(dst))
+			return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (tb[CMDU_TX_SRC]) {
+		strncpy(src_macstr, blobmsg_data(tb[CMDU_TX_SRC]),
+			sizeof(src_macstr)-1);
+
+		if (hwaddr_aton(src_macstr, src) == NULL)
+			return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (tb[CMDU_TX_TYPE])
+		type = blobmsg_get_u32(tb[CMDU_TX_TYPE]);
+
+
+	if (tb[CMDU_TX_DATA]) {
+		int data_strlen;
+
+		data_strlen = blobmsg_data_len(tb[CMDU_TX_DATA]);
+		data_len = (data_strlen - 1) / 2;
+		data_str = calloc(1, data_strlen * sizeof(char));
+		data = calloc(1, data_len * sizeof(uint8_t));
+
+		if (data_str && data) {
+			strncpy(data_str, blobmsg_data(tb[CMDU_TX_DATA]), data_strlen);
+			strtob(data_str, data_strlen, data);
+		}
+	}
+
+	if (hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst)) {
+		struct i1905_interface_private *ifpriv;
+		struct i1905_interface *iface;
+
+		/* send out through all interfaces */
+		ret = i1905_cmdu_tx(p, dst, src, type, &mid, data, data_len);
+
+		list_for_each_entry(iface, &p->dm.self.iflist, list) {
+			ifpriv = iface->priv;
+			ret &= i1905_cmdu_tx(ifpriv, dst, src, type, &mid, data, data_len);
+			/* if any ret = 0, return success */
+		}
+	} else {
+		uint16_t brport;
+
+		brport = neigh_get_brport(&p->neigh_q, dst);
+		if (brport != 0xffff) {
+			struct i1905_interface_private *ifpriv;
+			struct i1905_interface *iface;
+
+			ifname = i1905_brport_to_ifname(p, brport);
+			iface = i1905_ifname_to_interface(p, ifname);
+			if (iface) {
+				ifpriv = iface->priv;
+				ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid, data, data_len);
+			}
+		}
+	}
+
+	//ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid, data, data_len);
+
+	if (data_str)
+		free(data_str);
+
+	if (data)
+		free(data);
+
+
+	/* reply with mid and status of cmdu tx */
+	blob_buf_init(&bb, 0);
+	blobmsg_add_string(&bb, "status", ret == 0 ? "ok" : "fail");
+	if (!ret)
+		blobmsg_add_u32(&bb, "mid", mid);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return 0;
+}
+
 #define MAX_IFACE_METHODS	8
 static int add_iface_methods(struct ubus_object *iface_obj)
 {
@@ -845,7 +961,7 @@ do {									\
 			UBUS_METHOD_NOARG("neighbors", i1905_ubus_iface_neighbors));
 
 	UBUS_METHOD_ADD(iface_methods, n_methods,
-			UBUS_METHOD("cmdu", i1905_ubus_cmdu_tx, cmdu_tx_policy));
+			UBUS_METHOD("cmdu", i1905_ubus_iface_cmdu_tx, cmdu_tx_policy));
 
 #undef UBUS_METHOD_ADD
 
@@ -1026,7 +1142,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[7] = {
+	struct ubus_method m[8] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
@@ -1034,6 +1150,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		UBUS_METHOD_NOARG("neighbors", i1905_ubus_neighbors),
 		UBUS_METHOD("apconfig", i1905_ubus_apconfig, apconfig_policy),
 		UBUS_METHOD_NOARG("refresh", i1905_ubus_refresh),
+		UBUS_METHOD("cmdu", i1905_ubus_cmdu_tx, cmdu_tx_policy),
 	};
 	int num_methods = ARRAY_SIZE(m);
 

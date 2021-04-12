@@ -36,6 +36,7 @@
 #include <easy/easy.h>
 #include <wifi.h>
 
+#include "debug.h"
 #include "worker.h"
 #include "bufutil.h"
 #include "util.h"
@@ -113,7 +114,7 @@ static void i1905_load_extensions(struct i1905_private *p)
 		if (i1905_lookup_extension(p, e->name))
 			continue;
 
-		fprintf(stderr, "load extension '%s'\n", e->name);
+		dbg("load extension '%s'\n", e->name);
 		mod = i1905_load_extmodule(p, e->name);
 		if (mod)
 			list_add_tail(&mod->list, &p->extlist);
@@ -126,7 +127,7 @@ int i1905_extension_register(struct i1905_private *p, char *name)
 
 
 	if (i1905_lookup_extension(p, name)) {
-		fprintf(stderr, "extension '%s' already registered\n", name);
+		info("extension '%s' already registered\n", name);
 		return 0;
 	}
 
@@ -241,11 +242,11 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		uint8_t s = 0;
 		int ret;
 
-		fprintf(stderr, "%s: is WiFi ", ifname);
+		info("%s: is WiFi ", ifname);
 
 		n->mediainfo = calloc(1, sizeof(struct ieee80211_info));
 		if (!n->mediainfo) {
-			fprintf(stderr, "-ENOMEM\n");
+			err("-ENOMEM\n");
 			free(n);
 			return NULL;
 		}
@@ -258,22 +259,22 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		if (!ret) {
 			if (!!(s & WIFI_AX)) {
 				n->media = I1905_802_11AX;
-				fprintf(stderr, "802.11ax\n");
+				info("802.11ax\n");
 			} else if (!!(s & WIFI_AC)) {
 				n->media = I1905_802_11AC_5_GHZ;
-				fprintf(stderr, "802.11ac\n");
+				info("802.11ac\n");
 			} else if (!!(s & WIFI_N)) {
 				n->media = I1905_802_11N_5_GHZ;	//FIXME: 2.4
-				fprintf(stderr, "802.11n\n");
+				info("802.11n\n");
 			} else if (!!(s & WIFI_A)) {
 				n->media = I1905_802_11AC_5_GHZ;
-				fprintf(stderr, "802.11a\n");
+				info("802.11a\n");
 			} else if (!!(s & WIFI_G)) {
 				n->media = I1905_802_11G_2_4_GHZ;
-				fprintf(stderr, "802.11g\n");
+				info("802.11g\n");
 			} else {
 				n->media = I1905_802_11B_2_4_GHZ;
-				fprintf(stderr, "802.11b\n");
+				info("802.11b\n");
 			}
 		}
 
@@ -313,7 +314,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		/* get bssid */
 		ret = wifi_get_bssid(ifname, wifi->bssid);
 		if (ret)
-			fprintf(stderr, "error wifi_get_bssid()\n");
+			warn("error wifi_get_bssid()\n");
 
 
 		/* get ap bandwidth */
@@ -373,7 +374,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 			n->pbc_ongoing = true;
 
 	} else {
-		fprintf(stderr, "%s: is Ethernet\n", ifname);
+		info("%s: is Ethernet\n", ifname);
 		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
 		n->mediainfo = NULL;
 		n->authenticated = true;
@@ -471,7 +472,7 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 	ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
 	if (ret < 0) {
-		printf("%s: failed to send!!!!!!!\n", __func__);
+		dbg("%s: failed to send!!!!!!!\n", __func__);
 		return -1;
 	}
 
@@ -539,8 +540,8 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 		ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0,
 			     (struct sockaddr*)&sa, sizeof(struct sockaddr_ll));
 		if (ret < 0) {
-			fprintf(stderr, "Error sending relay mcast through '%s'\n",
-				ifs->ifname);
+			dbg("Error sending relay mcast through '%s'\n",
+			    ifs->ifname);
 		}
 	}
 
@@ -551,23 +552,29 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
 		  uint8_t *data, int datalen)
 {
-	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
+	struct i1905_interface *iface;
 	struct cmdu_buff *frm = NULL;
 	struct i1905_private *priv;
 	uint16_t resp_type;
+	int pending = 0;
 	int ret = 0;
 
 
+	if (!ifpriv)
+		return -1;
+
+	iface = i1905_interface_priv(ifpriv);
+
 	if (!data && is_cmdu_tlv_required(type)) {
-		fprintf(stderr, "%s: Invalid cmdu. %s requires tlv data\n",
-			__func__, cmdu_type2str(type));
+		err("%s: Invalid cmdu. %s requires tlv data\n", __func__,
+		    cmdu_type2str(type));
 		return -1;
 	}
 
 
 	frm = cmdu_alloc_simple(type, mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		err("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -634,19 +641,20 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		if (frmdup) {
 			//dev_macaddr = zero
 			//dev_ifname = ""
-			fprintf(stderr, "@@@@@@@@@@@@@@ TX Clone @@@@>>>>>>>>>>>>>>>>>>>>>>>>\n");
+			err("@@@@@@@@@@@@@@ TX CLONE >>>>>>>>>>>>>>>>>>>>>>>>\n");
 			cmdu_enqueue(&priv->rxqueue, frmdup);
-			cmdu_queue_signal(&priv->rxqueue);
+			pending = 1;
+			//cmdu_queue_signal(&priv->rxqueue);
 		}
 	}
 
 	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
-		fprintf(stderr, "%s: failed!!!!!!!\n", __func__);
+		err("%s: failed!\n", __func__);
 		goto out;
 	}
 
-	fprintf(stderr, "@@@@@@@@@@@@@@ TX @@@@>>>>>>>>>>>>>>>>>>>>>>>>\n");
+	err("@@@@@@@@@@@@@@ TX >>>>>>>>>>>>>>>>>>>>>>>>\n");
 out_enqueue:
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
@@ -656,11 +664,13 @@ out_enqueue:
 				  CMDU_DEFAULT_TIMEOUT, NULL);
 	}
 
+	/* signal rxqueue if pending */
+	if (pending)
+		cmdu_queue_signal(&priv->rxqueue);
 out:
 	cmdu_free(frm);
 	return ret;
 }
-
 
 static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 {
@@ -678,7 +688,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 
 		rxf = cmdu_alloc_default();
 		if (!rxf) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			err("%s: -ENOMEM\n", __func__);
 			return;
 		}
 
@@ -689,8 +699,8 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			break;
 		}
 
-		fprintf(stderr, "%s: Rx 1905 CMDU ifname = %s\n", __func__, iface->ifname);
-		bufprintf(rxf->head, res, "Received 1905 CMDU");
+		dbg("%s: Rx 1905 CMDU ifname = %s\n", __func__, iface->ifname);
+		//bufprintf(rxf->head, res, "Received 1905 CMDU");
 
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
 			/* vlan tagged */
@@ -823,7 +833,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 			break;
 		}
 
-		bufprintf(rxf->head, res, "Received lldp data");
+		//bufprintf(rxf->head, res, "Received lldp data");
 
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
 			/* vlan tagged */
@@ -1065,7 +1075,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 		struct i1905_interface *iface;
 
 
-		fprintf(stderr, "%s: ifname = %s\n", __func__, f->ifname);
+		dbg("%s: ifname = %s\n", __func__, f->ifname);
 
 		if (f->is_bridge && if_isbridge(f->ifname)) {
 			char cmd[512] = {0};
@@ -1075,7 +1085,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			int ret;
 			int i;
 
-			fprintf(stderr, "%s: %s is bridge\n", __func__, f->ifname);
+			dbg("%s: %s is bridge\n", __func__, f->ifname);
 			br_ifindex = if_nametoindex(f->ifname);
 			ret = br_get_iflist(f->ifname, &n, ifnames);
 			if (ret)
@@ -1096,22 +1106,22 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
 
-				fprintf(stderr, "bypass bridge flow for unicast CMDUs to " MACFMT "\n",
-					MAC2STR(iface->macaddr));
+				loud("bypass bridge flow for unicast CMDUs to " MACFMT "\n",
+				     MAC2STR(iface->macaddr));
 				snprintf(cmd, 511,
 					"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
 					MAC2STR(iface->macaddr));
 				system(cmd);
 			}
 
-			fprintf(stderr, "bypass bridge flow for CMDUs to our AL-address\n");
+			loud("bypass bridge flow for CMDUs to our AL-address\n");
 			snprintf(cmd, 511,
 				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
 				MAC2STR(cfg->macaddr));
 			system(cmd);
 
 
-			fprintf(stderr, "bypass bridge flow for multicast CMDUs\n");
+			loud("bypass bridge flow for multicast CMDUs\n");
 			snprintf(cmd, 511,
 				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
 				MAC2STR(MCAST_1905));
@@ -1131,8 +1141,8 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				i1905_init_interface(p, iface, i1905_setup_interface_priv);
 				iface->is_brif = false;
 				iface->brport = 0xffffffff;
-				fprintf(stderr, "%s: aladdr = " MACFMT "\n",
-					__func__, MAC2STR(cfg->macaddr));
+				info("%s: aladdr = " MACFMT "\n", __func__,
+				     MAC2STR(cfg->macaddr));
 
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
@@ -1146,11 +1156,11 @@ static int i1905_init_interfaces(struct i1905_private *p)
 							    NULL);
 					if (!res) {
 						p->al_ifindex = if_nametoindex(p->al_ifname);
-						fprintf(stderr, "Bringing up AL interface ifindex = %d\n",
-							p->al_ifindex);
+						dbg("Bringing up AL interface ifindex = %d\n",
+						    p->al_ifindex);
 						res = if_setflags(p->al_ifname, IFF_UP);
 						if (res) {
-							fprintf(stderr, "Failed to bring up al-interface!!!!!\n");
+							err("Failed to bring up al-interface!!!!!\n");
 						}
 					}
 				}
@@ -1181,7 +1191,7 @@ static int i1905_init_al(struct i1905_private *p)
 	cmdu_ackq_init(&p->txack_q);
 	neigh_queue_init(&p->neigh_q);
 
-	fprintf(stderr, "%s: starting rx worker...\n", __func__);
+	dbg("%s: starting rx worker...\n", __func__);
 	p->rxwork.data = p;
 	p->rxwork.func = i1905_cmdu_rxq_handler;
 	worker_init(&p->rxwork);
@@ -1385,7 +1395,7 @@ int i1905_init(void **priv, void *opts)
 	uloop_init();
 	p->ctx = ubus_connect(uopts->ubus_sockpath);
 	if (!p->ctx) {
-		fprintf(stderr, "Failed to connect to ubus\n");
+		err("Failed to connect to ubus\n");
 		goto out_err;
 	}
 	ubus_add_uloop(p->ctx);
@@ -1395,10 +1405,9 @@ int i1905_init(void **priv, void *opts)
 	i1905_reconfig(&p->cfg, uopts->confpath, uopts->conffile);
 	i1905_dump_config(&p->cfg);
 
-	fprintf(stderr, "%s:  priv = %p  registrar (2G = %d, 5G = %d))\n",
-		__func__, p,
-		!!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_2G)),
-		!!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_5G)));
+	dbg("%s:  priv = %p  registrar (2G = %d, 5G = %d))\n", __func__, p,
+	    !!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_2G)),
+	    !!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_5G)));
 
 
 	ret = i1905_init_al(p);
