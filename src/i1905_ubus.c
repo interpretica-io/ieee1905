@@ -874,7 +874,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 
 	if (tb[CMDU_TX_DATA]) {
-		int data_strlen;
+		int data_strlen = 0;
 
 		data_strlen = blobmsg_data_len(tb[CMDU_TX_DATA]);
 		data_len = (data_strlen - 1) / 2;
@@ -892,31 +892,33 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		struct i1905_interface *iface;
 
 		/* send out through all interfaces */
-		ret = i1905_cmdu_tx(p, dst, src, type, &mid, data, data_len);
-
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {
 			ifpriv = iface->priv;
 			ret &= i1905_cmdu_tx(ifpriv, dst, src, type, &mid, data, data_len);
 			/* if any ret = 0, return success */
 		}
 	} else {
-		uint16_t brport;
+		struct i1905_interface_private *ifpriv;
+		struct i1905_neighbor_interface *nif;
+		struct i1905_interface *iface;
+		bool sent = false;
 
-		brport = neigh_get_brport(&p->neigh_q, dst);
-		if (brport != 0xffff) {
-			struct i1905_interface_private *ifpriv;
-			struct i1905_interface *iface;
 
-			ifname = i1905_brport_to_ifname(p, brport);
-			iface = i1905_ifname_to_interface(p, ifname);
-			if (iface) {
-				ifpriv = iface->priv;
-				ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid, data, data_len);
+		list_for_each_entry(iface, &p->dm.self.iflist, list) {
+			list_for_each_entry(nif, &iface->nbriflist, list) {
+				if (hwaddr_equal(nif->aladdr, dst)) {
+					ret = i1905_cmdu_tx(iface->priv, dst,
+							    src, type, &mid,
+							    data, data_len);
+					sent = true;
+					break;
+				}
 			}
+
+			if (sent)
+				break;
 		}
 	}
-
-	//ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid, data, data_len);
 
 	if (data_str)
 		free(data_str);
