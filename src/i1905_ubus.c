@@ -785,6 +785,9 @@ int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	if (tb[CMDU_TX_TYPE])
 		type = blobmsg_get_u32(tb[CMDU_TX_TYPE]);
 
+	if (tb[CMDU_TX_MID])
+		mid = blobmsg_get_u32(tb[CMDU_TX_MID]);
+
 
 	if (tb[CMDU_TX_DATA]) {
 		int data_strlen;
@@ -872,6 +875,8 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	if (tb[CMDU_TX_TYPE])
 		type = blobmsg_get_u32(tb[CMDU_TX_TYPE]);
 
+	if (tb[CMDU_TX_MID])
+		mid = blobmsg_get_u32(tb[CMDU_TX_MID]);
 
 	if (tb[CMDU_TX_DATA]) {
 		int data_strlen = 0;
@@ -890,6 +895,9 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	if (hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst)) {
 		struct i1905_interface_private *ifpriv;
 		struct i1905_interface *iface;
+
+		if (!mid)
+			mid = cmdu_get_next_mid();
 
 		/* send out through all interfaces */
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {

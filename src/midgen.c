@@ -37,6 +37,7 @@ uint16_t cmdu_init_mid(void)
 		g_mid = 1;
 
 	mid = g_mid;
+	fprintf(stderr, "init mid = 0x%04x\n", mid);
 	pthread_mutex_unlock(&g_mid_lock);
 
 	return mid;
@@ -51,6 +52,7 @@ uint16_t cmdu_get_next_mid(void)
 	if (g_mid == 0xffff)
 		g_mid++;
 	mid = g_mid;
+	fprintf(stderr, "next mid = %hu (0x%04x)\n", mid, mid);
 	pthread_mutex_unlock(&g_mid_lock);
 
 	return mid;
