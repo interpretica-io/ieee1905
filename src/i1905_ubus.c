@@ -838,7 +838,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	uint16_t type = 0;
 	uint16_t mid = 0;
 	int data_len = 0;
-	int ret;
+	int ret = 0;
 
 
 
