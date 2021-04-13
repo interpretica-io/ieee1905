@@ -45,16 +45,19 @@ LIBS += -rdynamic -ldl
 
 .PHONY: all clean tests
 
-all: i1905d libi1905.so extmods tests
+all: libmidgen.so i1905d libi1905.so extmods tests
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 i1905d: $(OBJS)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBS) -lmidgen
 
 libi1905.so: $(LIBOBJS)
 	$(CC) -shared -Wl,-soname,libi1905.so $^ -o $@ $(LIBS)
+
+libmidgen.so: midgen.o
+	$(CC) -shared -Wl,-soname,libmidgen.so $^ -o $@ -pthread
 
 extmods:
 	@echo "$(extmod_subdirs)"

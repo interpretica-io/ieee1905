@@ -70,25 +70,6 @@ uint16_t tlv_total_length(struct tlv *t)
 	return tlv_length(t) + 3;
 }
 
-
-uint16_t g_mid;
-
-uint16_t cmdu_init_mid(void)
-{
-	uint8_t b[2];
-
-	get_random_bytes(2, b);
-	g_mid = *(uint16_t *)b;
-
-	return (g_mid == 0) ? g_mid = 1 : g_mid;
-}
-
-
-uint16_t cmdu_get_next_mid(void)
-{
-	return (g_mid % 0xffff == 0) ? g_mid += 2: g_mid++;
-}
-
 int is_cmdu_type_valid(uint16_t type)
 {
 	return (type >= CMDU_TYPE_TOPOLOGY_DISCOVERY &&

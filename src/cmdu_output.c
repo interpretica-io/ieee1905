@@ -39,6 +39,7 @@
 #include <easy/easy.h>
 
 
+#include "debug.h"
 #include "worker.h"
 #include "bufutil.h"
 #include "util.h"
@@ -761,7 +762,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		fprintf(stderr, "Invalid band %u in ap-autoconfig\n", freqband);
+		err("Invalid band %u in ap-autoconfig\n", freqband);
 		return -1;
 	}
 
@@ -774,7 +775,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 
 		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH, &mid);
 		if (!frm) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			err("%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -793,7 +794,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			dbg("%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
 			return -1;
 		}
@@ -809,7 +810,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 		t->data[0] = 0x00;
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			dbg("%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
 			return -1;
 		}
@@ -826,18 +827,18 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			dbg("%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
 			return -1;
 		}
 
 		cmdu_put_eom(frm);
 
-		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
+		loud("%s: ifname = %s\n", __func__, ifs->ifname);
 		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
-			fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
+			dbg("Error sending AP_AUTOCONFIG_SEARCH\n");
 		}
 
 		cmdu_free(frm);
@@ -867,7 +868,7 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		fprintf(stderr, "Invalid band %u in ap-autoconf renew\n", freqband);
+		err("Invalid band %u in ap-autoconf renew\n", freqband);
 		return -EINVAL;
 	}
 
@@ -883,7 +884,7 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 
 		frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW, &mid);
 		if (!frm) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			err("%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
