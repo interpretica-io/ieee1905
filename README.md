@@ -13,14 +13,14 @@ This package implements the IEEE-1905.
 ## i1905d command line options
 
 ````bash
-   -h               usage\n");
-   -s <socket path> ubus socket\n");
-   -D               run as a daemon\n");
-   -c <conf-file>   specify configuration file\n");
-   -d               debug level; more 'd's mean more verbose\n");
-   -p <pidfile>     pid file path\n");
-   -o <file>        log to file\n");
-   -f               treat above file as fifo\n");
+   -h               usage
+   -s <socket path> ubus socket
+   -D               run as a daemon
+   -c <conf-file>   specify configuration file
+   -d               debug level; more 'd's mean more verbose
+   -p <pidfile>     pid file path
+   -o <file>        log to file
+   -f               treat above file as fifo for rolling logs
 ````
 
 
@@ -105,6 +105,16 @@ root@iopsys:~# ubus -v list i1905.al.*
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
+````
+
+````bash
+root@iopsys:~# ubus -v list i1905.extension
+'i1905.extension' @d3d28211
+        "load":{"name":"String"}
+        "unload":{"name":"String"}
+        "start":{"name":"String"}
+        "stop":{"name":"String"}
+        "list":{}
 ````
 
 
