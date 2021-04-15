@@ -150,6 +150,11 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf);
 
 int i1905_send_bridge_discovery(struct i1905_interface *iface);
 
+
+struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface);
+struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *iface);
+struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface);
+
 int i1905_send_topology_discovery(struct i1905_interface *iface);
 
 int i1905_send_topology_notification(struct i1905_private *priv);

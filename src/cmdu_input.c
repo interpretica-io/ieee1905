@@ -54,9 +54,6 @@
 #include "i1905_extension.h"
 
 
-#define CMDU_TYPE_1905_START	0x0000
-#define CMDU_TYPE_1905_END	0x0012
-
 
 
 int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,

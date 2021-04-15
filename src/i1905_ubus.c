@@ -947,6 +947,128 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+/* cmdu prepare policy */
+enum {
+	CMDU_PREP_TYPE,		/* cmdu type */
+	CMDU_PREP_IFNAME,	/* interface name (optional) */
+	NUM_CMDU_PREP_POLICY,
+};
+
+static const struct blobmsg_policy cmdu_prep_policy[NUM_CMDU_PREP_POLICY] = {
+	[CMDU_PREP_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
+	[CMDU_PREP_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+};
+
+int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
+			    struct ubus_request_data *req, const char *method,
+			    struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct blob_attr *tb[NUM_CMDU_PREP_POLICY];
+	struct i1905_interface *iface = NULL;
+	struct cmdu_buff *cmdu = NULL;
+	struct blob_buf bb = {};
+	char ifname[16] = {0};
+	char *datastr = NULL;
+	uint16_t type = 0;
+
+
+
+	blobmsg_parse(cmdu_prep_policy, NUM_CMDU_PREP_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	/* cmdu type is mandatory */
+	if (!tb[CMDU_PREP_TYPE])
+		return UBUS_STATUS_INVALID_ARGUMENT;
+
+
+	type = blobmsg_get_u32(tb[CMDU_PREP_TYPE]);
+	if (type < CMDU_TYPE_1905_START && type > CMDU_TYPE_1905_END)
+		return UBUS_STATUS_INVALID_ARGUMENT;
+
+	if (tb[CMDU_PREP_IFNAME]) {
+		strncpy(ifname, blobmsg_data(tb[CMDU_PREP_IFNAME]), 16);
+		ifname[15] = '\0';
+
+		iface = i1905_ifname_to_interface(p, ifname);
+	}
+
+	if (!is_cmdu_tlv_required(type)) {
+		blob_buf_init(&bb, 0);
+		blobmsg_add_u32(&bb, "type", type);
+		blobmsg_add_string(&bb, "data", "");
+		ubus_send_reply(ctx, req, bb.head);
+		blob_buf_free(&bb);
+
+		return 0;
+	}
+
+	switch (type) {
+	case CMDU_TYPE_TOPOLOGY_DISCOVERY:
+		cmdu = i1905_build_topology_discovery(iface);
+		break;
+	case CMDU_TYPE_TOPOLOGY_NOTIFICATION:
+		cmdu = i1905_build_topology_notification(iface);
+		break;
+	case CMDU_TYPE_TOPOLOGY_RESPONSE:
+		cmdu = i1905_build_topology_response(iface);
+		break;
+#if 0
+	case CMDU_TYPE_VENDOR_SPECIFIC:
+		cmdu = i1905_build_vendor_specific(ifname);
+		break;
+	case CMDU_TYPE_LINK_METRIC_QUERY:
+		cmdu = i1905_build_link_metric_query(ifname);
+		break;
+	case CMDU_TYPE_LINK_METRIC_RESPONSE:
+		cmdu = i1905_build_link_metric_response(ifname);
+		break;
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH:
+		cmdu = i1905_build_ap_autoconfig_search(ifname);
+		break;
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE:
+		cmdu = i1905_build_ap_autoconfig_response(ifname);
+		break;
+#endif
+#if 0
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW
+	case CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION
+	case CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION
+	case CMDU_TYPE_HIGHER_LAYER_RESPONSE
+	case CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST
+	case CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE
+	case CMDU_TYPE_GENERIC_PHY_RESPONSE
+#endif
+	default:
+		break;
+	}
+
+	if (!cmdu)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+
+	datastr = calloc(1, 2 * cmdu->datalen * sizeof(char) + 1);
+	if (!datastr)
+		return UBUS_STATUS_UNKNOWN_ERROR;
+
+	btostr(cmdu->data, cmdu->datalen, datastr);
+	//fprintf(stderr, "datastr: '%s'\n", datastr);
+
+	/* reply with type and tlv data */
+	blob_buf_init(&bb, 0);
+	blobmsg_add_u32(&bb, "type", type);
+	blobmsg_add_string(&bb, "data", datastr);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	free(datastr);
+	cmdu_free(cmdu);
+
+	return 0;
+}
+
+
 #define MAX_IFACE_METHODS	8
 static int add_iface_methods(struct ubus_object *iface_obj)
 {
@@ -1152,7 +1274,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[8] = {
+	struct ubus_method m[9] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
@@ -1161,6 +1283,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		UBUS_METHOD("apconfig", i1905_ubus_apconfig, apconfig_policy),
 		UBUS_METHOD_NOARG("refresh", i1905_ubus_refresh),
 		UBUS_METHOD("cmdu", i1905_ubus_cmdu_tx, cmdu_tx_policy),
+		UBUS_METHOD("buildcmdu", i1905_ubus_cmdu_prepare, cmdu_prep_policy),
 	};
 	int num_methods = ARRAY_SIZE(m);
 

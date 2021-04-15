@@ -47,6 +47,9 @@ extern uint8_t MCAST_LLDP[];
 #define CMDU_TYPE_MAX                              LAST_1905_CMDU
 #define CMDU_TYPE_NONE                             0xffff
 
+#define CMDU_TYPE_1905_START                       0x0000
+#define CMDU_TYPE_1905_END                         CMDU_TYPE_MAX
+
 /* 1905 CMDU version */
 #define CMDU_MESSAGE_VERSION_1905_1_2013           0x00
 

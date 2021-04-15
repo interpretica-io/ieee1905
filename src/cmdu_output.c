@@ -138,38 +138,29 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 	return 0;
 }
 
-int i1905_send_topology_discovery(struct i1905_interface *iface)
+struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 {
 	struct cmdu_buff *frm = NULL;
 	struct tlv *t;
 	int ret = 0;
+	uint16_t mid = 0x1111;	/* dummy */
 
 
 
-	fprintf(stderr, "%s: Send TOPOLOGY DISCOVERY to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	fprintf(stderr, "%s: Build TOPOLOGY DISCOVERY\n", __func__);
 
-	frm = cmdu_alloc_default();
+	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_DISCOVERY, &mid);
 	if (!frm) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
-		return -1;
+		return NULL;
 	}
-
-	frm->cdata = (struct cmdu_linear *)(frm->head + 18);
-	cmdu_set_type(frm, CMDU_TYPE_TOPOLOGY_DISCOVERY);
-	cmdu_set_mid(frm, cmdu_get_next_mid());
-	CMDU_SET_LAST_FRAGMENT(frm->cdata);
-
-	frm->data = (uint8_t *)(frm->cdata + 1);
-	frm->tail = frm->data;
-
 
 	/* prepare TLVs */
 	t = cmdu_reserve_tlv(frm, 6);
 	if (!t) {
 		cmdu_free(frm);
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
-		return -1;
+		return NULL;
 	}
 
 	t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
@@ -179,13 +170,13 @@ int i1905_send_topology_discovery(struct i1905_interface *iface)
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
-		return -1;
+		return NULL;
 	}
 
 	t = cmdu_reserve_tlv(frm, 6);
 	if (!t) {
 		cmdu_free(frm);
-		return -1;
+		return NULL;
 	}
 
 	t->type = TLV_TYPE_MAC_ADDRESS_TYPE;
@@ -195,10 +186,29 @@ int i1905_send_topology_discovery(struct i1905_interface *iface)
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
-		return -1;
+		return NULL;
 	}
 
 	cmdu_put_eom(frm);
+
+	return frm;
+}
+
+int i1905_send_topology_discovery(struct i1905_interface *iface)
+{
+	struct cmdu_buff *frm = NULL;
+	struct tlv *t;
+	int ret = 0;
+
+
+	fprintf(stderr, "%s: Send TOPOLOGY DISCOVERY to " MACFMT "\n", __func__,
+		MAC2STR(MCAST_1905));
+
+	frm = i1905_build_topology_discovery(iface);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
 
 	ret = i1905_send_cmdu(iface->priv, MCAST_1905, iface->aladdr,
 			      ETHERTYPE_1905, frm);
@@ -259,8 +269,7 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 	return 0;
 }
 
-int i1905_send_topology_response(struct i1905_interface *iface,
-				 uint8_t *dest, uint16_t mid)
+struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 {
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct tlv_device_bridge_caps *brcaps;
@@ -274,25 +283,25 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 
 	struct i1905_neighbor_interface *nif;
 	struct i1905_interface *lif;
+	uint16_t mid = 0x1111;
 
 	struct tlv *t;
 	int ret = 0;
 	int i = 0;
 
 
-	fprintf(stderr, "%s: Send TOPOLOGY_RESPONSE to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	fprintf(stderr, "%s: Build TOPOLOGY_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, &mid);
 	if (!resp) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
-		return -1;
+		return NULL;
 	}
 
 	t = cmdu_reserve_tlv(resp, 256);
 	if (!t) {
 		cmdu_free(resp);
-		return -1;
+		return NULL;
 	}
 
 	t->type = TLV_TYPE_DEVICE_INFORMATION_TYPE;
@@ -319,9 +328,8 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
-		return -1;
+		return NULL;
 	}
-
 
 	/* append bridge-caps */
 	do {
@@ -333,7 +341,7 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 			t = cmdu_reserve_tlv(resp, 128);
 			if (!t) {
 				cmdu_free(resp);
-				return -1;
+				return NULL;
 			}
 
 			bridx = if_isbridge_interface(iface->ifname);
@@ -366,7 +374,7 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 				if (ret) {
 					fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 					cmdu_free(resp);
-					return -1;
+					return NULL;
 				}
 			}
 		}
@@ -381,7 +389,7 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 		t = cmdu_reserve_tlv(resp, 256);
 		if (!t) {
 			cmdu_free(resp);
-			return -1;
+			return NULL;
 		}
 
 		t->type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST;
@@ -399,7 +407,7 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
-				return -1;
+				return NULL;
 			}
 		}
 	}
@@ -412,7 +420,7 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 		t = cmdu_reserve_tlv(resp, 256);
 		if (!t) {
 			cmdu_free(resp);
-			return -1;
+			return NULL;
 		}
 
 		t->type = TLV_TYPE_NEIGHBOR_DEVICE_LIST;
@@ -432,12 +440,47 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
-				return -1;
+				return NULL;
 			}
 		}
 	}
 
 	cmdu_put_eom(resp);
+
+	return resp;
+}
+
+int i1905_send_topology_response(struct i1905_interface *iface,
+				 uint8_t *dest, uint16_t mid)
+{
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct tlv_device_bridge_caps *brcaps;
+	struct tlv_non1905_neighbor *non1905;
+	struct i1905_non1905_neighbor *nnbr;
+	struct tlv_device_info *devinfo;
+	struct tlv_1905neighbor *nbrs;
+	//struct i1905_device *rdev = NULL;
+	struct i1905_interface *ifs;
+	struct cmdu_buff *resp;
+
+	struct i1905_neighbor_interface *nif;
+	struct i1905_interface *lif;
+
+	struct tlv *t;
+	int ret = 0;
+	int i = 0;
+
+
+	fprintf(stderr, "%s: Send TOPOLOGY_RESPONSE to " MACFMT "\n", __func__,
+		MAC2STR(dest));
+
+	resp = i1905_build_topology_response(iface);
+	if (!resp) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	cmdu_set_mid(resp, mid);
 
 	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
@@ -706,9 +749,48 @@ out_send:
 	return ret;
 }
 
+struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *iface)
+{
+	struct cmdu_buff *frm = NULL;
+	uint16_t mid = 0x1111;
+	struct tlv *t;
+	int ret = 0;
+
+
+	fprintf(stderr, "%s: Build TOPOLOGY_NOTIFICATION\n", __func__);
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_NOTIFICATION, &mid);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t) {
+		cmdu_free(frm);
+		return NULL;
+	}
+
+	t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
+	t->len = 6;
+	memcpy(t->data, iface->aladdr, 6);
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(frm);
+		return NULL;
+	}
+
+	cmdu_put_eom(frm);
+
+	return frm;
+}
+
 int i1905_send_topology_notification(struct i1905_private *priv)
 {
 	struct i1905_selfdevice *self;
+	struct i1905_interface *iface;
 	struct cmdu_buff *frm = NULL;
 	uint16_t mid = 0;
 	struct tlv *t;
@@ -724,34 +806,15 @@ int i1905_send_topology_notification(struct i1905_private *priv)
 
 	self = &priv->dm.self;
 
+	/* any interface to get aladdr from will work, so getting first interface */
+	iface = list_first_entry(&self->iflist, struct i1905_interface, list);
 
-	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_NOTIFICATION, &mid);
-	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+	frm = i1905_build_topology_notification(iface);
+	if (!frm)
 		return -1;
-	}
+
 
 	CMDU_SET_RELAY_MCAST(frm->cdata);
-
-
-	t = cmdu_reserve_tlv(frm, 256);
-	if (!t) {
-		cmdu_free(frm);
-		return -1;
-	}
-
-	t->type = TLV_TYPE_AL_MAC_ADDRESS_TYPE;
-	t->len = 6;
-	memcpy(t->data, self->aladdr, 6);
-
-	ret = cmdu_put_tlv(frm, t);
-	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
-		cmdu_free(frm);
-		return -1;
-	}
-
-	cmdu_put_eom(frm);
 
 	ret = i1905_send_cmdu_relay_mcast(priv, NULL, MCAST_1905, self->aladdr,
 					  ETHERTYPE_1905, frm);
