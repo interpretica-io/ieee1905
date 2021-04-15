@@ -72,11 +72,12 @@ static void usage(void)
 	fprintf(stderr, "options:\n");
 	fprintf(stderr, "   -h               usage\n");
 	fprintf(stderr, "   -s <socket path> ubus socket\n");
-	fprintf(stderr, "   -D,              run as a daemon\n");
-	fprintf(stderr, "   -d,              debug level; more 'v's mean more verbose\n");
+	fprintf(stderr, "   -D               run as a daemon\n");
+	fprintf(stderr, "   -c <conf-file>   specify configuration file\n");
+	fprintf(stderr, "   -d               debug level; more 'd's mean more verbose\n");
 	fprintf(stderr, "   -p <pidfile>     pid file path\n");
-	fprintf(stderr, "   -o <file>,       log to file\n");
-	fprintf(stderr, "   -f,              treat above file as fifo\n");
+	fprintf(stderr, "   -o <file>        log to file\n");
+	fprintf(stderr, "   -f               treat above file as fifo\n");
 	fprintf(stderr, "\n");
 }
 
