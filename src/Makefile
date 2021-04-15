@@ -55,7 +55,7 @@ i1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBS) -lmidgen
 
 libi1905.so: $(LIBOBJS)
-	$(CC) -shared -Wl,-soname,libi1905.so $^ -o $@ $(LIBS) -lmidgen
+	$(CC) -shared -Wl,-soname,libi1905.so $^ -o $@ $(LIBS) -L. -lmidgen
 
 libmidgen.so: midgen.o
 	$(CC) -shared -Wl,-soname,libmidgen.so $^ -o $@ -pthread
