@@ -25,6 +25,7 @@ OBJS = cmdu.o \
 
 LIBOBJS = cmdu.o \
 	i1905_wsc.o \
+	cryptutil.o \
 	timer.o \
 	util.o
 
