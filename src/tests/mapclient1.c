@@ -80,9 +80,6 @@ static int handle_ap_caps_query(const char *ifname, uint8_t *from,
 }
 
 
-#define CMDU_TYPE_1905_START	0x0001
-#define CMDU_TYPE_1905_END	0x0009
-
 typedef int (*cmdu_handler_t)(const char *ifname, uint8_t *from, uint8_t *rxdata,
 			      size_t rxlen, void *priv, void *cookie);
 

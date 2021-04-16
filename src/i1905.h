@@ -154,6 +154,17 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface);
 struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface);
 struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *iface);
 struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface);
+struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *iface);
+struct cmdu_buff *i1905_build_link_metric_query(struct i1905_interface *iface);
+struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface,
+						   uint8_t *neighbor,
+						   uint8_t query_type);
+
+struct cmdu_buff *i1905_build_ap_autoconfig_search(struct i1905_interface *iface,
+						   uint8_t freqband);
+
+struct cmdu_buff *i1905_build_ap_autoconfig_response(struct i1905_interface *iface,
+						     uint8_t freqband);
 
 int i1905_send_topology_discovery(struct i1905_interface *iface);
 

@@ -991,6 +991,9 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 		ifname[15] = '\0';
 
 		iface = i1905_ifname_to_interface(p, ifname);
+	} else {
+		/* assume first interface in the iflist */
+		iface = list_first_entry(&p->dm.self.iflist, struct i1905_interface, list);
 	}
 
 	if (!is_cmdu_tlv_required(type)) {
@@ -1013,35 +1016,36 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 	case CMDU_TYPE_TOPOLOGY_RESPONSE:
 		cmdu = i1905_build_topology_response(iface);
 		break;
-#if 0
 	case CMDU_TYPE_VENDOR_SPECIFIC:
-		cmdu = i1905_build_vendor_specific(ifname);
+		//cmdu = i1905_build_vendor_specific(iface);
 		break;
 	case CMDU_TYPE_LINK_METRIC_QUERY:
-		cmdu = i1905_build_link_metric_query(ifname);
+		cmdu = i1905_build_link_metric_query(iface);
 		break;
 	case CMDU_TYPE_LINK_METRIC_RESPONSE:
-		cmdu = i1905_build_link_metric_response(ifname);
+		cmdu = i1905_build_link_metric_response(iface, NULL,
+					LINKMETRIC_QUERY_TYPE_BOTH); //FIXME
+		break;
+	case CMDU_TYPE_HIGHER_LAYER_RESPONSE:
+		cmdu = i1905_build_higher_layer_response(iface);
 		break;
 	case CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH:
-		cmdu = i1905_build_ap_autoconfig_search(ifname);
+		cmdu = i1905_build_ap_autoconfig_search(iface,
+					IEEE80211_FREQUENCY_BAND_5_GHZ); //FIXME:
 		break;
 	case CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE:
-		cmdu = i1905_build_ap_autoconfig_response(ifname);
+		cmdu = i1905_build_ap_autoconfig_response(iface,
+					IEEE80211_FREQUENCY_BAND_5_GHZ); //FIXME
 		break;
-#endif
-#if 0
-	case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC
-	case CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW
-	case CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION
-	case CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION
-	case CMDU_TYPE_HIGHER_LAYER_RESPONSE
-	case CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST
-	case CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE
-	case CMDU_TYPE_GENERIC_PHY_RESPONSE
-#endif
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC:
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW:
+	case CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION:
+	case CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION:
+	case CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST:
+	case CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE:
+	case CMDU_TYPE_GENERIC_PHY_RESPONSE:
 	default:
-		break;
+		return UBUS_STATUS_NOT_SUPPORTED;
 	}
 
 	if (!cmdu)
@@ -1049,8 +1053,10 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 
 
 	datastr = calloc(1, 2 * cmdu->datalen * sizeof(char) + 1);
-	if (!datastr)
+	if (!datastr) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return UBUS_STATUS_UNKNOWN_ERROR;
+	}
 
 	btostr(cmdu->data, cmdu->datalen, datastr);
 	//fprintf(stderr, "datastr: '%s'\n", datastr);
