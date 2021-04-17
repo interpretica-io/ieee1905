@@ -1037,8 +1037,11 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 		cmdu = i1905_build_ap_autoconfig_response(iface,
 					IEEE80211_FREQUENCY_BAND_5_GHZ); //FIXME
 		break;
-	case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC:
 	case CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW:
+		cmdu = i1905_build_ap_autoconfig_renew(iface,
+					IEEE80211_FREQUENCY_BAND_5_GHZ); //FIXME:
+		break;
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC:
 	case CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION:
 	case CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION:
 	case CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST:
