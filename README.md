@@ -117,6 +117,68 @@ root@iopsys:~# ubus -v list i1905.extension
         "list":{}
 ````
 
+## Code structure ##
+
+The source code is within the 'src' directory.
+
+Important files within the src directory -
+
+1905_tlvs.h - defines IEEE-1905 CMDU types and TLV data structures.
+
+cmdu.c,h - CMDU or cmdu_buff manipulation functions reside in these files.
+
+i1905.c,h - files define structures and implement functions used by the i1905d daemon.
+
+config.c,h - for 1905 configuration related structures and functions.
+
+cmdu_input.c - processing of the received CMDUs are in this c file.
+
+cmdu_output.c - creation of CMDUs for transmit are implemented in this file
+
+genmid.c - this source file implements generation of CMDU message-ids.
+
+bufutil.h,c - defines and implements helper functions for unaligned buffer manipulation.
+
+i1905_extension.c,h - defines and implements functions needed for registering
+and working with 1905 extension plugins.
+
+neigh.c,h - for managing directly connected network neighbor devices.
+
+i1905_netlink.c - implements rtnetlink events handling.
+
+i1905_ubus.c - UBUS objects and methods are implemented in this file.
+
+main.c - includes the main() entry point for the i1905d daemon.
+
+cryptutil.c,h - defines and implements cryptographic functions needed by IEEE-1905.
+
+i1905_wsc.c,h - defines structures and implements WSC M1 and M2 message generation functions.
+
+i1905_dm.c,h - these files define and implement the IEEE-1905 DataModel as per TR-181.
+
+debug.c,h - files implement functions used for debugging and logging.
+
+hlist.h
+util.c,h
+timer.c,h
+timer_impl.h
+worker.c,h - these files implement utility and helper functions used by the i1905d daemon.
+
+cmdu_ackq.c,h - implements timer-queue for transmit CMDUs awaiting either some response or acknowledgement.
+
+cmduqueue.c - implements queueing functions for CMDUs.
+
+###extmodules###
+extmodules/map - contains Multi-AP extension plugin.
+
+extmodules/map/map.h - header file defining Multi-AP EasyMesh-2 TLVs and CMDU types.
+extmodules/map/map.c - main file implementing the 1905 plugin extension for Multi-AP.
+extmodule/map/map_module.c - provides functions for registration and events notification of the Multi-AP client applications.
+
+###tests###
+mapclient1.c,
+mapclient2.c - example client applications showing how the MAP plugin extension can be used.
+
 
 ## Dependencies ##
 
