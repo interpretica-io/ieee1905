@@ -589,31 +589,6 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return ret;
 	}
 
-#if 0
-	if (hwaddr_equal(dst, iface->aladdr) || hwaddr_is_mcast(dst)) {
-		int res;
-
-		priv = (struct i1905_private *)ifpriv->i1905private;
-
-		res = extmodule_maybe_process_cmdu(&priv->extlist, frm);
-		switch (res) {
-		case CMDU_NOK:
-			break;
-		case CMDU_DROP:
-			break;
-		case CMDU_OK:
-			fprintf(stderr, "Extension return OK\n");
-			break;
-		case CMDU_SKIP:
-			break;
-		default:
-			break;
-		}
-
-		//TODO: check res and decide
-		goto out_enqueue;
-	}
-#endif
 	priv = (struct i1905_private *)ifpriv->i1905private;
 
 	/* NOTE: in receive path, ifname_to_interface() will
@@ -641,7 +616,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		if (frmdup) {
 			//dev_macaddr = zero
 			//dev_ifname = ""
-			err("@@@@@@@@@@@@@@ TX CLONE >>>>>>>>>>>>>>>>>>>>>>>>\n");
+			err("TX CLONE >>>>>>>>>>>>>>>>>>>>>>>>\n");
 			cmdu_enqueue(&priv->rxqueue, frmdup);
 			pending = 1;
 			//cmdu_queue_signal(&priv->rxqueue);
@@ -654,7 +629,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		goto out;
 	}
 
-	err("@@@@@@@@@@@@@@ TX >>>>>>>>>>>>>>>>>>>>>>>>\n");
+	err("TX >>>>>>>>>>>>>>>>>>>>>>>>\n");
 out_enqueue:
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);

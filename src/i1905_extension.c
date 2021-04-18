@@ -179,7 +179,7 @@ int extmodules_unload(struct list_head *extensions)
 int extmodule_maybe_process_cmdu(struct list_head *extensions, struct cmdu_buff *frm)
 {
 	struct i1905_extmodule *e;
-	int ret = CMDU_OK;
+	int ret = CMDU_NOP;
 	uint16_t type;
 	int i;
 
@@ -192,14 +192,22 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions, struct cmdu_buff 
 		if (e->from_newtype <= type && type <= e->to_newtype
 		    && e->process_cmdu) {
 			ret = e->process_cmdu(e->priv, frm);
-			return ret;
+			if (ret == CMDU_OK)
+				continue;
+
+			if (ret == CMDU_DONE || ret == CMDU_DROP)
+				return ret;
 		}
 
 		if (type >= CMDU_TYPE_TOPOLOGY_DISCOVERY && type <= CMDU_TYPE_MAX) {
 			for (i = 0; i < e->num_ext; i++) {
 				if (e->ext[i].type == type) {
 					ret = e->process_cmdu(e->priv, frm);
-					return ret;
+					if (ret == CMDU_OK)
+						break;
+
+					if (ret == CMDU_DONE || ret == CMDU_DROP)
+						return ret;
 				}
 			}
 		}

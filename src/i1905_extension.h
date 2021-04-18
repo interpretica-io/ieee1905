@@ -38,9 +38,11 @@ typedef int (*extmodule_exit_t)(void *priv);
 typedef int (*extmodule_func_t)(void *priv);
 
 typedef enum cmdu_process_result {
-	CMDU_NOK = -1,
+	CMDU_NOP = -2,	/* not processed */
+	CMDU_NOK = -1,	/* not OK */
 	CMDU_OK,
-	CMDU_DROP,
+	CMDU_DONE,	/* done processing */
+	CMDU_DROP,	/* discard */
 	CMDU_SKIP,
 } cmdu_res_t;
 

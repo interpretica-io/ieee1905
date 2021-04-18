@@ -1076,9 +1076,9 @@ static const cmdu_handler_t i1905ftable[] = {
 
 int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 {
+	cmdu_res_t res = CMDU_NOP;
 	void *cookie = NULL;
 	uint16_t type, mid;
-	cmdu_res_t res;
 	uint8_t *src;
 	int ret;
 
@@ -1099,11 +1099,11 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);
 	switch (res) {
 	case CMDU_NOK:
-		break;
-	case CMDU_DROP:
-		break;
+		return -1;
 	case CMDU_OK:
-		break;
+	case CMDU_DONE:
+	case CMDU_DROP:
+		return 0;
 	default:
 		break;
 	}
