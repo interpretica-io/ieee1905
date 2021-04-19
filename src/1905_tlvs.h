@@ -137,7 +137,6 @@ struct tlv_eom {
 /* TLV: Vendor specific info */
 struct tlv_vendor_specific {
 	uint8_t oui[3];
-	uint16_t num_bytes;
 	uint8_t bytes[];
 } __attribute__((packed));
 
