@@ -1785,3 +1785,100 @@ int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macadd
 
 	return 0;
 }
+
+struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
+					      int argc, char *argv[])
+{
+	struct cmdu_buff *frm = NULL;
+	struct tlv *t;
+	int ret = 0;
+	uint16_t mid = 0x1111;	/* dummy */
+	struct tlv_vendor_specific *vs;
+	char *oui_str = NULL;
+	char *data_str = NULL;
+	uint8_t *data = NULL;
+	size_t data_strlen = 0;
+	size_t datalen = 0;
+
+
+
+	fprintf(stderr, "%s: Build VENDOR_SPECIFIC\n", __func__);
+
+	if (argc > 2) {
+		fprintf(stderr, "%s: -EINVAL\n", __func__);
+		return NULL;
+	}
+
+	if (argv[0] && strlen(argv[0]) != 6) {
+		fprintf(stderr, "%s: invalid OUI length\n", __func__);
+		return NULL;
+	}
+
+	if (argv[1]) {
+		data_strlen = strlen(argv[1]);
+		datalen = data_strlen / 2;
+	}
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_VENDOR_SPECIFIC, &mid);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	/* prepare TLVs */
+	t = cmdu_reserve_tlv(frm, 3 + datalen);
+	if (!t) {
+		cmdu_free(frm);
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return NULL;
+	}
+
+	t->type = TLV_TYPE_VENDOR_SPECIFIC;
+	t->len = 3;
+	vs = (struct tlv_vendor_specific *)t->data;
+
+	if (argv[0])
+		strtob(argv[0], 3, vs->oui);
+
+	if (argv[1]) {
+		strtob(argv[1], datalen, vs->bytes);
+		t->len += datalen;
+	}
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		cmdu_free(frm);
+		return NULL;
+	}
+
+	cmdu_put_eom(frm);
+
+	return frm;
+}
+
+int i1905_send_vendor_specific(struct i1905_interface *iface, int argc, char *argv[])
+{
+	struct cmdu_buff *frm = NULL;
+	int ret = 0;
+
+
+	fprintf(stderr, "%s: Send VENDOR_SPECIFIC to " MACFMT "\n", __func__,
+		MAC2STR(MCAST_1905));
+
+	frm = i1905_build_vendor_specific(iface, argc, argv);
+	if (!frm)
+		return -1;
+
+	cmdu_set_mid(frm, cmdu_get_next_mid());
+
+	ret = i1905_send_cmdu(iface->priv, MCAST_1905, iface->aladdr,
+			      ETHERTYPE_1905, frm);
+	if (ret) {
+		fprintf(stderr, "Error sending VENDOR_SPECIFIC\n");
+	}
+
+	cmdu_free(frm);
+
+	return 0;
+}

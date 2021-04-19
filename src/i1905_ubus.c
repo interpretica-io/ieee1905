@@ -951,12 +951,14 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 enum {
 	CMDU_PREP_TYPE,		/* cmdu type */
 	CMDU_PREP_IFNAME,	/* interface name (optional) */
+	CMDU_PREP_ARGS,		/* cmdu specific argument list */
 	NUM_CMDU_PREP_POLICY,
 };
 
 static const struct blobmsg_policy cmdu_prep_policy[NUM_CMDU_PREP_POLICY] = {
 	[CMDU_PREP_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
 	[CMDU_PREP_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_PREP_ARGS] = { .name = "args", .type = BLOBMSG_TYPE_ARRAY },
 };
 
 int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
@@ -968,9 +970,15 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 	struct i1905_interface *iface = NULL;
 	struct cmdu_buff *cmdu = NULL;
 	struct blob_buf bb = {};
+	struct blob_attr *attr;
 	char ifname[16] = {0};
 	char *datastr = NULL;
 	uint16_t type = 0;
+	int rem;
+	int i = 0;
+#define ARGS_MAX 8
+	char *argv[ARGS_MAX] = {0};
+	int argc = 0;
 
 
 
@@ -996,6 +1004,25 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 		iface = list_first_entry(&p->dm.self.iflist, struct i1905_interface, list);
 	}
 
+	if (tb[CMDU_PREP_ARGS]) {
+		blobmsg_for_each_attr(attr, tb[CMDU_PREP_ARGS], rem) {
+			int len = blobmsg_data_len(attr);
+
+			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+				continue;
+
+			argv[i] = calloc(1, len * sizeof(char));
+			if (argv[i])
+				strncpy(argv[i], blobmsg_data(attr), len);
+
+			i++;
+			if (i > ARGS_MAX)
+				return UBUS_STATUS_INVALID_ARGUMENT;
+		}
+	}
+
+	argc = i;
+
 	if (!is_cmdu_tlv_required(type)) {
 		blob_buf_init(&bb, 0);
 		blobmsg_add_u32(&bb, "type", type);
@@ -1017,7 +1044,7 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 		cmdu = i1905_build_topology_response(iface);
 		break;
 	case CMDU_TYPE_VENDOR_SPECIFIC:
-		//cmdu = i1905_build_vendor_specific(iface);
+		cmdu = i1905_build_vendor_specific(iface, argc, argv);
 		break;
 	case CMDU_TYPE_LINK_METRIC_QUERY:
 		cmdu = i1905_build_link_metric_query(iface);
