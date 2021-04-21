@@ -1203,15 +1203,34 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 	uint8_t *m1;
 	uint16_t m1_size = 0;
 	void *key;
-	//uint8_t macaddr[6] = {0};
-	//uint16_t auth = WPA2PSK;
-	//uint16_t enc = CCMP;
-	struct wps_data wps;
 	uint16_t resp_type;
 	uint16_t mid = 0;
 	struct i1905_private *p = (struct i1905_private *)out_pif->i1905private;
 
 
+
+	ret = wsc_build_m1(pif->wsc, &m1, &m1_size, &key);
+	if (ret) {
+		fprintf(stderr, "Failed to build WSC M1 frame!\n");
+		return ret;
+	}
+
+	//TODO: improve wsc data and state -- maybe move to iface
+	/* store wsc m1 context */
+	if (pif->wsc) {
+		if (pif->wsc->last_msg)
+			free(pif->wsc->last_msg);
+
+		if (pif->wsc->key)
+			free(pif->wsc->key);
+
+		pif->wsc->last_msg = m1;
+		pif->wsc->last_msglen = m1_size;
+		pif->wsc->key = key;
+	}
+
+
+	bufprintf(m1, m1_size, "WSC-M1");
 
 	fprintf(stderr, "%s: Send WSC_M1 to " MACFMT "\n", __func__,
 		MAC2STR(dest));
@@ -1222,25 +1241,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 		return -1;
 	}
 
-	wps.auth_types = pif->wsc->auth_types;
-	wps.enc_types = pif->wsc->enc_types;
-	wps.band = pif->wsc->band;
-
-	ret = wsc_build_m1(iface->ifname, &m1, &m1_size, &key, &wps);
-	if (ret) {
-		fprintf(stderr, "Failed to build WSC M1 frame!\n");
-		cmdu_free(frm);
-		return ret;
-	}
-
-	//TODO: improve wsc data and state -- maybe move to iface
-	if (pif->wsc) {
-		pif->wsc->last_msg = m1;
-		pif->wsc->last_msglen = m1_size;
-		pif->wsc->key = key;
-	}
-
-	t = cmdu_reserve_tlv(frm, 1024);
+	t = cmdu_reserve_tlv(frm, m1_size + 64);
 	if (!t) {
 		cmdu_free(frm);
 		return -1;
@@ -1279,15 +1280,23 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 }
 
 int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
-				    uint8_t *msg, uint16_t msglen, uint16_t mid,
-				    uint8_t *dest)
+				    struct wps_credential *cred,
+				    uint16_t mid, uint8_t *dest,
+				    uint8_t *m1, uint16_t m1_size)
 {
 	struct i1905_interface *iface = i1905_interface_priv(out_pif);
 	struct cmdu_buff *frm;
+	uint16_t m2_size;
 	struct tlv *t;
+	uint8_t *m2;
 	int ret;
 
 
+	ret = wsc_build_m2(out_pif->wsc, m1, m1_size, cred, &m2, &m2_size);
+	if (ret) {
+		fprintf(stderr, "Error building WSC M2 for '%s'\n", iface->ifname);
+		return ret;
+	}
 
 	fprintf(stderr, "%s: Send WSC_M2 to " MACFMT "\n", __func__,
 		MAC2STR(dest));
@@ -1298,15 +1307,15 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 		return -1;
 	}
 
-	t = cmdu_reserve_tlv(frm, 1024);
+	t = cmdu_reserve_tlv(frm, m2_size + 64);
 	if (!t) {
 		cmdu_free(frm);
 		return -1;
 	}
 
 	t->type = TLV_TYPE_WSC;
-	t->len = msglen;
-	memcpy(t->data, msg, msglen);
+	t->len = m2_size;
+	memcpy(t->data, m2, m2_size);
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);

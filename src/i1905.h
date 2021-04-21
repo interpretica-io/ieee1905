@@ -52,6 +52,7 @@ struct i1905_private {
 };
 
 
+#if 0
 struct i1905_interface_private_wsc {
 	union {
 		enum { SEND_M1, RECV_M2 } e;
@@ -75,6 +76,7 @@ struct i1905_interface_private_wsc {
 	void *key;
 	struct wps_credential cred;
 };
+#endif
 
 struct i1905_interface_private {
 	int sock_1905;
@@ -123,6 +125,9 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname);
 int i1905_register_nlevents(struct i1905_private *priv);
 
 bool i1905_has_registrar(void *priv, uint8_t freqband);
+
+int i1905_get_apsettings_for_band(void *priv, uint8_t band,
+				  struct wps_credential *cred);
 
 int i1905_apconfig_request(void *priv, uint8_t band);
 int i1905_apconfig_renew(void *priv, uint8_t band);
@@ -199,9 +204,9 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 				    uint8_t *dest);
 
 int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
-				    uint8_t *msg, uint16_t msglen,
-				    uint16_t mid, uint8_t *dest);
-
+				    struct wps_credential *cred,
+				    uint16_t mid, uint8_t *dest,
+				    uint8_t *m1, uint16_t m1_size);
 
 int i1905_send_higherlayer_query(struct i1905_interface *pif, uint8_t *dest);
 

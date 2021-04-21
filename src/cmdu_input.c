@@ -626,68 +626,30 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 {
 	struct i1905_interface *iface = i1905_interface_priv(pif);
 	//struct i1905_interface_private_wsc *wsc = pif->wsc;
-	int ret;
-	uint8_t *m2;
-	uint16_t m2_size;
-	struct wps_credential cred = {0};
+	//struct wps_credential *cred = &pif->wsc->cred;
 	struct i1905_private *priv = pif->i1905private;
-	struct i1905_config *cfg = &priv->cfg;
-	struct i1905_registrar_config *reg;
+	struct wps_credential cred = {0};
 	uint8_t e_macaddr[6] = {0};
-	uint8_t e_band = 0;
+	uint8_t band = 0;
+	uint16_t attrlen = 1;
+	int ret;
 
 
-	ret = wsc_process_m1(msg, msglen, e_macaddr, &e_band);
+	ret = wsc_msg_get_attr(msg, msglen, ATTR_RF_BANDS, &band, &attrlen);
 	if (ret) {
-		fprintf(stderr, "Error getting requested freqband and enrollee radios' macaddr\n");
+		fprintf(stderr, "Error getting band from wsc msg\n");
 		return ret;
 	}
 
-	//FIXME: cred from config file
-	list_for_each_entry(reg, &cfg->reglist, list) {
-		if (!(BIT(reg->band) & e_band))
-			continue;
-
-		if (!!(e_band & WPS_RF_24GHZ))
-			cred.band = 2;
-		else if (!!(e_band & WPS_RF_50GHZ))
-			cred.band = 5;
-		else if (!!(e_band & WPS_RF_60GHZ))
-			cred.band = 60;
-		else
-			continue;
-
-		memcpy(cred.ssid, reg->ssid, reg->ssidlen);
-		cred.ssidlen = reg->ssidlen;
-		cred.auth_type = WPS_AUTH_WPA2PSK;	// FIXME
-		cred.enc_type = WPS_ENCR_AES;
-		memcpy(cred.key, reg->key, reg->keylen);
-		cred.keylen = reg->keylen;
-		break;
-	}
-
-	if (cred.band == 0) {
-		fprintf(stderr, "No registrar config for band %u found\n", e_band);
+	ret = i1905_get_apsettings_for_band(priv, band, &cred);
+	if (ret) {
+		fprintf(stderr, "No registrar config for band %u found\n", band);
 		return -1;
 	}
 
-#if 0	// TESTING TODO
-	strcpy((char *)cred.ssid, "TestSSID-123");
-	cred.ssidlen = strlen("TestSSID-123");
-	cred.auth_type = 0;
-	cred.enc_type = 0x4;
-	strcpy((char *)cred.key, "password");
-	cred.keylen = strlen("password");
-	cred.band = 2;
-#endif
-	ret = wsc_build_m2(msg, msglen, &m2, &m2_size, &cred);
-	if (ret) {
-		fprintf(stderr, "Error sending WSC M2 for '%s'\n", iface->ifname);
-		return ret;
-	}
+	ret = i1905_send_ap_autoconfig_wsc_m2(pif, &cred, mid, from, msg, msglen);
 
-	ret = i1905_send_ap_autoconfig_wsc_m2(pif, m2, m2_size, mid, from);
-	return 0;
+	return ret;
 }
 
 static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
@@ -703,7 +665,8 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	struct i1905_interface *ifwsc;
 
 
-	fprintf(stderr, "%s: Process M2. ingress ifname = %s (cookie = %s)\n", __func__, iface->ifname, ifname);
+	fprintf(stderr, "%s: Process M2. ingress ifname = %s (cookie = %s)\n",
+		__func__, iface->ifname, ifname);
 
 	if (!cookie) {
 		fprintf(stderr,
@@ -725,12 +688,14 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	ret = wsc_process_m2(ifwsc->ifname, wsc->key, wsc->last_msg,
-			     wsc->last_msglen, msg, msglen, &out);
+	ret = wsc_process_m2(wsc, msg, msglen, &out);
 	if (ret) {
 		fprintf(stderr, "Error processing WSC M2 for '%s'\n", ifwsc->ifname);
 		return ret;
 	}
+
+	/* set interface to configured */
+	ifpriv->configured = true;
 
 	/* TODO: update wireless config */
 #if 1	// TESTING
@@ -778,6 +743,8 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 	msglen = tlv_length(tv[0][0]);
 
 	mid = cmdu_get_mid(rxf);
+
+	bufprintf(msg, msglen, "Received M1 Buffer");
 
 	wsc_msgtype = wsc_get_message_type(msg, msglen);
 	switch (wsc_msgtype) {
