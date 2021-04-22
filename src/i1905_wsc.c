@@ -81,6 +81,50 @@ do {					\
 	b += s;				\
 } while(0)
 
+/** Print ssid to stderr
+ *
+ * @param[in] fmt desired output format.
+ * @param[in] len length of desired format (not including SSID).
+ * @param[in] ssid pointer to SSID data.
+ * @return 0 on Success, -1 or any other value on error.
+ */
+int print_ssid(char *fmt, uint32_t len, uint8_t *ssid)
+{
+	char ssid_buf[33] = {0};
+	char fmt_buf[256] = {0};
+
+	if (len > (255 - 32))
+		return -1;
+
+	memcpy(ssid_buf, ssid, 32);
+	snprintf(fmt_buf, 256, fmt, ssid);
+	fprintf(stderr, fmt);
+
+	return 0;
+}
+
+/** Print network key to stderr
+ *
+ * @param[in] fmt desired output format.
+ * @param[in] len length of desired format (not including network key).
+ * @param[in] key pointer to network key data.
+ * @return 0 on Success, -1 or any other value on error.
+ */
+int print_key(char *fmt, uint32_t len, uint8_t *key)
+{
+	char key_buf[65] = {0};
+	char fmt_buf[256] = {0};
+
+	if (len > (255 - 64))
+		return -1;
+
+	memcpy(key_buf, key, 32);
+	snprintf(fmt_buf, 256, fmt, key);
+	fprintf(stderr, fmt);
+
+	return 0;
+}
+
 
 int wsc_put_u8(uint8_t **p, size_t *remain, uint16_t attr, uint8_t data)
 {
@@ -632,6 +676,45 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		fprintf(stderr, "\tenc_type       : 0x%04x\n", cred->enc_type);
 		fprintf(stderr, "\tkey            : %s\n", cred->key);	// print_key()
 		fprintf(stderr, "\tmap_extension  : 0x%02x\n", cred->mapie);
+
+
+		if (cred->iop_ext) {
+			/* IOPSYS vendor extension */
+			uint16_t len;
+
+			/* len = 139 */
+			len = 3 /* Extension header */
+					+ 1 + 1 + 15    /* bridge */
+					+ 1 + 1 + 8     /* proto */
+					+ 1 + 1 + 1     /* vid */
+					+ 1 + 1 + 4     /* ipv4 addr */
+					+ 1 + 1 + 32    /* ssid */
+					+ 1 + 1 + 64;   /* key */
+
+			uint8_t iop_ext[139] = {
+				IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3,
+				ATTR_BRIDGE, 0xf, cred->bridge,
+				ATTR_PROTO, 0x8, cred->proto,
+				ATTR_VID, 0x1, cred->vid,
+				ATTR_BR_IP, 0x4, cred->br_ip,
+				ATTR_BK_SSID, 0x20, cred->bk_ssid,
+				ATTR_BK_KEY, 0x40, cred->bk_key
+			};
+
+			wsc_put(r, &rlen, ATTR_VENDOR_EXTENSION, iop_ext, len);
+
+			fprintf(stderr, "IOPSYS vendor extensions --->\n");
+			fprintf(stderr, "\tbridge           : %s\n", cred->bridge);	// TODO: print_ssid()
+			fprintf(stderr, "\tproto            : " MACFMT "\n", MAC2STR(cred->proto));
+			fprintf(stderr, "\tvid              : 0x%04x\n", cred->vid);
+			fprintf(stderr, "\tbr_ip            : %d.%d.%d.%d\n",
+						((cred->br_ip) & 0xff),
+						((cred->br_ip >> 8) & 0xff),
+						((cred->br_ip >> 16) & 0xff),
+						((cred->br_ip >> 24) & 0xff));
+			print_ssid("\tbk_ssid          : %s\n", 24, cred->bk_ssid);
+			print_key("\tbk_key          : %s\n", 23, cred->bk_key);
+		}
 
 		/* compute HMAC of the settings buffer using "authkey" */
 		addr[0] = plain;

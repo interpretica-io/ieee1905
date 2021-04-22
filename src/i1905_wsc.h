@@ -163,6 +163,18 @@
 #define ATTR_ENCR_SETTINGS     (0x1018)
 #define ATTR_AUTHENTICATOR     (0x1005)
 
+/* IOPSYS vendor extension */
+#define IOP_VENDOR_ID_1	  	(0x00)
+#define IOP_VENDOR_ID_2	  	(0x22)
+#define IOP_VENDOR_ID_3	  	(0x07)
+#define WFA_IOPSYS_EXT_ATTR	   (0x32)
+
+#define ATTR_BRIDGE              (0x46)
+#define ATTR_PROTO              (0x47)
+#define ATTR_VID              (0x48)
+#define ATTR_BR_IP              (0x49)
+#define ATTR_BK_SSID              (0x4A)
+#define ATTR_BK_KEY              (0x4B)
 
 struct wps_credential {
 	uint8_t ssid[32];
@@ -173,7 +185,7 @@ struct wps_credential {
 	size_t keylen;
 	uint8_t macaddr[6];
 	uint8_t band;
-	uint8_t mapie;		// TODO:
+	uint8_t mapie;		// TODO: extra attr handling
 
 	/* per radio wsc attributes */
 	uint8_t uuid[16];
@@ -184,6 +196,15 @@ struct wps_credential {
 	uint8_t serial_number[32];
 	uint8_t device_type[8];		/* <category>0050F204<subcategory> */
 	uint32_t os_version;
+
+	/* IOPSYS vendor extensions */
+	uint8t_t iop_ext;	/* true/false whether IOPSYS extensions are to be included */
+	uint8_t bridge[15];
+	uint8_t proto[8];
+	uint8_t vid;
+	uint8_t bk_ssid[33];
+	uint8_t bk_key[65];
+	uint32_t br_ip;
 };
 
 struct i1905_interface_private_wsc {
