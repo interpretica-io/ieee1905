@@ -198,7 +198,7 @@ struct wps_credential {
 	uint32_t os_version;
 
 	/* IOPSYS vendor extensions */
-	uint8t_t iop_ext;	/* true/false whether IOPSYS extensions are to be included */
+	uint8_t iop_ext;	/* true/false whether IOPSYS extensions are to be included */
 	uint8_t bridge[15];
 	uint8_t proto[8];
 	uint8_t vid;

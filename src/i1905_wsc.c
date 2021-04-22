@@ -98,7 +98,7 @@ int print_ssid(char *fmt, uint32_t len, uint8_t *ssid)
 
 	memcpy(ssid_buf, ssid, 32);
 	snprintf(fmt_buf, 256, fmt, ssid);
-	fprintf(stderr, fmt);
+	fprintf(stderr, "%s", fmt_buf);
 
 	return 0;
 }
@@ -120,7 +120,7 @@ int print_key(char *fmt, uint32_t len, uint8_t *key)
 
 	memcpy(key_buf, key, 32);
 	snprintf(fmt_buf, 256, fmt, key);
-	fprintf(stderr, fmt);
+	fprintf(stderr, "%s", fmt_buf);
 
 	return 0;
 }
@@ -681,7 +681,9 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		if (cred->iop_ext) {
 			/* IOPSYS vendor extension */
 			uint16_t len;
+			uint8_t val;
 
+			/* TODO: dynamic length based on len of bridge etc. */
 			/* len = 139 */
 			len = 3 /* Extension header */
 					+ 1 + 1 + 15    /* bridge */
@@ -691,17 +693,18 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 					+ 1 + 1 + 32    /* ssid */
 					+ 1 + 1 + 64;   /* key */
 
-			uint8_t iop_ext[139] = {
+			wsc_put_u16(p, &rem, ATTR_VENDOR_EXTENSION, len);
+			uint8_t iop_ext[3] = {
 				IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3,
-				ATTR_BRIDGE, 0xf, cred->bridge,
-				ATTR_PROTO, 0x8, cred->proto,
-				ATTR_VID, 0x1, cred->vid,
-				ATTR_BR_IP, 0x4, cred->br_ip,
-				ATTR_BK_SSID, 0x20, cred->bk_ssid,
-				ATTR_BK_KEY, 0x40, cred->bk_key
 			};
-
-			wsc_put(r, &rlen, ATTR_VENDOR_EXTENSION, iop_ext, len);
+			memcpy(p, iop_ext, 3);
+			p += 3;
+			wsc_put(r, &rlen, ATTR_BRIDGE, cred->bridge, 0xf);
+			wsc_put(r, &rlen, ATTR_PROTO, cred->proto, 0x8);
+			wsc_put(r, &rlen, ATTR_VID, &cred->vid, 0x1);
+			wsc_put(r, &rlen, ATTR_BR_IP, &cred->br_ip, 0x4);
+			wsc_put(r, &rlen, ATTR_BK_SSID, cred->bk_ssid, 0x20);
+			wsc_put(r, &rlen, ATTR_BK_KEY, cred->bk_key, 0x40);
 
 			fprintf(stderr, "IOPSYS vendor extensions --->\n");
 			fprintf(stderr, "\tbridge           : %s\n", cred->bridge);	// TODO: print_ssid()
@@ -799,6 +802,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	struct wsc_key *k;
 
 	uint8_t mapie = 0;
+
 	uint8_t ssid[33] = {0};
 	uint8_t ssid_present;
 	int ssidlen = 0;
@@ -839,7 +843,13 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	uint8_t *m2_end;
 	uint8_t *p;
 
-
+	/* IOPSYS vendor extension attributes */
+	uint8_t vid = 0;
+	uint8_t bridge[16] = {0};
+	uint8_t proto[8] = {0};
+	uint8_t bk_ssid[33] = {0};
+	uint8_t bk_key[65] = {0};
+	uint32_t br_ip = 0x00;
 
 	//if (!wsc || !wsc->key || !wsc->last_msg || wsc->last_msglen == 0) {
 
@@ -1096,34 +1106,67 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 			case ATTR_VENDOR_EXTENSION:
 				{
 					uint8_t id[3];
-					uint8_t *end_of_mapie;
+					uint8_t *end_of_ext;
 					uint8_t subelem;
 					uint8_t len;
 
-					// May be one or more subelements (Section 12 of WSC spec)
-					end_of_mapie = p + attr_len;
+					/* May be one or more subelements (Section 12 of WSC spec) */
+					end_of_ext = p + attr_len;
 					memcpy(id, p, sizeof(id));
 
 					if (id[0] ^ WFA_VENDOR_ID_1
-						|| id[1] ^ WFA_VENDOR_ID_2
-						|| id[2] ^ WFA_VENDOR_ID_3) {
+							|| id[1] ^ WFA_VENDOR_ID_2
+							|| id[2] ^ WFA_VENDOR_ID_3) {
 
-						//p += (attr_len - sizeof(id));
-						break;
-					}
+						while (p < end_of_ext) {
+							memcpy(&subelem, p, 1);
+							p += 1;
+							memcpy(&len, p, 1);
+							p += 1;
+							//bufptr_get(&p, &subelem, 1);
+							//bufptr_get(&p, &len, 1);
+							if (subelem == WFA_ELEM_MAP) {
+								// Map extension subelement will be 1 byte
+								//bufptr_get(&p, &mapie, 1);
+								memcpy(&mapie, p, 1);
+								p += 1;
+							} else
+								p += len;
+						}
+					} else if (id[0] == IOP_VENDOR_ID_1 &&
+						id[1] == IOP_VENDOR_ID_2 &&
+						id[2] == IOP_VENDOR_ID_3) {
+						while (p < end_of_ext) {
+							memcpy(&subelem, p, 1);
+							p += 1;
+							memcpy(&len, p, 1);
+							p += 1;
+							//bufptr_get(&p, &subelem, 1);
+							//bufptr_get(&p, &len, 1);
 
-#if 0	//TODO TODO
-					while (p < end_of_mapie) {
-						bufptr_get(p, &subelem, 1);
-						bufptr_get(p, &len, 1);
-						if (!(subelem ^ WFA_MAP_EXT_ATTR)) {
-							/* MAP extension subelement is 1 byte */
-							bufptr_get(p, &mapie, 1);
-						} else {
+							if (subelem == ATTR_BRIDGE) {
+								memcpy(bridge, p, len);
+								//bufptr_get(&p, bridge, len);
+							} else if (subelem == ATTR_PROTO) {
+								memcpy(proto, p, len);
+								//bufptr_get(&p, proto, len);
+							} else if (subelem == ATTR_VID) {
+								memcpy(&vid, p, len);
+								//bufptr_get(&p, &vid, 1);
+							} else if (subelem == ATTR_BR_IP) {
+								memcpy(&br_ip, p, len);
+								//bufptr_get(&p, &br_ip, len);
+							} else if (subelem == ATTR_BK_SSID) {
+								memcpy(bk_ssid, p, len);
+								//bufptr_get(&p, bk_ssid, len);
+							} else if (subelem == ATTR_BK_KEY) {
+								memcpy(bk_key, p, len);
+								//bufptr_get(&p, bk_key, len);
+							}
+
 							p += len;
 						}
 					}
-#endif
 				}
 				break;
 			default:
@@ -1149,6 +1192,14 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	out->mapie = mapie;
 	memcpy(out->macaddr, bssid, 6);
 	//out->output.band = band;
+
+	/* IOPSYS vendor extension */
+	memcpy(out->bridge, bridge, sizeof(bridge));
+	memcpy(out->proto, proto, sizeof(proto));
+	out->br_ip = br_ip;
+	memcpy(out->bk_ssid, bk_ssid, sizeof(bk_ssid));
+	memcpy(out->bk_key, bk_key, sizeof(bk_key));
+	out->vid = vid;
 
 	return 0;
 }
