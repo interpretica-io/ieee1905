@@ -693,18 +693,32 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 					+ 1 + 1 + 32    /* ssid */
 					+ 1 + 1 + 64;   /* key */
 
-			wsc_put_u16(p, &rem, ATTR_VENDOR_EXTENSION, len);
+			//wsc_put_u16(p, &rem, ATTR_VENDOR_EXTENSION, len);
+			bufptr_put_be16(r, ATTR_VENDOR_EXTENSION);
+			bufptr_put_be16(r, 139);
 			uint8_t iop_ext[3] = {
 				IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3,
 			};
 			memcpy(p, iop_ext, 3);
 			p += 3;
-			wsc_put(r, &rlen, ATTR_BRIDGE, cred->bridge, 0xf);
-			wsc_put(r, &rlen, ATTR_PROTO, cred->proto, 0x8);
-			wsc_put(r, &rlen, ATTR_VID, &cred->vid, 0x1);
-			wsc_put(r, &rlen, ATTR_BR_IP, &cred->br_ip, 0x4);
-			wsc_put(r, &rlen, ATTR_BK_SSID, cred->bk_ssid, 0x20);
-			wsc_put(r, &rlen, ATTR_BK_KEY, cred->bk_key, 0x40);
+			bufptr_put_be16(r, ATTR_BRIDGE);
+			bufptr_put_be16(r, 0xf);
+			bufptr_put(r, cred->bridge, 0xf);
+			bufptr_put_be16(r, ATTR_PROTO);
+			bufptr_put_be16(r, 0x8);
+			bufptr_put(r, cred->proto, 0x8);
+			bufptr_put_be16(r, ATTR_VID);
+			bufptr_put_be16(r, 0x1);
+			bufptr_put(r, &cred->vid, 0x1);
+			bufptr_put_be16(r, ATTR_BR_IP);
+			bufptr_put_be16(r, 0x4);
+			bufptr_put(r, &cred->br_ip, 0x4);
+			bufptr_put_be16(r, ATTR_BK_SSID);
+			bufptr_put_be16(r, 0x20);
+			bufptr_put(r, cred->bk_ssid, 0x20);
+			bufptr_put_be16(r, ATTR_BK_KEY);
+			bufptr_put_be16(r, 0x40);
+			bufptr_put(r, cred->bk_key, 0x40);
 
 			fprintf(stderr, "IOPSYS vendor extensions --->\n");
 			fprintf(stderr, "\tbridge           : %s\n", cred->bridge);	// TODO: print_ssid()
@@ -1125,7 +1139,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 							p += 1;
 							//bufptr_get(&p, &subelem, 1);
 							//bufptr_get(&p, &len, 1);
-							if (subelem == WFA_ELEM_MAP) {
+							if (subelem == WFA_MAP_EXT_ATTR) {
 								// Map extension subelement will be 1 byte
 								//bufptr_get(&p, &mapie, 1);
 								memcpy(&mapie, p, 1);
