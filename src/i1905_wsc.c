@@ -641,7 +641,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 				  WFA_ELEM_MAP, 0x1, cred->mapie };
 		//TODO: revist mapie in ext
 
-		uint8_t plain[200];
+		uint8_t plain[512];
 		uint8_t hash[SHA256_MAC_LEN];
 		uint8_t *iv_start;
 		uint8_t *data_start;
@@ -699,8 +699,8 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 			uint8_t iop_ext[3] = {
 				IOP_VENDOR_ID_1, IOP_VENDOR_ID_2, IOP_VENDOR_ID_3,
 			};
-			memcpy(p, iop_ext, 3);
-			p += 3;
+			memcpy(r, iop_ext, 3);
+			r += 3;
 			bufptr_put_be16(r, ATTR_BRIDGE);
 			bufptr_put_be16(r, 0xf);
 			bufptr_put(r, cred->bridge, 0xf);
@@ -722,7 +722,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 
 			fprintf(stderr, "IOPSYS vendor extensions --->\n");
 			fprintf(stderr, "\tbridge           : %s\n", cred->bridge);	// TODO: print_ssid()
-			fprintf(stderr, "\tproto            : " MACFMT "\n", MAC2STR(cred->proto));
+			fprintf(stderr, "\tproto            : %s\n", cred->proto);
 			fprintf(stderr, "\tvid              : 0x%04x\n", cred->vid);
 			fprintf(stderr, "\tbr_ip            : %d.%d.%d.%d\n",
 						((cred->br_ip) & 0xff),
