@@ -145,6 +145,8 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
 		enum wifi_mode mode;
+		uint32_t channel;
+		uint8_t band = 5;
 		enum wifi_bw bw;
 		uint8_t s = 0;
 
@@ -163,27 +165,34 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 		wifi = (struct ieee80211_info *)iface->mediainfo;
 
+		ret = wifi_get_channel(iface->ifname, &channel, &bw);
+		if (!ret) {
+			wifi->ap_channel_seg0_idx = channel;
+			if (channel > 0 && channel <= 14)
+				band = 2;
+			else if (channel >= 36 && channel < 200)
+				band = 5;
+		}
+
 		/* get standard */
 		ret = wifi_get_oper_stds(iface->ifname, &s);
 		if (!ret) {
 			if (!!(s & WIFI_AX)) {
-				iface->media = I1905_802_11AX;
-				//fprintf(stderr, "802.11ax\n");
+				iface->media = band == 2 ?
+						I1905_802_11AX_2_4_GHZ :
+						I1905_802_11AX_5_GHZ;
 			} else if (!!(s & WIFI_AC)) {
 				iface->media = I1905_802_11AC_5_GHZ;
-				//fprintf(stderr, "802.11ac\n");
 			} else if (!!(s & WIFI_N)) {
-				iface->media = I1905_802_11N_5_GHZ;	//FIXME: 2.4
-				//fprintf(stderr, "802.11n\n");
+				iface->media = band == 2 ?
+						I1905_802_11N_2_4_GHZ :
+						I1905_802_11N_5_GHZ;
 			} else if (!!(s & WIFI_A)) {
 				iface->media = I1905_802_11AC_5_GHZ;
-				//fprintf(stderr, "802.11a\n");
 			} else if (!!(s & WIFI_G)) {
 				iface->media = I1905_802_11G_2_4_GHZ;
-				//fprintf(stderr, "802.11g\n");
 			} else {
 				iface->media = I1905_802_11B_2_4_GHZ;
-				//fprintf(stderr, "802.11b\n");
 			}
 		}
 

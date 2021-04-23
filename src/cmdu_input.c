@@ -38,6 +38,7 @@
 #include <easy/easy.h>
 
 
+#include "debug.h"
 #include "worker.h"
 #include "bufutil.h"
 #include "util.h"
@@ -537,19 +538,26 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 	/* Send WSC-M1 for each unconfigured 1905 WiFi radios */
 	list_for_each_entry(ifs, &self->iflist, list) {
-		if (IS_MEDIA_WIFI_2GHZ(ifs->media) && freq->band != IEEE80211_FREQUENCY_BAND_2_4_GHZ)
+		if (!IS_MEDIA_WIFI(ifs->media)) {
+			dbg("Skip sending WSC-M1 for non-wifi interface %s\n", ifs->ifname);
 			continue;
+		}
 
-		if (IS_MEDIA_WIFI_5GHZ(ifs->media) && freq->band != IEEE80211_FREQUENCY_BAND_5_GHZ)
-			continue;
+		dbg("WiFi interface %s  media = %u\n", ifs->ifname, ifs->media);
 
-		if (IS_MEDIA_WIFI(ifs->media) &&
-		    !((struct i1905_interface_private *)ifs->priv)->configured) {
+		if ((IS_MEDIA_WIFI_2GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) ||
+		    (IS_MEDIA_WIFI_5GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ)) {
 
-			ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from);
-			if (ret) {
-				fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
-				break;
+			if (!((struct i1905_interface_private *)ifs->priv)->configured) {
+				ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from);
+				if (ret) {
+					fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
+					break;
+				}
+				dbg("Sending WSC-M1 for %s\n", ifs->ifname);
+			} else {
+				dbg("Skip sending WSC-M1 for %s. Already configured\n",
+				    ifs->ifname);
 			}
 		}
 	}

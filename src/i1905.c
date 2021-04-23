@@ -239,6 +239,8 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		enum wifi_mode mode;
 		enum wifi_bw bw;
 		enum wps_status wpsstatus = WPS_STATUS_IDLE;
+		uint32_t channel;
+		uint8_t band = 5;
 		uint8_t s = 0;
 		int ret;
 
@@ -254,17 +256,31 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 		wifi = (struct ieee80211_info *)n->mediainfo;
 
+
+		ret = wifi_get_channel(ifname, &channel, &bw);
+		if (!ret) {
+			wifi->ap_channel_seg0_idx = channel;
+			if (channel > 0 && channel <= 14)
+				band = 2;
+			else if (channel >= 36 && channel < 200)
+				band = 5;
+		}
+
 		/* get standard */
 		ret = wifi_get_oper_stds(ifname, &s);
 		if (!ret) {
 			if (!!(s & WIFI_AX)) {
-				n->media = I1905_802_11AX;
+				n->media = band == 2 ?
+						I1905_802_11AX_2_4_GHZ :
+						I1905_802_11AX_5_GHZ;
 				info("802.11ax\n");
 			} else if (!!(s & WIFI_AC)) {
 				n->media = I1905_802_11AC_5_GHZ;
 				info("802.11ac\n");
 			} else if (!!(s & WIFI_N)) {
-				n->media = I1905_802_11N_5_GHZ;	//FIXME: 2.4
+				n->media = band == 2 ?
+						I1905_802_11N_2_4_GHZ :
+						I1905_802_11N_5_GHZ;
 				info("802.11n\n");
 			} else if (!!(s & WIFI_A)) {
 				n->media = I1905_802_11AC_5_GHZ;
@@ -338,19 +354,16 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 				break;
 			}
 		}
-		uint32_t channel;
-
-		ret = wifi_get_channel(ifname, &channel, &bw);
-		if (!ret) {
-			wifi->ap_channel_seg0_idx = channel;
-			//FIXME:
-			if (n->media == I1905_MEDIA_UNKNOWN)
-				n->media = channel < 14 ? I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;	//FIXME
-		}
 
 		/* get channel seg0, seg1 */
 		if (bw == BW8080) {
 			//TODO
+		}
+
+		/* if cannot determine media, assume based on band */
+		if (n->media == I1905_MEDIA_UNKNOWN) {
+			n->media = band == 2 ?
+				I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
 		}
 
 		if (wifi->role == IEEE80211_ROLE_AP ||

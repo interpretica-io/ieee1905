@@ -139,7 +139,8 @@ enum i1905_mediatype {
 	I1905_802_11AC_5_GHZ             = (0x0105),
 	I1905_802_11AD_60_GHZ            = (0x0106),
 	I1905_802_11AF_GHZ               = (0x0107),
-	I1905_802_11AX                   = (0x0108),  /* TODO: move to map-plugin */
+	I1905_802_11AX_2_4_GHZ           = (0x0108),  /* 11ax */
+	I1905_802_11AX_5_GHZ             = (0x0109),  /* 11ax */
 	I1905_1901_WAVELET               = (0x0200),
 	I1905_1901_FFT                   = (0x0201),
 	I1905_MOCA_V1_1                  = (0x0300),
@@ -152,18 +153,20 @@ enum i1905_mediatype {
 
 
 #define IS_MEDIA_WIFI(m)	\
-	((m) >= I1905_802_11B_2_4_GHZ && (m) <= I1905_802_11AX)
+	((m) >= I1905_802_11B_2_4_GHZ && (m) <= I1905_802_11AX_5_GHZ)
 
 
 #define IS_MEDIA_WIFI_5GHZ(m)			\
 	((m) == I1905_802_11A_5_GHZ ||		\
 	 (m) == I1905_802_11N_5_GHZ ||		\
-	 (m) == I1905_802_11AC_5_GHZ)
+	 (m) == I1905_802_11AC_5_GHZ ||		\
+	 (m) == I1905_802_11AX_5_GHZ)
 
 #define IS_MEDIA_WIFI_2GHZ(m)			\
 	((m) == I1905_802_11B_2_4_GHZ ||	\
 	 (m) == I1905_802_11G_2_4_GHZ ||	\
-	 (m) == I1905_802_11N_2_4_GHZ)
+	 (m) == I1905_802_11N_2_4_GHZ ||	\
+	 (m) == I1905_802_11AX_2_4_GHZ)
 
 
 struct i1905_fwdrule {
