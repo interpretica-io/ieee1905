@@ -173,39 +173,31 @@ struct wps_credential {
 	size_t keylen;
 	uint8_t macaddr[6];
 	uint8_t band;
-	uint8_t mapie;		// TODO: extra attr handling
+	uint8_t mapie;		// TODO:
 
+	/* per radio wsc attributes */
 	uint8_t uuid[16];
 	char manufacturer[65];		/* with terminating '\0' */
 	char model_name[33];
 	char device_name[33];
 	uint8_t model_number[32];
 	uint8_t serial_number[32];
+	uint8_t device_type[8];		/* <category>0050F204<subcategory> */
 	uint32_t os_version;
 };
 
 struct i1905_interface_private_wsc {
-	union {
+	/* union {
 		enum { SEND_M1, RECV_M2 } e;
 		enum { RECV_M1, SEND_M2 } r;
-	} state;
+	} state; */
+	//uint8_t nonce[WPS_NONCE_LEN];
 
-	uint8_t uuid[16];
-	char manufacturer[65];		/* with terminating '\0' */
-	char model_name[33];
-	char device_name[33];
-	uint8_t model_number[32];
-	uint8_t serial_number[32];
-	uint32_t os_version;
-	uint8_t macaddr[6];
-	uint8_t band;
-	uint16_t auth_type;
-	uint16_t enc_type;
-	//uint8_t nonce[WPS_NONCE_LEN];	//TODO
+	struct wps_credential cred;
+
 	uint8_t *last_msg;
 	uint16_t last_msglen;
 	void *key;
-	struct wps_credential cred;
 };
 
 
@@ -214,16 +206,14 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size);
 int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr,
 		     uint8_t *out, uint16_t *olen);
 
-int wsc_build_m1(struct i1905_interface_private_wsc *wsc,
+int wsc_build_m1(struct wps_credential *in,
 		 uint8_t **m1, uint16_t *m1_size, void **key);
 
-int wsc_build_m2(struct i1905_interface_private_wsc *wsc,
-		 uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
+int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		 uint8_t **m2, uint16_t *m2_size);
 
-int wsc_process_m2(struct i1905_interface_private_wsc *wsc,
+int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out);
-
 
 
 #endif /* I1905_WSC_H */

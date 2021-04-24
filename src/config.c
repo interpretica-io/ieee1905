@@ -31,6 +31,95 @@
 #include "config.h"
 
 
+static void uci_add_option(struct uci_context *ctx, struct uci_package *p,
+			   struct uci_section *s, const char *option,
+			   void *value, bool is_list)
+{
+	struct uci_ptr ptr = { 0 };
+
+	ptr.p = p;
+	ptr.s = s;
+	ptr.package = p->e.name;
+	ptr.section = s->e.name;
+	ptr.option = option;
+	ptr.target = UCI_TYPE_OPTION;
+	ptr.flags |= UCI_LOOKUP_EXTENDED;
+	ptr.value = (char *)value;
+
+	if (is_list)
+		uci_add_list(ctx, &ptr);
+	else
+		uci_set(ctx, &ptr);
+}
+
+static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
+{
+	const char *section_type = "ap";
+	struct uci_context *ctx;
+	struct uci_package *pkg;
+	struct uci_section *sec;
+	struct uci_element *e;
+	struct uci_option *op;
+	bool found = false;
+
+
+	ctx = uci_alloc_context();
+	if (!ctx)
+		return -1;
+
+	if (uci_load(ctx, config, &pkg)) {
+		uci_free_context(ctx);
+		return -1;
+	}
+
+	uci_foreach_element(&pkg->sections, e) {
+		struct uci_element *x, *tmp;
+
+		sec = uci_to_section(e);
+
+		if (strcmp(sec->type, section_type))
+			continue;
+
+		uci_foreach_element_safe(&sec->options, tmp, x) {
+			op = uci_to_option(x);
+			if (op->type == UCI_TYPE_STRING && !strncmp(x->name, "band", 4)) {
+				int t = atoi(op->v.string);
+
+				if ((t == 5 && ap->band == I1905_CONFIG_REGISTRAR_5G) ||
+				    (t == 2 && ap->band == I1905_CONFIG_REGISTRAR_2G)) {
+
+					found = true;
+					break;
+				}
+			}
+		}
+
+		if (found) {
+			fprintf(stderr, "section 'ap' for band %u present\n",
+				ap->band);
+			break;
+		}
+	}
+
+	if (!found)
+		uci_add_section(ctx, pkg, section_type, &sec);
+
+	uci_add_option(ctx, pkg, sec, "band", ap->band == 0 ? "2" : "5" , false);
+	uci_add_option(ctx, pkg, sec, "ssid", ap->ssid, false);
+	uci_add_option(ctx, pkg, sec, "key", ap->key, false);
+	if (ap->auth_type == 0x0020) /* WPS_AUTH_WPA2PSK */
+		uci_add_option(ctx, pkg, sec, "encryption", "psk2", false);
+
+	uci_commit(ctx, &pkg, false);
+	uci_free_context(ctx);
+
+	return 0;
+}
+
+int i1905_config_update_ap(struct i1905_config *cfg, struct i1905_apconfig *ap)
+{
+	return uci_update_section_ap("i1905", ap);
+}
 
 static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s)
 {
@@ -105,6 +194,14 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		I1905_AP_SSID,
 		I1905_AP_ENCRYPTION,
 		I1905_AP_KEY,
+		I1905_AP_UUID,
+		I1905_AP_MANUFACTURER,
+		I1905_AP_MODEL_NAME,
+		I1905_AP_DEVICE_NAME,
+		I1905_AP_MODEL_NUMBER,
+		I1905_AP_SERIAL_NUMBER,
+		I1905_AP_DEVICE_TYPE,
+		I1905_AP_OS_VERSION,
 		NUM_I1905_AP_ATTRS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -112,9 +209,17 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		{ .name = "ssid", .type = UCI_TYPE_STRING },
 		{ .name = "encryption", .type = UCI_TYPE_STRING },
 		{ .name = "key", .type = UCI_TYPE_STRING },
+		{ .name = "uuid", .type = UCI_TYPE_STRING },
+		{ .name = "manufacturer", .type = UCI_TYPE_STRING },
+		{ .name = "model_name", .type = UCI_TYPE_STRING },
+		{ .name = "device_name", .type = UCI_TYPE_STRING },
+		{ .name = "model_number", .type = UCI_TYPE_STRING },
+		{ .name = "serial_number", .type = UCI_TYPE_STRING },
+		{ .name = "device_type", .type = UCI_TYPE_STRING },
+		{ .name = "os_version", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_I1905_AP_ATTRS];
-	struct i1905_registrar_config *ap;
+	struct i1905_apconfig *ap;
 
 
 
@@ -162,7 +267,8 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		const char *val = tb[I1905_AP_ENCRYPTION]->v.string;
 
 		if (strstr(val, "psk2")) {
-			ap->encryption = 0x0020;  /* WPS_AUTH_WPA2PSK */
+			ap->auth_type = 0x0020;  /* WPS_AUTH_WPA2PSK */
+			ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
 		} else {
 			free(ap);
 			fprintf(stderr, "Unsupported ap encryption in config\n");
@@ -181,6 +287,84 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		}
 		memcpy(ap->key, val, ap->keylen);
 	}
+
+	if (tb[I1905_AP_UUID]) {
+		const char *val = tb[I1905_AP_UUID]->v.string;
+
+		if (strlen(val) != 32) {
+			free(ap);
+			fprintf(stderr, "Invalid UUID in config\n");
+			return -1;
+		}
+		strtob(val, 16, ap->uuid);
+	}
+
+	if (tb[I1905_AP_MANUFACTURER]) {
+		const char *val = tb[I1905_AP_MANUFACTURER]->v.string;
+
+		if (strlen(val) > 64) {
+			free(ap);
+			fprintf(stderr, "Invalid manufacturer in config\n");
+			return -1;
+		}
+		strncpy(ap->manufacturer, val, strlen(val));
+	} else {
+		strncpy(ap->manufacturer, "IOPSYS", strlen("IOPSYS"));
+	}
+
+
+	if (tb[I1905_AP_MODEL_NAME]) {
+		const char *val = tb[I1905_AP_MODEL_NAME]->v.string;
+
+		if (strlen(val) > 32) {
+			free(ap);
+			fprintf(stderr, "Invalid model_name in config\n");
+			return -1;
+		}
+		strncpy(ap->model_name, val, strlen(val));
+	} else {
+		strncpy(ap->model_name, "generic", strlen("generic"));
+	}
+
+
+	if (tb[I1905_AP_DEVICE_NAME]) {
+		const char *val = tb[I1905_AP_DEVICE_NAME]->v.string;
+
+		if (strlen(val) > 32) {
+			free(ap);
+			fprintf(stderr, "Invalid device_name in config\n");
+			return -1;
+		}
+		strncpy(ap->device_name, val, strlen(val));
+	} else {
+		strncpy(ap->device_name, "random", strlen("random"));
+	}
+
+
+	if (tb[I1905_AP_MODEL_NUMBER]) {
+		const char *val = tb[I1905_AP_MODEL_NUMBER]->v.string;
+
+		strtob(val, 32, ap->model_number);
+	}
+
+	if (tb[I1905_AP_SERIAL_NUMBER]) {
+		const char *val = tb[I1905_AP_SERIAL_NUMBER]->v.string;
+
+		strtob(val, 32, ap->serial_number);
+	}
+
+
+	if (tb[I1905_AP_DEVICE_TYPE]) {
+		const char *val = tb[I1905_AP_DEVICE_TYPE]->v.string;
+
+		strtob(val, 8, ap->device_type);
+	} else {
+		memcpy(ap->device_type, "\x00\x06\x00\x50\xf2\x00\x02", 8);
+	}
+
+	if (tb[I1905_AP_OS_VERSION])
+		ap->os_version = strtoul(tb[I1905_AP_OS_VERSION]->v.string, NULL, 0);
+
 
 	list_add_tail(&ap->list, &cfg->reglist);
 
@@ -280,6 +464,29 @@ int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
 	return 0;
 }
 
+int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
+{
+	if (!ap)
+		return -1;
+
+	memset(ap, 0, sizeof(*ap));
+	ap->band = I1905_CONFIG_REGISTRAR_5G;
+	ap->ssidlen = 0;
+	ap->keylen = 0;
+	ap->auth_type = 0x0020;  /* WPS_AUTH_WPA2PSK */
+	ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
+	strncpy(ap->manufacturer, "IOPSYS", strlen("IOPSYS"));
+	strncpy(ap->model_name, "generic", strlen("generic"));
+	strncpy(ap->device_name, "random", strlen("random"));
+	//ap->uuid
+	//ap->model_number
+	//ap->serial_number
+	memcpy(ap->device_type, "\x00\x06\x00\x50\xf2\x00\x02", 8);
+	//ap->os_version
+
+	return 0;
+}
+
 int i1905_config_defaults(struct i1905_config *cfg)
 {
 	cfg->registrar = 0;
@@ -293,7 +500,7 @@ int i1905_config_defaults(struct i1905_config *cfg)
 
 int i1905_dump_config(struct i1905_config *cfg)
 {
-	struct i1905_registrar_config *reg;
+	struct i1905_apconfig *ap;
 	struct i1905_iface_config *ifcfg;
 	uint8_t etoband[] = { 2, 5, 60 };
 
@@ -312,14 +519,15 @@ int i1905_dump_config(struct i1905_config *cfg)
 
 	fprintf(stderr, " Role: %s\n", cfg->registrar ? "Registrar" : "Non-Registrar");
 	if (cfg->registrar) {
-		list_for_each_entry(reg, &cfg->reglist, list) {
-			if (reg->band < 0 || reg->band > I1905_CONFIG_REGISTRAR_60G)
+		list_for_each_entry(ap, &cfg->reglist, list) {
+			if (ap->band < 0 || ap->band > I1905_CONFIG_REGISTRAR_60G)
 				continue;
 
-			fprintf(stderr, "    Freq band   : %d GHz\n", etoband[reg->band]);
+			fprintf(stderr, "    Freq band   : %d GHz\n", etoband[ap->band]);
 			fprintf(stderr, "    AP-creds\n");
-			fprintf(stderr, "      Ssid      : %s\n", reg->ssid);
-			fprintf(stderr, "      Encryption: 0x%x\n", reg->encryption);
+			fprintf(stderr, "      Ssid      : %s\n", ap->ssid);
+			fprintf(stderr, "      Auth: 0x%x\n", ap->auth_type);
+			fprintf(stderr, "      Enc : 0x%x\n", ap->enc_type);
 		}
 	}
 	fprintf(stderr, "---\n");

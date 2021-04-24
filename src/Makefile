@@ -37,7 +37,7 @@ LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
 LIBS += -lssl -lcrypto
 
 
-extmod_subdirs ?= $(wildcard extmodules/*)
+extmod_subdirs ?= $(wildcard extensions/*)
 extmod_sofile = $(wildcard $(d)/*.so)
 extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
 LIBS += -rdynamic -ldl

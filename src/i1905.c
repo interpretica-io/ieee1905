@@ -931,9 +931,8 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 			(struct i1905_interface_private *)n->priv;
 	struct i1905_private *priv= (struct i1905_private *)p->i1905private;
 	struct i1905_interface_private_wsc *wsc;
-	uint32_t channel;
-	enum wifi_bw bw;
-	int ret;
+	int band = 0;
+	int ret = 0;
 
 
 	wsc = calloc(1, sizeof(*wsc));
@@ -943,51 +942,29 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	}
 
 	p->wsc = wsc;
+	wsc->last_msg = NULL;
+	wsc->last_msglen = 0;
+	wsc->key = NULL;
 
 	// TODO: get 'enum wps_state' and decide
 	p->configured = false;
 
-	/* In unconfigured state, interface security is meaningless.
-	 * Use some default.
-	 * TODO: wifi_get_supp_security(n->ifname, &auth, &enc);
-	 */
-	wsc->auth_type = WPS_AUTH_WPA2PSK;
-	wsc->enc_type = WPS_ENCR_AES;
+	//wifi_get_supp_security(n->ifname, &auth, &enc);
+	//wifi_get_wps_device_info(n->ifname, struct wps_device *info);
 
-	//wifi_get_wps_device_info(n->ifname, struct wps_device *info); //TODO
-	snprintf(wsc->manufacturer, 64, "Unknown");
-	snprintf(wsc->device_name, 32, "Unknown");
-	snprintf(wsc->model_name, 32, "Unknown");
-	wsc->os_version = 0x00000001;
-	//wsc->model_number
-	//wsc->serial_number
-	//wsc->uuid
-	//wsc->macaddr
-
-	//TODO: get this through n->media
-	ret = wifi_get_channel(n->ifname, &channel, &bw);
-	if (!ret) {
-		p->wsc->band = (channel > 0 && channel < 14) ?
-						WPS_RF_24GHZ : WPS_RF_50GHZ;
-	}
-
-#if 0
 	if (IS_MEDIA_WIFI_2GHZ(n->media)) {
-		p->wsc->band = WPS_RF_24GHZ;
-
-		if (!!(priv->cfg.registrar & I1905_CONFIG_REGISTRAR_2G))
-			p->registrar = true;
+		band = WPS_RF_24GHZ;
+	} else if (IS_MEDIA_WIFI_5GHZ(n->media)) {
+		band = WPS_RF_50GHZ;
 	}
 
-	if (IS_MEDIA_WIFI_5GHZ(n->media) || n->media == I1905_802_11AX) {
-		p->wsc->band |= WPS_RF_50GHZ;
-
-		if (!!(priv->cfg.registrar & I1905_CONFIG_REGISTRAR_5G))
-			p->registrar = true;
+	ret = i1905_get_apsettings_for_band(priv, band, &wsc->cred);
+	if (ret) {
+		i1905_init_apsettings_for_band(priv, band, &wsc->cred);
 	}
-#endif
 
-	fprintf(stderr, "[%s]   WSC band = %d\n", n->ifname, p->wsc->band);
+	dbg("[%s]   WSC band = %d  manufacturer = %s\n", n->ifname,
+	    p->wsc->cred.band, p->wsc->cred.manufacturer);
 
 	return 0;
 }
@@ -1000,6 +977,7 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 
 
 	p->iface = iface;
+	p->i1905private = priv;
 	p->sock_1905 = -1;
 	p->sock_lldp = -1;
 
@@ -1011,7 +989,6 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 	i1905_init_interface_socket_1905(iface, p);
 	i1905_init_interface_socket_lldp(iface, p);
 
-	p->i1905private = priv;
 
 	return 0;
 }
@@ -1262,44 +1239,76 @@ bool i1905_has_registrar(void *priv, uint8_t freqband)
 	return false;
 }
 
+int i1905_init_apsettings_for_band(void *priv, uint8_t band,
+				   struct wps_credential *ap)
+{
+	if (band != WPS_RF_24GHZ && band != WPS_RF_50GHZ)
+		return -1;
+
+	dbg("%s: init apconfig for wsc band = %u\n", __func__, band);
+
+	ap->band = band;
+	ap->ssidlen = 0;
+	ap->keylen = 0;
+	ap->auth_type = WPS_AUTH_WPA2PSK;
+	ap->enc_type = WPS_ENCR_AES,
+	strncpy(ap->manufacturer, "IOPSYS", strlen("IOPSYS"));
+	strncpy(ap->model_name, "generic", strlen("generic"));
+	strncpy(ap->device_name, "random", strlen("random"));
+	memcpy(ap->device_type, "\x00\x06\x00\x50\xf2\x00\x02", 8);
+	//ap->uuid
+	//ap->model_number
+	//ap->serial_number
+	//ap->os_version
+
+	return 0;
+}
+
 int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 				  struct wps_credential *cred)
 {
-	struct i1905_registrar_config *reg;
+	struct i1905_apconfig *ap;
 	struct i1905_private *p = priv;
 
 
-	if (!p)
+	if (!p) {
+		dbg("priv is NULL\n");
 		return -1;
+	}
 
-	list_for_each_entry(reg, &p->cfg.reglist, list) {
-		if (!(BIT(reg->band) & band))
+	list_for_each_entry(ap, &p->cfg.reglist, list) {
+		if (!(BIT(ap->band) & band))
 			continue;
 
 		if (!!(band & WPS_RF_24GHZ))
-			cred->band = 2;
+			cred->band = WPS_RF_24GHZ;
 		else if (!!(band & WPS_RF_50GHZ))
-			cred->band = 5;
+			cred->band = WPS_RF_50GHZ;
 		else if (!!(band & WPS_RF_60GHZ))
-			cred->band = 60;
+			cred->band = WPS_RF_60GHZ;
 		else
 			continue;
 
-		memcpy(cred->ssid, reg->ssid, reg->ssidlen);
-		cred->ssidlen = reg->ssidlen;
-		cred->auth_type = WPS_AUTH_WPA2PSK;	// FIXME
-		cred->enc_type = WPS_ENCR_AES;
-		memcpy(cred->key, reg->key, reg->keylen);
-		cred->keylen = reg->keylen;
+		memcpy(cred->ssid, ap->ssid, ap->ssidlen);
+		cred->ssidlen = ap->ssidlen;
+		cred->auth_type = ap->auth_type;
+		cred->enc_type = ap->enc_type;
+		memcpy(cred->key, ap->key, ap->keylen);
+		cred->keylen = ap->keylen;
 
-		/* TODO: also get following through config */
-		snprintf(cred->manufacturer, 64, "Unknown");
-		snprintf(cred->device_name, 32, "Unknown");
-		snprintf(cred->model_name, 32, "Unknown");
-		cred->os_version = 0x00000001;
+		memcpy(cred->uuid, ap->uuid, 16);
+		strncpy(cred->manufacturer, ap->manufacturer, 63);
+		strncpy(cred->model_name, ap->model_name, 31);
+		strncpy(cred->device_name, ap->device_name, 31);
+		memcpy(cred->model_number, ap->model_number, 32);
+		memcpy(cred->serial_number, ap->serial_number, 32);
+		memcpy(cred->device_type, ap->device_type, 8);
+		cred->os_version = ap->os_version;
+
 		return 0;
 	}
 
+	dbg("%s: apconfig not found for band = %u\n", __func__, band);
 	return -1;
 }
 

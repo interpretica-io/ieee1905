@@ -126,6 +126,10 @@ int i1905_register_nlevents(struct i1905_private *priv);
 
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 
+
+int i1905_init_apsettings_for_band(void *priv, uint8_t band,
+				   struct wps_credential *ap);
+
 int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 				  struct wps_credential *cred);
 

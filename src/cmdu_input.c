@@ -637,7 +637,7 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 	//struct wps_credential *cred = &pif->wsc->cred;
 	struct i1905_private *priv = pif->i1905private;
 	struct wps_credential cred = {0};
-	uint8_t e_macaddr[6] = {0};
+	//uint8_t e_macaddr[6] = {0};
 	uint8_t band = 0;
 	uint16_t attrlen = 1;
 	int ret;
@@ -664,13 +664,15 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 				uint8_t *msg, uint16_t msglen, uint16_t mid,
 				uint8_t *from, void *cookie)
 {
+	struct i1905_private *priv = (struct i1905_private *)pif->i1905private;
 	struct i1905_interface *iface = i1905_interface_priv(pif);
 	struct i1905_interface_private *ifpriv;
 	struct i1905_interface_private_wsc *wsc;
 	struct wps_credential out = {0};
-	int ret;
-	char *ifname = cookie;
+	struct i1905_apconfig ap = {0};
 	struct i1905_interface *ifwsc;
+	char *ifname = cookie;
+	int ret;
 
 
 	fprintf(stderr, "%s: Process M2. ingress ifname = %s (cookie = %s)\n",
@@ -683,7 +685,7 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	}
 
 
-	ifwsc = i1905_ifname_to_interface(pif->i1905private, ifname);
+	ifwsc = i1905_ifname_to_interface(priv, ifname);
 	if (!ifwsc) {
 		fprintf(stderr, "Failed to match interface cookie '%s'\n", ifname);
 		return -1;
@@ -696,7 +698,7 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	ret = wsc_process_m2(wsc, msg, msglen, &out);
+	ret = wsc_process_m2(wsc->last_msg, wsc->last_msglen, wsc->key, msg, msglen, &out);
 	if (ret) {
 		fprintf(stderr, "Error processing WSC M2 for '%s'\n", ifwsc->ifname);
 		return ret;
@@ -705,17 +707,29 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	/* set interface to configured */
 	ifpriv->configured = true;
 
-	/* TODO: update wireless config */
 #if 1	// TESTING
 	fprintf(stderr, "####################################################\n");
-	fprintf(stderr, "Ssid: %s   (len = %u)\n", out.ssid, out.ssidlen);
-	fprintf(stderr, "Key : %s   (len = %u)\n", out.key, out.keylen);
+	fprintf(stderr, "Ssid : %s   (len = %u)\n", out.ssid, out.ssidlen);
+	fprintf(stderr, "Key  : %s   (len = %u)\n", out.key, out.keylen);
+	fprintf(stderr, "Band : %u\n", wsc->cred.band == WPS_RF_24GHZ ? 2 : 5);
 	fprintf(stderr, "####################################################\n");
 #endif
 
+	/* prepare ap settings and update config */
+	memcpy(ap.ssid, out.ssid, out.ssidlen);
+	ap.ssidlen = out.ssidlen;
+	ap.auth_type = out.auth_type;
+	ap.enc_type = out.enc_type;
+	memcpy(ap.key, out.key, out.keylen);
+	ap.keylen = out.keylen;
+	ap.band = wsc->cred.band == WPS_RF_24GHZ ?
+			IEEE80211_FREQUENCY_BAND_2_4_GHZ :
+			IEEE80211_FREQUENCY_BAND_5_GHZ;
+
+	i1905_config_update_ap(&priv->cfg, &ap);
+
 	return 0;
 }
-
 
 int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 				   struct cmdu_buff *rxf, void *priv,

@@ -214,7 +214,8 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size)
 	return 0xff;
 }
 
-int wsc_build_m1(struct i1905_interface_private_wsc *wsc, uint8_t **m1,
+//int wsc_build_m1(struct i1905_interface_private_wsc *wsc, uint8_t **m1,
+int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 		 uint16_t *m1_size, void **key)
 {
 	uint8_t oui[4] = { 0x00, 0x50, 0xf2, 0x00 };
@@ -267,7 +268,7 @@ int wsc_build_m1(struct i1905_interface_private_wsc *wsc, uint8_t **m1,
 	if (priv_len > 0)
 		memcpy(private_key->key, priv, priv_len);
 
-	memcpy(private_key->macaddr, wsc->macaddr, 6);
+	memcpy(private_key->macaddr, in->macaddr, 6);
 
 	get_random_bytes(16, nonce_e);
 	memcpy(private_key->nonce, nonce_e, 16);
@@ -280,26 +281,26 @@ int wsc_build_m1(struct i1905_interface_private_wsc *wsc, uint8_t **m1,
 
 	if (wsc_put_u8(&p, &rem, ATTR_VERSION, 0x10) ||
 	    wsc_put_u8(&p, &rem, ATTR_MSG_TYPE, WPS_M1) ||
-	    wsc_put(&p, &rem, ATTR_UUID_E, wsc->uuid, 16) ||
-	    wsc_put(&p, &rem, ATTR_MAC_ADDR, wsc->macaddr, 6) ||
+	    wsc_put(&p, &rem, ATTR_UUID_E, in->uuid, 16) ||
+	    wsc_put(&p, &rem, ATTR_MAC_ADDR, in->macaddr, 6) ||
 	    wsc_put(&p, &rem, ATTR_ENROLLEE_NONCE, nonce_e, 16) ||
 	    wsc_put(&p, &rem, ATTR_PUBLIC_KEY, pub, pub_len) ||
-	    wsc_put_u16(&p, &rem, ATTR_AUTH_TYPE_FLAGS, wsc->auth_type) ||
-	    wsc_put_u16(&p, &rem, ATTR_ENCR_TYPE_FLAGS, wsc->enc_type) ||
+	    wsc_put_u16(&p, &rem, ATTR_AUTH_TYPE_FLAGS, in->auth_type) ||
+	    wsc_put_u16(&p, &rem, ATTR_ENCR_TYPE_FLAGS, in->enc_type) ||
 	    wsc_put_u8(&p, &rem, ATTR_CONN_TYPE_FLAGS, WPS_CONN_ESS) ||
 	    wsc_put_u16(&p, &rem, ATTR_CONFIG_METHODS, WPS_CONFIG_PHY_PUSHBUTTON | WPS_CONFIG_VIRT_PUSHBUTTON) ||
 	    wsc_put_u8(&p, &rem, ATTR_WPS_STATE, WPS_STATE_NOT_CONFIGURED) ||
-	    wsc_put(&p, &rem, ATTR_MANUFACTURER, wsc->manufacturer, strlen(wsc->manufacturer)) ||
-	    wsc_put(&p, &rem, ATTR_MODEL_NAME, wsc->model_name, strlen(wsc->model_name)) ||
-	    wsc_put(&p, &rem, ATTR_MODEL_NUMBER, wsc->model_number, sizeof(wsc->model_number)) ||
-	    wsc_put(&p, &rem, ATTR_SERIAL_NUMBER, wsc->serial_number, sizeof(wsc->serial_number)) ||
+	    wsc_put(&p, &rem, ATTR_MANUFACTURER, in->manufacturer, strlen(in->manufacturer)) ||
+	    wsc_put(&p, &rem, ATTR_MODEL_NAME, in->model_name, strlen(in->model_name)) ||
+	    wsc_put(&p, &rem, ATTR_MODEL_NUMBER, in->model_number, sizeof(in->model_number)) ||
+	    wsc_put(&p, &rem, ATTR_SERIAL_NUMBER, in->serial_number, sizeof(in->serial_number)) ||
 	    wsc_put(&p, &rem, ATTR_PRIMARY_DEV_TYPE, pdev_type, 8) ||
-	    wsc_put(&p, &rem, ATTR_DEV_NAME, wsc->device_name, strlen(wsc->device_name)) ||
-	    wsc_put_u8(&p, &rem, ATTR_RF_BANDS, wsc->band) ||
+	    wsc_put(&p, &rem, ATTR_DEV_NAME, in->device_name, strlen(in->device_name)) ||
+	    wsc_put_u8(&p, &rem, ATTR_RF_BANDS, in->band) ||
 	    wsc_put_u16(&p, &rem, ATTR_ASSOC_STATE, WPS_ASSOC_NOT_ASSOC) ||
 	    wsc_put_u16(&p, &rem, ATTR_DEV_PASSWORD_ID, DEV_PW_PUSHBUTTON) ||
 	    wsc_put_u16(&p, &rem, ATTR_CONFIG_ERROR, WPS_CFG_NO_ERROR) ||
-	    wsc_put_u32(&p, &rem, ATTR_OS_VERSION, 0x80000000 | wsc->os_version) ||
+	    wsc_put_u32(&p, &rem, ATTR_OS_VERSION, 0x80000000 | in->os_version) ||
 	    wsc_put(&p, &rem, ATTR_VENDOR_EXTENSION, ver2_vendor_ext, 6)) {
 		free(private_key);
 		free(buf);
@@ -369,15 +370,16 @@ int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 	return -1;
 }
 
-int wsc_build_m2(struct i1905_interface_private_wsc *wsc,
-		 uint8_t *m1, uint16_t m1_size,
-		 struct wps_credential *cred, uint8_t **m2, uint16_t *m2_size)
+int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
+		 uint8_t **m2, uint16_t *m2_size)
 {
+#if 0
 	uint8_t oui[4] = { 0x00, 0x50, 0xf2, 0x00 };
 
 	uint8_t pdev_type[8] = { 0, WPS_DEV_NETWORK_INFRA,
 				 oui[0], oui[1], oui[2], oui[3],
 				 0, WPS_DEV_NETWORK_INFRA_ROUTER};
+#endif
 
 	uint8_t ver2_vendor_ext[6] = { 0x00, 0x37, 0x2a,
 				       WFA_ELEM_VERSION2, 0x1, WPS_VERSION };
@@ -573,7 +575,7 @@ int wsc_build_m2(struct i1905_interface_private_wsc *wsc,
 	    wsc_put(&p, &rem, ATTR_MODEL_NAME, cred->model_name, strlen(cred->model_name)) ||
 	    wsc_put(&p, &rem, ATTR_MODEL_NUMBER, cred->model_number, 32) ||
 	    wsc_put(&p, &rem, ATTR_SERIAL_NUMBER, cred->serial_number, 32) ||
-	    wsc_put(&p, &rem, ATTR_PRIMARY_DEV_TYPE, pdev_type, 8) ||
+	    wsc_put(&p, &rem, ATTR_PRIMARY_DEV_TYPE, cred->device_type, 8) ||
 	    wsc_put(&p, &rem, ATTR_DEV_NAME, cred->device_name, strlen(cred->device_name)) ||
 	    wsc_put_u8(&p, &rem, ATTR_RF_BANDS, cred->band) ||
 	    wsc_put_u16(&p, &rem, ATTR_ASSOC_STATE, WPS_ASSOC_CONN_SUCCESS) ||
@@ -708,7 +710,7 @@ int wsc_build_m2(struct i1905_interface_private_wsc *wsc,
 	return 0;
 }
 
-int wsc_process_m2(struct i1905_interface_private_wsc *wsc,
+int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out)
 {
 	struct wsc_key *k;
@@ -743,8 +745,8 @@ int wsc_process_m2(struct i1905_interface_private_wsc *wsc,
 	uint8_t *m2_authenticator = NULL;
 	uint8_t m2_authenticator_present = 0;
 
-	uint8_t *m1;
-	uint16_t m1_size;
+	//uint8_t *m1;
+	//uint16_t m1_size;
 
 	uint8_t *m1_privkey;
 	uint16_t m1_privkey_len;
@@ -756,8 +758,10 @@ int wsc_process_m2(struct i1905_interface_private_wsc *wsc,
 
 
 
-	if (!wsc || !wsc->key || !wsc->last_msg || wsc->last_msglen == 0) {
-		fprintf(stderr, "Missing m1 or key\n");
+	//if (!wsc || !wsc->key || !wsc->last_msg || wsc->last_msglen == 0) {
+
+	if (!m1 || m1_size == 0 || !key) {
+		fprintf(stderr, "Missing m1 or wsc key\n");
 		return -1;
 	}
 
@@ -767,14 +771,15 @@ int wsc_process_m2(struct i1905_interface_private_wsc *wsc,
 	}
 
 
-	k = (struct wsc_key *)wsc->key;
+	//k = (struct wsc_key *)wsc->key;
+	k = (struct wsc_key *)key;
 	m1_privkey = k->key;
 	m1_privkey_len = k->keylen;
 	m1_macaddr = k->macaddr;
 	m1_nonce = k->nonce;
 
-	m1 = wsc->last_msg;
-	m1_size = wsc->last_msglen;
+	//m1 = wsc->last_msg;
+	//m1_size = wsc->last_msglen;
 
 
 	p = m2;

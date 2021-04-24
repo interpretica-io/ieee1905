@@ -1209,7 +1209,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 
 
 
-	ret = wsc_build_m1(pif->wsc, &m1, &m1_size, &key);
+	ret = wsc_build_m1(&pif->wsc->cred, &m1, &m1_size, &key);
 	if (ret) {
 		fprintf(stderr, "Failed to build WSC M1 frame!\n");
 		return ret;
@@ -1292,7 +1292,7 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 	int ret;
 
 
-	ret = wsc_build_m2(out_pif->wsc, m1, m1_size, cred, &m2, &m2_size);
+	ret = wsc_build_m2(m1, m1_size, cred, &m2, &m2_size);
 	if (ret) {
 		fprintf(stderr, "Error building WSC M2 for '%s'\n", iface->ifname);
 		return ret;

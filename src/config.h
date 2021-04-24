@@ -14,7 +14,6 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-
 struct i1905_extension_config {
 	char name[32];
 	struct list_head ovrrlist;
@@ -34,13 +33,26 @@ enum i1905_apband_config {
 	I1905_CONFIG_REGISTRAR_60G,
 };
 
-struct i1905_registrar_config {
+struct i1905_apconfig {
 	enum i1905_apband_config band;
 	size_t ssidlen;
 	uint8_t ssid[32];
-	uint32_t encryption;
 	size_t keylen;
 	uint8_t key[64];
+	uint8_t macaddr[6];
+
+	/* wsc attributes */
+	uint8_t apband;
+	uint8_t uuid[16];
+	uint16_t auth_type;
+	uint16_t enc_type;
+	char manufacturer[65];		/* with terminating '\0' */
+	char model_name[33];
+	char device_name[33];
+	uint8_t model_number[32];
+	uint8_t serial_number[32];
+	uint8_t device_type[8];		/* <category>0050F204<subcategory> */
+	uint32_t os_version;
 	struct list_head list;
 };
 
@@ -53,7 +65,7 @@ struct i1905_config {
 	struct list_head extlist;	/* list of i1905_extension_config */
 	uint8_t macaddr[6];		/* AL macaddress */
 	struct list_head iflist;	/* list of i1905_iface_config */
-	struct list_head reglist;	/* list of i1905_registrar_config */
+	struct list_head reglist;	/* list of i1905_apconfig */
 };
 
 
@@ -61,6 +73,8 @@ struct i1905_config {
 int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file);
 int i1905_config_defaults(struct i1905_config *cfg);
 int i1905_dump_config(struct i1905_config *cfg);
+
+int i1905_config_update_ap(struct i1905_config *cfg, struct i1905_apconfig *ap);
 
 
 #endif /* CONFIG_H */
