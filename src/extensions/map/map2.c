@@ -37,6 +37,13 @@
 #endif
 
 
+#define cmdu_mask_isset(m, f)	\
+({				\
+	(!!(m[f >= 0x8000 ? 4 : 0 + (f >= 0x8000 ? f - 0x8000 : f) / 8] & \
+	(1 << ((f >= 0x8000 ? f - 0x8000 : f) % 8))));	\
+})
+
+
 static int map_init(void **priv, void *cfg);
 static int map_exit(void *priv);
 
@@ -59,7 +66,7 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 	list_for_each_entry(m, &p->rmodlist, list) {
 		struct blob_buf bb = {};
 
-		if (!(m->module.cmdu_mask & BIT(type)))
+		if (!cmdu_mask_isset(m->module.cmdu_mask, type))
 			continue;
 
 		memset(&bb, 0, sizeof(bb));

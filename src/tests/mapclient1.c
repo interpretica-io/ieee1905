@@ -25,6 +25,7 @@
 #include <easy/easy.h>
 
 #include "1905_tlvs.h"
+#include "map2.h"
 #include "map_module.h"
 
 #ifndef BIT
@@ -35,15 +36,35 @@ const char *objname;
 
 #define map_plugin	"i1905.map"
 
+//TODO: move to libmaputils.so //////////
+#define cmdu_mask_setbit(m, f)						\
+do {									\
+	if (f >= 0x8000)						\
+		(m[4 + (f - 0x8000) / 8] |= (1 << ((f - 0x8000) % 8)));	\
+	else								\
+		(m[(f) / 8] |= (1 << ((f) % 8)));			\
+} while(0)
 
-uint32_t i1905cmdus_mask = BIT(CMDU_TYPE_TOPOLOGY_DISCOVERY) |
-			   BIT(CMDU_TYPE_TOPOLOGY_NOTIFICATION) |
-			   BIT(CMDU_TYPE_TOPOLOGY_QUERY) |
-			   BIT(CMDU_TYPE_TOPOLOGY_RESPONSE) |
-			   BIT(CMDU_TYPE_VENDOR_SPECIFIC) |
-			   BIT(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH) |
-			   BIT(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE) |
-			   BIT(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
+int map_prepare_cmdu_mask(uint8_t mask[], ...)
+{
+	va_list args;
+	uint16_t v;
+
+	va_start(args, mask);
+	do {
+		v = (uint16_t)va_arg(args, int);
+		if (v < 0 || v > MAP_CMDU_TYPE_MAX )
+			break;
+
+		cmdu_mask_setbit(mask, v);
+	} while(1);
+
+	va_end(args);
+	return 0;
+}
+////////////////////////////////////////////
+
+
 
 struct mapclient_private {
 	uint16_t cmdu_mask;
@@ -52,7 +73,6 @@ struct mapclient_private {
 	uint32_t map_oid;
 	struct ubus_subscriber sub;
 };
-
 
 static int handle_topology_query(const char *ifname, uint8_t *from,
 				 uint8_t *rxdata, size_t rxlen, void *priv,
@@ -251,13 +271,21 @@ static void mapclient_subscribe_for_cmdus(struct mapclient_private *priv)
 	struct blob_buf bb = {};
 	struct map_module m = {
 		.id = 0x11111111,
-		.cmdu_mask = i1905cmdus_mask,
 		.process_cmdu_funcname = "mapclient_process_cmdu",
 	};
 
 
+	map_prepare_cmdu_mask(m.cmdu_mask,
+			      CMDU_TYPE_TOPOLOGY_DISCOVERY,
+			      CMDU_TYPE_TOPOLOGY_NOTIFICATION,
+			      CMDU_TYPE_TOPOLOGY_QUERY,
+			      CMDU_TYPE_TOPOLOGY_RESPONSE,
+			      CMDU_TYPE_VENDOR_SPECIFIC,
+			      CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH,
+			      CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE,
+			      CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
 
-	fprintf(stderr, "cmdu-mask = 0x%x\n", i1905cmdus_mask);
+
 	ret = ubus_lookup_id(priv->ctx, map_plugin, &map_id);
 	if (ret) {
 		fprintf(stderr, "plugin '%s' lookup failed. %s\n",
