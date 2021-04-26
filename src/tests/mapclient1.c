@@ -24,9 +24,9 @@
 
 #include <easy/easy.h>
 
-#include "1905_tlvs.h"
-#include "map2.h"
-#include "map_module.h"
+#include <1905_tlvs.h>
+#include <map2.h>
+#include <map_module.h>
 
 #ifndef BIT
 #define BIT(n)	(1U << (n))
@@ -35,35 +35,6 @@
 const char *objname;
 
 #define map_plugin	"i1905.map"
-
-//TODO: move to libmaputils.so //////////
-#define cmdu_mask_setbit(m, f)						\
-do {									\
-	if (f >= 0x8000)						\
-		(m[4 + (f - 0x8000) / 8] |= (1 << ((f - 0x8000) % 8)));	\
-	else								\
-		(m[(f) / 8] |= (1 << ((f) % 8)));			\
-} while(0)
-
-int map_prepare_cmdu_mask(uint8_t mask[], ...)
-{
-	va_list args;
-	uint16_t v;
-
-	va_start(args, mask);
-	do {
-		v = (uint16_t)va_arg(args, int);
-		if (v < 0 || v > MAP_CMDU_TYPE_MAX )
-			break;
-
-		cmdu_mask_setbit(mask, v);
-	} while(1);
-
-	va_end(args);
-	return 0;
-}
-////////////////////////////////////////////
-
 
 
 struct mapclient_private {
@@ -263,7 +234,7 @@ static void register_cb(struct ubus_request *req, int type, struct blob_attr *ms
 
 
 
-static void mapclient_subscribe_for_cmdus(struct mapclient_private *priv)
+static int mapclient_subscribe_for_cmdus(struct mapclient_private *priv)
 {
 	char data[2 * sizeof(struct map_module) + 1] = {0};
 	int ret;
@@ -288,9 +259,9 @@ static void mapclient_subscribe_for_cmdus(struct mapclient_private *priv)
 
 	ret = ubus_lookup_id(priv->ctx, map_plugin, &map_id);
 	if (ret) {
-		fprintf(stderr, "plugin '%s' lookup failed. %s\n",
+		fprintf(stderr, "%s: %s\n",
 			map_plugin, ubus_strerror(ret));
-		return;
+		return -1;
 	}
 
 	priv->map_oid = map_id;
@@ -309,7 +280,7 @@ static void mapclient_subscribe_for_cmdus(struct mapclient_private *priv)
 
 	blob_buf_free(&bb);
 
-	return;
+	return ret;
 }
 
 int main(int argc, char **argv)
@@ -317,6 +288,7 @@ int main(int argc, char **argv)
 	struct mapclient_private *priv;
 	const char *ubus_socket = NULL;
 	int ch;
+	int ret;
 
 	while ((ch = getopt(argc, argv, "s:o:")) != -1) {
 		switch (ch) {
@@ -347,9 +319,9 @@ int main(int argc, char **argv)
 
 	priv->oid = 0xdeadbeaf;
 
-	mapclient_subscribe_for_cmdus(priv);
-
-	uloop_run();
+	ret = mapclient_subscribe_for_cmdus(priv);
+	if (!ret)
+		uloop_run();
 
 	ubus_free(priv->ctx);
 	uloop_done();

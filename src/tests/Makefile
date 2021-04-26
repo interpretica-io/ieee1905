@@ -1,9 +1,10 @@
 
 CC = gcc
 CFLAGS += -g -Wall -I.. -I../extensions/map
-LDFLAGS += -L../extensions/map
+LDFLAGS += -L.. -L../extensions/map
 
 LIBS = -lubox -lubus -ljson-c -lblobmsg_json -luci -leasy -lwifi-6
+LIBS += -li1905 -lmidgen -lmaputil
 #LIBS += -lnl-3 -lnl-route-3
 
 

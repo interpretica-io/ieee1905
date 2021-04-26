@@ -12,5 +12,6 @@ struct map_module {
 };
 
 
+int map_prepare_cmdu_mask(uint8_t mask[], ...);
 
 #endif /* MAP_MODULE_H */

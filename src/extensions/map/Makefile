@@ -5,7 +5,11 @@ I1905_EXTMODULE = map.so
 OBJS = map2.o \
        map_module.o
 
-all: $(I1905_EXTMODULE)
+all: $(I1905_EXTMODULE) libmaputil.so
+
+
+libmaputil.so: maputil.o
+	$(CC) -shared -Wl,-soname,libmaputil.so $^ -o $@
 
 %.o: %.c
 	$(CC) $(CFLAGS) -fPIC -c $< -o $@
