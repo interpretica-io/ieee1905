@@ -480,7 +480,7 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 	sa.sll_halen = ETH_ALEN;
 	memcpy(sa.sll_addr, dst, 6);
 
-	//bufprintf(frm->head, frm->len, "i1905_send_cmdu");
+	bufprintf(frm->head, frm->len, "i1905_send_cmdu");
 
 	ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
@@ -561,6 +561,114 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 	return 0;
 }
 
+int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
+			       uint8_t *dst, uint8_t *src, uint16_t type,
+			       uint16_t *mid, uint8_t *data, int datalen)
+{
+	struct i1905_interface *iface;
+	struct cmdu_buff *frm = NULL;
+	struct cmdu_frag *frag = NULL;
+	struct i1905_private *priv;
+	uint16_t resp_type;
+	int pending = 0;
+	int ret = 0;
+	int i = 0;
+
+
+	priv = (struct i1905_private *)ifpriv->i1905private;
+
+	/* re-enqueue for receive if dst = self */
+	if (hwaddr_equal(dst, iface->aladdr)) {
+		frm = cmdu_alloc_frame(datalen);
+		if (!frm) {
+			err("%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		cmdu_set_type(frm, type);
+		if (*mid == 0)
+			*mid = cmdu_get_next_mid();
+
+		cmdu_set_mid(frm, *mid);
+		CMDU_SET_LAST_FRAGMENT(frm->cdata);
+
+		ret = cmdu_put(frm, data, datalen) ||
+		      cmdu_put_eom(frm);
+
+		if (ret) {
+			cmdu_free(frm);
+			return ret;
+		}
+
+		cmdu_enqueue(&priv->rxqueue, frm);
+		cmdu_queue_signal(&priv->rxqueue);
+		return 0;
+	}
+
+
+	frm = cmdu_fragment(data, datalen);
+	if (!frm) {
+		err("%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	if (*mid == 0)
+		*mid = cmdu_get_next_mid();
+
+	cmdu_set_mid(frm, *mid);
+	cmdu_set_type(frm, type);
+
+	err("TX Frag %d >>>>>>>>>>>>>>>>>>>>>>>>\n", i);
+	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
+	if (ret < 0) {
+		err("%s: failed to send cmdu!\n", __func__);
+		goto out;
+	}
+
+	list_for_each_entry(frag, &frm->fraglist, list) {
+		struct cmdu_buff *ffrm = NULL;
+
+		bufprintf(frag->data, frag->len, "CMDU Fragment:");
+
+		ffrm = cmdu_alloc_frame(frag->len);
+		if (!ffrm) {
+			err("%s: -ENOMEM\n", __func__);
+			goto out;
+		}
+
+		ret = cmdu_put(ffrm, frag->data, frag->len);
+		if (!ret) {
+			cmdu_set_mid(ffrm, *mid);
+			cmdu_set_type(ffrm, type);
+			cmdu_set_fid(ffrm, ++i);
+			if (i == frm->num_frags) {
+				CMDU_SET_LAST_FRAGMENT(ffrm->cdata);
+				cmdu_put_eom(ffrm);
+			}
+
+			err("TX Frag-%d >>>>>>>>>>>>>>>>>>>>>>>>\n", i);
+			ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, ffrm);
+			if (ret < 0) {
+				err("%s: failed to send cmdu!\n", __func__);
+				cmdu_free(ffrm);
+				goto out;
+			}
+			cmdu_free(ffrm);
+		}
+	}
+
+	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
+	resp_type = cmdu_expect_response(type);
+	if (resp_type != CMDU_TYPE_NONE) {
+		cmdu_ackq_enqueue(&priv->txack_q, resp_type, *mid, dst,
+				  CMDU_DEFAULT_TIMEOUT, NULL);
+	}
+
+out:
+	cmdu_free(frm);
+	return ret;
+}
+
 int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
 		  uint8_t *data, int datalen)
@@ -584,6 +692,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return -1;
 	}
 
+	if (datalen > FRAG_DATA_SIZE)
+		return i1905_cmdu_fragment_and_tx(ifpriv, dst, src, type, mid,
+						  data, datalen);
 
 	frm = cmdu_alloc_simple(type, mid);
 	if (!frm) {
@@ -591,11 +702,8 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return -1;
 	}
 
-	if (data && datalen > 0)
-		ret = cmdu_put(frm, data, datalen);
-
-	if (!ret)
-		ret = cmdu_put_eom(frm);
+	ret = cmdu_put(frm, data, datalen) ||
+	      cmdu_put_eom(frm);
 
 	if (ret) {
 		cmdu_free(frm);

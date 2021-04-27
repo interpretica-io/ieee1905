@@ -145,16 +145,31 @@ struct cmdu_buff *cmdu_alloc(int size)
 	n->end = n->head + size;
 	n->data = n->head;
 	n->cdata = NULL;
-	//n->cdata = (struct cmdu_linear *)n->head;
-	//n->cdata->hdr.version = 0;
+	//n->cdata = (struct cmdu_linear *)(n->head + 18);
 	//n->data = (uint8_t *)(n->cdata + 1);
 	n->tail = n->data;
 	n->num_frags = 0;
 	n->datalen = 0;
 	n->len = 0;
 	n->head -= 18;
+	INIT_LIST_HEAD(&n->fraglist);
 
 	return n;
+}
+
+struct cmdu_buff *cmdu_alloc_frame(int size)
+{
+	struct cmdu_buff *f;
+
+	f = cmdu_alloc(size + sizeof(struct cmdu_header));
+	if (!f)
+		return NULL;
+
+	f->cdata = (struct cmdu_linear *)(f->head + 18);
+	f->data = (uint8_t *)(f->cdata + 1);
+	f->tail = f->data;
+
+	return f;
 }
 
 struct cmdu_buff *cmdu_alloc_default(void)
@@ -162,6 +177,20 @@ struct cmdu_buff *cmdu_alloc_default(void)
 #define ETH_FRAME_SZ	1500
 
 	return cmdu_alloc(ETH_FRAME_SZ);
+}
+
+struct cmdu_buff *cmdu_alloc_nohdr(void)
+{
+	struct cmdu_buff *f;
+
+	f = cmdu_alloc(ETH_FRAME_SZ);
+	if (f) {
+		f->cdata = NULL;
+		f->data = (uint8_t *)(f->head + 18);
+		f->tail = f->data;
+	}
+
+	return f;
 }
 
 struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t *mid)
@@ -176,7 +205,9 @@ struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t *mid)
 	}
 
 	f->cdata = (struct cmdu_linear *)(f->head + 18);
-	//if (type <= CMDU_TYPE_MAX)
+	f->data = (uint8_t *)(f->cdata + 1);
+	f->tail = f->data;
+
 	cmdu_set_type(f, type);
 
 	if (*mid == 0)
@@ -185,17 +216,14 @@ struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t *mid)
 	cmdu_set_mid(f, *mid);
 	CMDU_SET_LAST_FRAGMENT(f->cdata);
 
-	f->data = (uint8_t *)(f->cdata + 1);
-	f->tail = f->data;
-
 	return f;
 }
 
 void cmdu_free(struct cmdu_buff *c)
 {
 	if (c) {
+		list_flush(&c->fraglist, struct cmdu_frag, list);
 		free(c);
-		// TODO: fraglist
 	}
 }
 
@@ -509,10 +537,11 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 	int len = 0;
 
 
-	/* tlv_printf(data, datalen); */
+	//bufprintf(data, datalen, "Passed Data");
 
 	cmdu_for_each_tlv(p, data, remlen) {
 		ptr = (uint8_t *)p;
+
 
 		if (len + tlv_total_length(p) <= FRAG_DATA_SIZE_TLV) {
 			len += tlv_total_length(p);
@@ -526,7 +555,7 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 			}
 
 			if (!cmdu) {
-				cmdu = cmdu_alloc(FRAG_DATA_SIZE_TLV);
+				cmdu = cmdu_alloc_frame(FRAG_DATA_SIZE_TLV);
 				if (!cmdu) {
 					printf("-ENOMEM\n");
 					return NULL;
@@ -537,6 +566,8 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 				cmdu->num_frags = 0;
 				buf_put_be16(&cmdu->data[FRAG_DATA_SIZE_TLV - tfraglen + 1],
 					     tfraglen - TLV_HLEN);
+
+				bufprintf(cmdu->data, FRAG_DATA_SIZE_TLV, "Fragment-0");
 			} else {
 				if (frag_res) {
 					frag->data[frag_res->len] = p->type;
@@ -916,7 +947,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	pthread_mutex_unlock(&q->qlock);
 
 	/* alloc unfragmented cmdu */
-	cmdu = cmdu_alloc(frag->tlen);
+	cmdu = cmdu_alloc(frag->tlen + sizeof(struct cmdu_header));
 	if (!cmdu) {
 		printf("-ENOMEM\n");
 		return NULL;

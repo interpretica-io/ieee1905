@@ -143,8 +143,11 @@ uint16_t tlv_length(struct tlv *t);
 uint16_t tlv_total_length(struct tlv *t);
 
 
+/* Allocates cmdu_buff to hold 'size' length cmdu payload */
+struct cmdu_buff *cmdu_alloc(int size);		// XXX: internal use
+
 /** Allocates cmdu_buff to hold 'size' length cmdu payload */
-struct cmdu_buff *cmdu_alloc(int size);
+struct cmdu_buff *cmdu_alloc_frame(int size);
 
 /**
  * Allocates cmdu_buff to hold full-size ethernet frame of 1500 bytes
@@ -155,6 +158,16 @@ struct cmdu_buff *cmdu_alloc(int size);
  * payload i.e. TLV data is not known a-priori.
  */
 struct cmdu_buff *cmdu_alloc_default(void);
+
+/**
+ * Allocates full-sized cmdu_buff without CMDU header info
+ *
+ * @return newly allocated cmdu_buff on success, or NULL if failed.
+ *
+ * This function is useful to allocate cmdu_buff for tx/rx of LLDP frames.
+ */
+struct cmdu_buff *cmdu_alloc_nohdr(void);
+
 
 /**
  * Convenient function to allocate cmdu_buff that can hold a full-size CMDU
