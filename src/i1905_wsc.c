@@ -1143,7 +1143,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 							//bufptr_get(&p, &subelem, 1);
 							//bufptr_get(&p, &len, 1);
-							if (subelem == WFA_MAP_EXT_ATTR) {
+							if (subelem == WFA_ELEM_MAP) {
 								// Map extension subelement will be 1 byte
 								memcpy(&mapie, p, 1);
 								p += 1;
