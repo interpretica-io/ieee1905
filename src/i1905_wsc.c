@@ -827,7 +827,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	uint8_t network_key[64] = {0};
 	int network_keylen = 0;
 	uint8_t network_key_present;
-	//uint8_t band = 0;
+	uint8_t band = 0;
 
 	uint8_t authkey[WPS_AUTHKEY_LEN];
 	uint8_t keywrapkey[WPS_KEYWRAPKEY_LEN];
@@ -906,6 +906,9 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		}
 
 		switch (attr_type) {
+		case ATTR_RF_BANDS:
+			memcpy(&band, p, 1);
+			break;
 		case ATTR_REGISTRAR_NONCE:
 			if (attr_len != 16) {
 				fprintf(stderr, "Err length (%d) for wsc attr\n",
@@ -1209,7 +1212,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	out->enc_type = enc_type;
 	out->mapie = mapie;
 	memcpy(out->macaddr, bssid, 6);
-	//out->output.band = band;
+	out->band = band;
 
 	/* IOPSYS vendor extension */
 	memcpy(out->bridge, bridge, sizeof(bridge));
