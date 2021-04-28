@@ -606,7 +606,27 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		return 0;
 	}
 
+	fprintf(stderr, "%s: ---- %d -----\n", __func__, __LINE__);
+	/* for multicast cmdu, a copy of the cmdu will be
+	 * looped back for the extensions to handle in the
+	 * receive path.
+	 */
+	if (hwaddr_is_mcast(dst)) {
+		struct cmdu_buff *frmdup;
 
+		frmdup = cmdu_clone(frm);
+		if (frmdup) {
+			//dev_macaddr = zero
+			//dev_ifname = ""
+			err("TX CLONE >>>>>>>>>>>>>>>>>>>>>>>>\n");
+			cmdu_enqueue(&priv->rxqueue, frmdup);
+			pending = 1;
+			//cmdu_queue_signal(&priv->rxqueue);
+		}
+	}
+
+
+	fprintf(stderr, "%s: ---- %d -----\n", __func__, __LINE__);
 	frm = cmdu_fragment(data, datalen);
 	if (!frm) {
 		err("%s: -ENOMEM\n", __func__);
@@ -619,7 +639,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 	cmdu_set_mid(frm, *mid);
 	cmdu_set_type(frm, type);
 
-	err("TX Frag %d >>>>>>>>>>>>>>>>>>>>>>>>\n", i);
+	err("TX Frag %d (datalen = %d) >>>>>>>>>>>>>>>>>>>>>>>>\n", i, frm->datalen);
 	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
 		err("%s: failed to send cmdu!\n", __func__);
@@ -647,7 +667,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 				cmdu_put_eom(ffrm);
 			}
 
-			err("TX Frag-%d >>>>>>>>>>>>>>>>>>>>>>>>\n", i);
+			err("TX Frag-%d (datalen = %d) >>>>>>>>>>>>>>>>>>>>>>>>\n", i, ffrm->datalen);
 			ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, ffrm);
 			if (ret < 0) {
 				err("%s: failed to send cmdu!\n", __func__);
@@ -664,6 +684,11 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		cmdu_ackq_enqueue(&priv->txack_q, resp_type, *mid, dst,
 				  CMDU_DEFAULT_TIMEOUT, NULL);
 	}
+
+
+	/* signal rxqueue if pending */
+	if (pending)
+		cmdu_queue_signal(&priv->rxqueue);
 
 out:
 	cmdu_free(frm);
