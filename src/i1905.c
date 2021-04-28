@@ -576,6 +576,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 
 
 	priv = (struct i1905_private *)ifpriv->i1905private;
+	iface = i1905_interface_priv(ifpriv);
 
 	/* re-enqueue for receive if dst = self */
 	if (hwaddr_equal(dst, iface->aladdr)) {
