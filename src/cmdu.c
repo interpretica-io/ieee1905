@@ -537,7 +537,7 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 	int len = 0;
 
 
-	//bufprintf(data, datalen, "Passed Data");
+	bufprintf(data, datalen, "Data to fragment");
 
 	cmdu_for_each_tlv(p, data, remlen) {
 		ptr = (uint8_t *)p;
@@ -562,12 +562,12 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 				}
 
 				memcpy(cmdu->data, ptr, FRAG_DATA_SIZE_TLV);
-				cmdu->datalen += FRAG_DATA_SIZE;
+				cmdu->datalen += FRAG_DATA_SIZE_TLV;
 				cmdu->num_frags = 0;
 				buf_put_be16(&cmdu->data[FRAG_DATA_SIZE_TLV - tfraglen + 1],
 					     tfraglen - TLV_HLEN);
 
-				bufprintf(cmdu->data, FRAG_DATA_SIZE_TLV, "Fragment-0");
+				bufprintf(cmdu->data, cmdu->datalen, "Fragment-0");
 			} else {
 				if (frag_res) {
 					frag->data[frag_res->len] = p->type;
