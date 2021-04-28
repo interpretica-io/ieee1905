@@ -850,7 +850,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 						       rxf, CMDU_DEFAULT_TIMEOUT);
 				rxff = cmdu_defrag(&ifpriv->rxfrag_queue, rxf);
 				if (rxff)
-					cmdu_enqueue(&priv->rxqueue, rxf);
+					cmdu_enqueue(&priv->rxqueue, rxff);
 			}
 
 			cmdu_queue_signal(&priv->rxqueue);
