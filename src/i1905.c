@@ -580,7 +580,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 
 	/* re-enqueue for receive if dst = self */
 	if (hwaddr_equal(dst, iface->aladdr)) {
-		frm = cmdu_alloc_frame(datalen);
+		frm = cmdu_alloc_frame(datalen + 3);
 		if (!frm) {
 			err("%s: -ENOMEM\n", __func__);
 			return -1;

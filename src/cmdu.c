@@ -268,11 +268,14 @@ struct cmdu_buff *cmdu_alloc_custom(uint16_t type, uint16_t *mid, char *ifname,
 	int ret;
 
 
-	f = cmdu_alloc_simple(type, mid);
+	f = cmdu_alloc_frame(tlvslen + 128);
 	if (!f) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
+
+	cmdu_set_type(f, type);
+	cmdu_set_mid(f, *mid);
 
 	ret = cmdu_copy_tlvs_linear(f, tlvs, tlvslen);
 	if (ret) {
