@@ -735,17 +735,18 @@ static struct cmdu_frag_rx *cmdu_create_rxfrag(struct cmdu_buff *cmdu,
 	memcpy(frag->origin, cmdu_get_origin(cmdu), 6);
 	frag->next = NULL;
 	frag->last = frag;
-	frag->tlen = 0;
+	frag->tlen = cmdu->datalen;	//0;
 	frag->numfrags = 1;
 	gettimeofday(&tsp, NULL);
 	frag->ageing_time = timeout;
 	timeradd_msecs(&tsp, frag->ageing_time, &frag->ageing_tmo);
 	frag->ageing_tmo.tv_usec = (frag->ageing_tmo.tv_usec / 1000) * 1000;
 	fprintf(stderr,
-		"CREATE frag: type = 0x%04x  mid = %hu (%d) origin = " MACFMT " timeout = { %u (%lu:%lu) }\n",
+		"CREATE frag: type = 0x%04x  mid = %hu (%d) datalen = %d  origin = " MACFMT " timeout = { %u (%lu:%lu) }\n",
 		cmdu_get_type(cmdu),
 		cmdu_get_mid(cmdu),
 		cmdu_get_fid(cmdu),
+		frag->tlen,
 		MAC2STR(cmdu_get_origin(cmdu)),
 		frag->ageing_time,
 		frag->ageing_tmo.tv_sec,
@@ -806,6 +807,7 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 			firstfrag->last = frag;
 			firstfrag->tlen += frag->cmdu->datalen;
 			firstfrag->numfrags++;
+			fprintf(stderr, "%s: tlen = %d   numfrags = %d\n", __func__, firstfrag->tlen, firstfrag->numfrags);
 
 			/* do not ageout fragments other than the first.
 			 * If the first one ages-out, then all the related
@@ -953,10 +955,13 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		return NULL;
 	}
 
-	cmdu->cdata = (struct cmdu_linear *)cmdu->head;
+	cmdu->cdata = (struct cmdu_linear *)(cmdu->head + 18);
 	cmdu->data = (uint8_t *)(cmdu->cdata + 1);
-	buf_put_be16((uint8_t *)&cmdu->cdata->hdr.type, type);
-	buf_put_be16((uint8_t *)&cmdu->cdata->hdr.mid, mid);
+	cmdu->tail = cmdu->data;
+
+	fprintf(stderr, "%s: ---- %d -----\n", __func__, __LINE__);
+	cmdu_set_type(cmdu, type);
+	cmdu_set_mid(cmdu, mid);
 	memcpy(cmdu->origin, origin, 6);
 
 	for (e = frag; e; e = e->next) {
@@ -982,6 +987,9 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		//TODO: cmdu_free(cmdu);
 		return NULL;
 	}
+
+
+	bufprintf(cmdu->data, cmdu->datalen, "=== DEFRAG CMDU ===");
 
 	return cmdu;
 }
