@@ -821,7 +821,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			break;
 		}
 
-		dbg("%s: Rx 1905 CMDU ifname = %s\n", __func__, iface->ifname);
+		dbg("%s: Rx 1905 CMDU ifname = %s (len = %d)\n", __func__, iface->ifname, res);
 		//bufprintf(rxf->head, res, "Received 1905 CMDU");
 
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {

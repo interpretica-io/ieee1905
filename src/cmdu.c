@@ -952,17 +952,13 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	pthread_mutex_unlock(&q->qlock);
 
 	/* alloc unfragmented cmdu */
-	cmdu = cmdu_alloc(frag->tlen + sizeof(struct cmdu_header));
+	cmdu = cmdu_alloc_frame(frag->tlen + 3);	/* including EOM */
 	if (!cmdu) {
 		printf("-ENOMEM\n");
 		return NULL;
 	}
 
-	cmdu->cdata = (struct cmdu_linear *)(cmdu->head + 18);
-	cmdu->data = (uint8_t *)(cmdu->cdata + 1);
-	cmdu->tail = cmdu->data;
-
-	fprintf(stderr, "%s: ---- %d -----\n", __func__, __LINE__);
+	dbg("%s: reassembled CMDU datalen = %d\n", __func__, frag->tlen + 3);
 	cmdu_set_type(cmdu, type);
 	cmdu_set_mid(cmdu, mid);
 	memcpy(cmdu->origin, origin, 6);
