@@ -958,7 +958,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		return NULL;
 	}
 
-	dbg("%s: reassembled CMDU datalen = %d\n", __func__, frag->tlen + 3);
+	fprintf(stderr, "%s: reassembled CMDU datalen = %d\n", __func__, frag->tlen + 3);
 	cmdu_set_type(cmdu, type);
 	cmdu_set_mid(cmdu, mid);
 	memcpy(cmdu->origin, origin, 6);
