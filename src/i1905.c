@@ -1292,6 +1292,7 @@ static int i1905_init_al(struct i1905_private *p)
 
 	i1905_dm_init(&p->dm, &p->cfg);
 
+	cmdu_midgen_init();
 	cmdu_queue_init(&p->rxqueue);
 	cmdu_ackq_init(&p->txack_q);
 	neigh_queue_init(&p->neigh_q);
@@ -1617,6 +1618,7 @@ int i1905_init(void **priv, void *opts)
 
 out_err:
 	uloop_done();
+	cmdu_midgen_exit();
 	free(p);
 	return -1;
 }
@@ -1631,7 +1633,8 @@ void i1905_run(void *handle)
 int i1905_exit(void *ctx)
 {
 	uloop_done();
+	cmdu_midgen_exit();
 
-	fprintf(stderr, "TODO\n");
+	fprintf(stderr, "i1905_exit: TODO\n");
 	return 0;
 }

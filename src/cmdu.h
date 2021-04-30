@@ -246,12 +246,8 @@ int cmdu_size(struct cmdu_buff *c);
 /** Get a valid CMDU 'mid' that can be used next */
 uint16_t cmdu_get_next_mid(void);
 
-/** (Re)initialize the mid generation.
- *
- * Users of libmidgen.so do not need to explicitely call this function to
- * initialize the mids. It is done implicitely whenever libmidgen.so is loaded.
- */
-uint16_t cmdu_init_mid(void);
+int cmdu_midgen_init(void);
+void cmdu_midgen_exit(void);
 
 /** Helper function to get expected response CMDU for a request CMDU */
 uint16_t cmdu_expect_response(uint16_t req_type);

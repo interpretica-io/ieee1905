@@ -3,6 +3,8 @@
  *
  * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *
+ * Author: anjan.chanda@iopsys.eu
+ *
  * See LICENSE file for license related information.
  *
  */
@@ -11,9 +13,19 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <pthread.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <semaphore.h>
+#include <sys/mman.h>
+#include <sys/types.h>
+#include <bufutil.h>
 
-uint16_t g_mid;
-pthread_mutex_t g_mid_lock = PTHREAD_MUTEX_INITIALIZER;
+
+struct i1905_msgid {
+	sem_t s;
+	uint16_t mid;
+};
+
 
 static void get_randombytes(uint8_t *buf, int num)
 {
@@ -25,40 +37,104 @@ static void get_randombytes(uint8_t *buf, int num)
 		buf[i] = rand_r(&seed) & 0xff;
 }
 
-uint16_t cmdu_init_mid(void)
+int cmdu_midgen_init(void)
 {
+	struct i1905_msgid *m;
+	uint16_t mid = 0xffff;
+	uint8_t *data;
 	uint8_t b[2];
-	uint16_t mid;
+	int f;
+
+
+	f = shm_open("/i1905mid", O_CREAT | O_EXCL | O_RDWR, 0600);
+	if (f < 0)
+		return -1;
+
+	ftruncate(f, sizeof(struct i1905_msgid));
+	data = mmap(0, sizeof(struct i1905_msgid),
+		    PROT_READ | PROT_WRITE,
+		    MAP_SHARED, f, 0);
+
+	if (data == MAP_FAILED) {
+		close(f);
+		return -1;
+	}
+
+	m = (struct i1905_msgid *)data;
+	sem_init(&m->s, 1, 1);
 
 	get_randombytes(b, 2);
-	pthread_mutex_lock(&g_mid_lock);
-	g_mid = *(uint16_t *)b;
-	if (g_mid == 0)
-		g_mid = 1;
+	mid = *(uint16_t *)b;
+	if (mid == 0)
+		mid = 1;
 
-	mid = g_mid;
-	fprintf(stderr, "init mid = 0x%04x\n", mid);
-	pthread_mutex_unlock(&g_mid_lock);
+	fprintf(stderr, "%s: Init mid = 0x%04x\n", __func__, mid);
+	m->mid = mid;
+	munmap(data, sizeof(struct i1905_msgid));
+	close(f);
 
-	return mid;
+	return 0;
+}
+
+void cmdu_midgen_exit(void)
+{
+	struct i1905_msgid *m;
+	uint8_t *data;
+	int f;
+
+
+	f = shm_open("/i1905mid", O_RDWR, 0600);
+	if (f < 0)
+		return;
+
+	data = mmap(0, sizeof(struct i1905_msgid),
+		    PROT_READ | PROT_WRITE,
+		    MAP_SHARED, f, 0);
+
+	if (data == MAP_FAILED) {
+		close(f);
+		return;
+	}
+
+	m = (struct i1905_msgid *)data;
+	sem_destroy(&m->s);
+	munmap(data, sizeof(struct i1905_msgid));
+	close(f);
+	shm_unlink("/i1905mid");
 }
 
 uint16_t cmdu_get_next_mid(void)
 {
-	uint16_t mid;
+	struct i1905_msgid *m;
+	uint16_t ret = 0xffff;
+	uint8_t *data;
+	int f;
 
-	pthread_mutex_lock(&g_mid_lock);
-	g_mid++;
-	if (g_mid == 0xffff)
-		g_mid++;
-	mid = g_mid;
-	fprintf(stderr, "next mid = %hu (0x%04x)\n", mid, mid);
-	pthread_mutex_unlock(&g_mid_lock);
 
-	return mid;
-}
+	f = shm_open("/i1905mid", O_RDWR, 0600);
+	if (f < 0)
+		return -1;
 
-void __attribute__ ((constructor)) libmidgen_init(void)
-{
-	cmdu_init_mid();
+	data = mmap(0, sizeof(struct i1905_msgid),
+		    PROT_READ | PROT_WRITE,
+		    MAP_SHARED, f, 0);
+
+	if (data == MAP_FAILED) {
+		close(f);
+		return -1;
+	}
+
+	m = (struct i1905_msgid *)data;
+	sem_wait(&m->s);
+	ret = m->mid;
+	m->mid++;
+	if (m->mid == 0xffff)
+		m->mid++;
+	fprintf(stderr, "%s: returned mid = 0x%04x   next mid = %hu (0x%04x)\n",
+		__func__, ret, m->mid, m->mid);
+	sem_post(&m->s);
+	munmap(data, sizeof(struct i1905_msgid));
+	close(f);
+
+	return ret;
 }
