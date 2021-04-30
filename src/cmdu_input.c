@@ -1081,12 +1081,12 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		return -1;
 	}
 
-	type = buf_get_be16((uint8_t *)&rxf->cdata->hdr.type);
-	mid = buf_get_be16((uint8_t *)&rxf->cdata->hdr.mid);
+	type = cmdu_get_type(rxf);
+	mid = cmdu_get_mid(rxf);
 	src = rxf->head + 6;
 
-	fprintf(stderr, "%s: from src " MACFMT ", type = %s\n",
-			__func__, MAC2STR(src), cmdu_type2str(type));
+	fprintf(stderr, "%s: src = " MACFMT ", type = %s (mid = %hu)\n",
+			__func__, MAC2STR(src), cmdu_type2str(type), mid);
 
 
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);

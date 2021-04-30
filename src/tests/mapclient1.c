@@ -132,6 +132,8 @@ static int mapclient_handle_cmdu_notification(struct blob_attr *msg)
 	strncpy(origin_str, blobmsg_data(tb[3]), 17);
 	hwaddr_aton(origin_str, origin);
 
+	fprintf(stderr, "type = %hu  mid = %hu\n", type, mid);
+
 	data_strlen = blobmsg_data_len(tb[4]);
 	data_len = (data_strlen - 1) / 2;
 
@@ -176,7 +178,7 @@ static int mapclient_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
 	fprintf(stderr, "sub_cb: &mapclient_private = %p\n", priv);
 
 	str = blobmsg_format_json(msg, true);
-	fprintf(stderr, "Received notification '%s': %s\n", type, str);
+	fprintf(stderr, "Received notification string: '%s': %s\n", type, str);
 
 	mapclient_handle_cmdu_notification(msg);
 
