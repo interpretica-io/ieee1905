@@ -1086,7 +1086,7 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	src = rxf->head + 6;
 
 	fprintf(stderr, "%s: src = " MACFMT ", type = %s (mid = %hu)\n",
-			__func__, MAC2STR(src), cmdu_type2str(type), mid);
+		__func__, MAC2STR(src), cmdu_type2str(type), mid);
 
 
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);

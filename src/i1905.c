@@ -601,8 +601,9 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			return ret;
 		}
 
-		cmdu_enqueue(&priv->rxqueue, frm);
-		cmdu_queue_signal(&priv->rxqueue);
+		i1905_process_cmdu(priv, frm);
+		//cmdu_enqueue(&priv->rxqueue, frm);
+		//cmdu_queue_signal(&priv->rxqueue);
 		return 0;
 	}
 
@@ -619,9 +620,9 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			//dev_macaddr = zero
 			//dev_ifname = ""
 			err("TX CLONE >>>>>>>>>>>>>>>>>>>>>>>>\n");
-			cmdu_enqueue(&priv->rxqueue, frmdup);
-			pending = 1;
-			//cmdu_queue_signal(&priv->rxqueue);
+			//cmdu_enqueue(&priv->rxqueue, frmdup);
+			i1905_process_cmdu(priv, frmdup);
+			//pending = 1;
 		}
 	}
 
@@ -747,8 +748,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	if (hwaddr_equal(dst, iface->aladdr)) {
 		//dev_macaddr = zero
 		//dev_ifname = ""
-		cmdu_enqueue(&priv->rxqueue, frm);
-		cmdu_queue_signal(&priv->rxqueue);
+		i1905_process_cmdu(priv, frm);
+		//cmdu_enqueue(&priv->rxqueue, frm);
+		//cmdu_queue_signal(&priv->rxqueue);
 		return 0;
 	}
 
@@ -764,9 +766,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 			//dev_macaddr = zero
 			//dev_ifname = ""
 			err("TX CLONE >>>>>>>>>>>>>>>>>>>>>>>>\n");
-			cmdu_enqueue(&priv->rxqueue, frmdup);
-			pending = 1;
-			//cmdu_queue_signal(&priv->rxqueue);
+			i1905_process_cmdu(priv, frmdup);
+			//cmdu_enqueue(&priv->rxqueue, frmdup);
+			//pending = 1;
 		}
 	}
 
@@ -842,18 +844,20 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 						CMDU_DEFAULT_TIMEOUT);
 		} else {
 			if (rxf->cdata->hdr.fid == 0) {
-				cmdu_enqueue(&priv->rxqueue, rxf);
+				//cmdu_enqueue(&priv->rxqueue, rxf);
+				i1905_process_cmdu(priv, rxf);
 			} else {
 				struct cmdu_buff *rxff;
 
 				cmdufrag_queue_enqueue(&ifpriv->rxfrag_queue,
 						       rxf, CMDU_DEFAULT_TIMEOUT);
 				rxff = cmdu_defrag(&ifpriv->rxfrag_queue, rxf);
-				if (rxff)
-					cmdu_enqueue(&priv->rxqueue, rxff);
+				if (rxff) {
+					i1905_process_cmdu(priv, rxff);
+					//cmdu_enqueue(&priv->rxqueue, rxff);
+				}
 			}
-
-			cmdu_queue_signal(&priv->rxqueue);
+			//cmdu_queue_signal(&priv->rxqueue);
 		}
 	}
 }
@@ -970,8 +974,9 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		strncpy(rxf->dev_ifname, iface->ifname, 15);
 		memcpy(rxf->origin, rxf->head + 6, 6);
 
-		cmdu_enqueue(&priv->rxqueue, rxf);
-		cmdu_queue_signal(&priv->rxqueue);
+		i1905_process_cmdu(priv, rxf);
+		//cmdu_enqueue(&priv->rxqueue, rxf);
+		//cmdu_queue_signal(&priv->rxqueue);
 	}
 }
 

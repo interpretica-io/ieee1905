@@ -88,7 +88,7 @@ int main(int argc, char **argv)
 		.pidfile = "/var/run/i1905.pid",
 		.objname = IEEE1905_OBJECT,
 		.daemonize = false,
-		.conffile = "ieee1905",
+		.conffile = "i1905",
 		.confpath = "/etc/config",
 		.debug_level = 2,
 		.syslogging = false,
