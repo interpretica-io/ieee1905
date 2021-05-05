@@ -176,7 +176,8 @@ int extmodules_unload(struct list_head *extensions)
 	return ret;
 }
 
-int extmodule_maybe_process_cmdu(struct list_head *extensions, struct cmdu_buff *frm)
+int extmodule_maybe_process_cmdu(struct list_head *extensions,
+				 struct cmdu_buff *frm)
 {
 	struct i1905_extmodule *e;
 	int ret = CMDU_NOP;

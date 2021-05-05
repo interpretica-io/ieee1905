@@ -33,10 +33,11 @@ struct i1905_private {
 	struct list_head extlist;
 	struct list_head iflist;
 	struct i1905_dm dm;
+#ifdef I1905_RXQ_CMDU
 	struct cmdu_queue rxqueue;
 	struct worker rxwork;
+#endif
 	struct cmdu_ackq txack_q;
-
 	struct neigh_queue neigh_q;
 
 	/* XXX: */
@@ -52,32 +53,6 @@ struct i1905_private {
 };
 
 
-#if 0
-struct i1905_interface_private_wsc {
-	union {
-		enum { SEND_M1, RECV_M2 } e;
-		enum { RECV_M1, SEND_M2 } r;
-	} state;
-
-	uint8_t uuid[16];
-	char manufacturer[65];		/* with terminating '\0' */
-	char model_name[33];
-	char device_name[33];
-	uint8_t model_number[32];
-	uint8_t serial_number[32];
-	uint32_t os_version;
-	uint8_t macaddr[6];
-	uint8_t band;
-	uint16_t auth_types;
-	uint16_t enc_types;
-	//uint8_t nonce[WPS_NONCE_LEN];	//TODO
-	uint8_t *last_msg;
-	uint16_t last_msglen;
-	void *key;
-	struct wps_credential cred;
-};
-#endif
-
 struct i1905_interface_private {
 	int sock_1905;
 	int sock_lldp;
@@ -88,7 +63,7 @@ struct i1905_interface_private {
 	void *i1905private;
 
 	bool registrar;
-	bool configured;	// XXX
+	bool configured;
 	struct i1905_interface_private_wsc *wsc;
 
 	void *iface;	/* points to i1905_interface */

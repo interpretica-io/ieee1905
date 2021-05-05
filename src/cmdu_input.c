@@ -1101,7 +1101,6 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		break;
 	}
 
-
 	if (type >= CMDU_TYPE_1905_END) {
 		fprintf(stderr, "%s: Unknown cmdu!\n", __func__);
 		return -1;
