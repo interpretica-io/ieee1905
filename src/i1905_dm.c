@@ -159,6 +159,22 @@ struct i1905_neighbor_interface *i1905_dm_interface_peer_lookup(struct i1905_int
 	return NULL;
 }
 
+struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *iface,
+						      uint8_t *macaddr)
+{
+	struct i1905_neighbor_interface *ifpeer = NULL;
+
+	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
+		if (hwaddr_equal(ifpeer->macaddr, macaddr) ||
+		    hwaddr_equal(ifpeer->aladdr, macaddr)) {
+
+			return ifpeer;
+		}
+	}
+
+	return NULL;
+}
+
 struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 {
 	struct i1905_interface *rif;
@@ -821,6 +837,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		if (!if_peer) {
 			if_peer = i1905_dm_interface_peer_create();
 			if (if_peer) {
+				fprintf(stderr, "+++ NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
+					MAC2STR(aladdr), MAC2STR(macaddr));
 				memcpy(if_peer->macaddr, macaddr, 6);
 				memcpy(if_peer->aladdr, aladdr, 6);
 				/* other fields like media, genphy and metric

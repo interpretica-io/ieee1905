@@ -57,6 +57,7 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 	uint16_t type = cmdu_get_type(frm);
 	uint16_t mid = cmdu_get_mid(frm);
 	char originstr[18] = {0};
+	char alstr[18] = {0};
 	int ret = 0;
 
 
@@ -76,6 +77,8 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 		blobmsg_add_string(&bb, "ifname", frm->dev_ifname);
 		hwaddr_ntoa(frm->origin, originstr);
 		blobmsg_add_string(&bb, "source", originstr);
+		hwaddr_ntoa(frm->aladdr, alstr);
+		blobmsg_add_string(&bb, "origin", alstr);
 		blobmsg_add_string(&bb, "cmdu", frmbuffer);
 		ret = ubus_notify(p->ctx, &m->notify, "i1905.cmdu", bb.head, -1);
 		if (ret)

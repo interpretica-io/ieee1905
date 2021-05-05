@@ -381,10 +381,12 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 
 	/* append non-1905 neighbors */
 	list_for_each_entry(lif, &self->iflist, list) {
-		dbg("%s: Adding non-1905nbr for iface " MACFMT "\n", __func__,
-		    MAC2STR(lif->macaddr));
+		int rem = 256;
 
-		t = cmdu_reserve_tlv(resp, 256);
+		dbg("%s: Adding non-1905nbr for iface %s (" MACFMT ")\n", __func__,
+		    lif->ifname, MAC2STR(lif->macaddr));
+
+		t = cmdu_reserve_tlv(resp, rem);
 		if (!t) {
 			cmdu_free(resp);
 			return NULL;
@@ -395,27 +397,34 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		non1905 = (struct tlv_non1905_neighbor *)t->data;
 		memcpy(non1905->local_macaddr, lif->macaddr, 6);
 		i = 0;
+		rem -= 6;
 
 		list_for_each_entry(nnbr, &lif->non1905_nbrlist, list) {
 			struct non1905_neighbor *non = &non1905->non1905_nbr[i++];
 
-			t->len += sizeof(*non);
-			memcpy(non->macaddr, nnbr->macaddr, 6);
-			ret = cmdu_put_tlv(resp, t);
-			if (ret) {
-				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
-				cmdu_free(resp);
-				return NULL;
+			if (rem >= sizeof(*non)) {
+				t->len += sizeof(*non);
+				memcpy(non->macaddr, nnbr->macaddr, 6);
+				rem -= sizeof(*non);
 			}
+		}
+
+		ret = cmdu_put_tlv(resp, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(resp);
+			return NULL;
 		}
 	}
 
 	/* append 1905 neighbors */
 	list_for_each_entry(lif, &self->iflist, list) {
-		dbg("%s: Adding 1905nbr for iface " MACFMT "\n", __func__,
-		    MAC2STR(lif->macaddr));
+		int rem = 256;
 
-		t = cmdu_reserve_tlv(resp, 256);
+		dbg("%s: Adding 1905nbr for iface %s (" MACFMT ")\n", __func__,
+		    lif->ifname, MAC2STR(lif->macaddr));
+
+		t = cmdu_reserve_tlv(resp, rem);
 		if (!t) {
 			cmdu_free(resp);
 			return NULL;
@@ -426,20 +435,24 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		nbrs = (struct tlv_1905neighbor *)t->data;
 		memcpy(nbrs->local_macaddr, lif->macaddr, 6);
 		i = 0;
+		rem -= 6;
 
 		list_for_each_entry(nif, &lif->nbriflist, list) {
 			struct i1905_neighbor *nbr = &nbrs->nbr[i++];
 
-			t->len += sizeof(*nbr);
-			memcpy(nbr->aladdr, nif->aladdr, 6);
-			nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
-
-			ret = cmdu_put_tlv(resp, t);
-			if (ret) {
-				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
-				cmdu_free(resp);
-				return NULL;
+			if (rem >= sizeof(*nbr)) {
+				t->len += sizeof(*nbr);
+				memcpy(nbr->aladdr, nif->aladdr, 6);
+				nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
+				rem -= sizeof(*nbr);
 			}
+		}
+
+		ret = cmdu_put_tlv(resp, t);
+		if (ret) {
+			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			cmdu_free(resp);
+			return NULL;
 		}
 	}
 

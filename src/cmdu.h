@@ -81,7 +81,8 @@ struct cmdu_buff {
 	uint8_t *end;
 	uint8_t dev_macaddr[6];
 	char dev_ifname[16];
-	uint8_t origin[6];
+	uint8_t origin[6];	/* source address of sender */
+	uint8_t aladdr[6];	/* AL address of sender (when available) */
 	uint32_t flags;
 	uint16_t datalen;
 	uint16_t len;

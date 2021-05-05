@@ -185,6 +185,10 @@ int i1905_handle_topology_query(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 
 
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -295,6 +299,11 @@ int i1905_handle_link_metric_query(const char *ifname, uint8_t *from,
 	uint8_t nbr[6] = {0};
 	int ret;
 
+
+
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
 
@@ -954,6 +963,10 @@ int i1905_handle_higherlayer_query(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 
 
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -1111,8 +1124,22 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	mid = cmdu_get_mid(rxf);
 	src = rxf->head + 6;
 
-	fprintf(stderr, "%s: src = " MACFMT ", type = %s (mid = %hu)\n",
-		__func__, MAC2STR(src), cmdu_type2str(type), mid);
+	/* update with origin's aladdr if available */
+	if (rxf->dev_ifname) {
+		struct i1905_neighbor_interface *peer = NULL;
+		struct i1905_interface *iface = NULL;
+
+		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
+		if (iface) {
+			peer = i1905_dm_peer_lookup(iface, src);
+			if (peer && peer->aladdr)
+				memcpy(rxf->aladdr, peer->aladdr, 6);
+		}
+	}
+
+
+	dbg("%s: src = " MACFMT ", aladdr = " MACFMT " type = %s (mid = %hu)\n",
+	    __func__, MAC2STR(src), MAC2STR(rxf->aladdr), cmdu_type2str(type), mid);
 
 
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);
