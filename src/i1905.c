@@ -701,6 +701,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 	}
 
 out:
+	cmdu_free(frmdup);
 	cmdu_free(frm);
 	return ret;
 }
@@ -810,6 +811,7 @@ out_enqueue:
 #endif
 	}
 out:
+	cmdu_free(frmdup);
 	cmdu_free(frm);
 	return ret;
 }

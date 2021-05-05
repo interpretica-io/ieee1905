@@ -106,6 +106,10 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 
 	neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
 
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 	//TODO: conditionally send topology query
 	ret = i1905_send_topology_query(iface, aladdr_origin);
 	ret |= i1905_send_link_metric_query(iface, aladdr_origin);
@@ -414,6 +418,12 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 
 	fprintf(stderr, "%s -------------->\n", __func__);
+
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -536,6 +546,10 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		return 0;
 
 
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 	/* Send WSC-M1 for each unconfigured 1905 WiFi radios */
 	list_for_each_entry(ifs, &self->iflist, list) {
 		if (!IS_MEDIA_WIFI(ifs->media)) {
@@ -585,6 +599,12 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 
 
 	fprintf(stderr, "%s -------------->\n", __func__);
+
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -641,6 +661,7 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 	uint8_t band = 0;
 	uint16_t attrlen = 1;
 	int ret;
+
 
 
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_RF_BANDS, &band, &attrlen);
@@ -750,6 +771,11 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 
 
 	fprintf(stderr, "%s -------------->\n", __func__);
+
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -1096,7 +1122,7 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	case CMDU_OK:
 	case CMDU_DONE:
 	case CMDU_DROP:
-		return 0;
+		rxf->flags = 1;
 	default:
 		break;
 	}
@@ -1106,7 +1132,7 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		return -1;
 	}
 
-	if (is_cmdu_type_response(type)) {
+	if (rxf->flags == 0 && is_cmdu_type_response(type)) {
 		/* discard responses with no matching request awaiting */
 		ret = cmdu_ackq_dequeue(&priv->txack_q, type, mid, src, &cookie);
 		if (ret) {
