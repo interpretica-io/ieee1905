@@ -804,7 +804,7 @@ int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		}
 	}
 
-	ret = i1905_cmdu_tx(ifp, dst, src, type, &mid, data, data_len);
+	ret = i1905_cmdu_tx(ifp, dst, src, type, &mid, data, data_len, false);
 
 	if (data_str)
 		free(data_str);
@@ -896,6 +896,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	if (hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst)) {
 		struct i1905_interface_private *ifpriv;
 		struct i1905_interface *iface;
+		bool lo = true;
 
 		if (!mid)
 			mid = cmdu_get_next_mid();
@@ -903,7 +904,9 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		/* send out through all interfaces */
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {
 			ifpriv = iface->priv;
-			ret &= i1905_cmdu_tx(ifpriv, dst, src, type, &mid, data, data_len);
+			ret &= i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
+					     data, data_len, lo);
+			lo = false;
 			/* if any ret = 0, return success */
 		}
 	} else {
@@ -918,7 +921,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 				if (hwaddr_equal(nif->aladdr, dst)) {
 					ret = i1905_cmdu_tx(iface->priv, dst,
 							    src, type, &mid,
-							    data, data_len);
+							    data, data_len, true);
 					sent = true;
 					break;
 				}

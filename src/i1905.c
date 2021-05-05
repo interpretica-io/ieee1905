@@ -565,7 +565,8 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 
 int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			       uint8_t *dst, uint8_t *src, uint16_t type,
-			       uint16_t *mid, uint8_t *data, int datalen)
+			       uint16_t *mid, uint8_t *data, int datalen,
+			       bool loopback)
 {
 	struct i1905_interface *iface;
 	struct cmdu_buff *frmdup = NULL;
@@ -619,7 +620,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 	 */
 	if (hwaddr_is_mcast(dst)) {
 		frmdup = cmdu_clone(frm);
-		if (frmdup) {
+		if (frmdup && loopback) {
 			//dev_macaddr = zero
 			//dev_ifname = ""
 			err("TX CLONE\n");
@@ -706,7 +707,7 @@ out:
 
 int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
-		  uint8_t *data, int datalen)
+		  uint8_t *data, int datalen, bool loopback)
 {
 	struct i1905_interface *iface;
 	struct cmdu_buff *frmdup = NULL;
@@ -728,9 +729,11 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return -1;
 	}
 
-	if (datalen > FRAG_DATA_SIZE)
-		return i1905_cmdu_fragment_and_tx(ifpriv, dst, src, type, mid,
-						  data, datalen);
+	if (datalen > FRAG_DATA_SIZE) {
+		return i1905_cmdu_fragment_and_tx(ifpriv, dst, src,
+						  type, mid, data, datalen,
+						  loopback);
+	}
 
 	frm = cmdu_alloc_simple(type, mid);
 	if (!frm) {
@@ -772,7 +775,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	 */
 	if (hwaddr_is_mcast(dst)) {
 		frmdup = cmdu_clone(frm);
-		if (frmdup) {
+		if (frmdup && loopback) {
 			//dev_macaddr = zero
 			//dev_ifname = ""
 			err("TX CLONE\n");
