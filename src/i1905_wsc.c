@@ -376,6 +376,43 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 	return 0;
 }
 
+int wsc_build_vendor_extension(uint8_t *out, size_t *olen, uint8_t *oui, ...)
+{
+	uint8_t attr, alen;
+	va_list args;
+
+
+	if (!out || !oui)
+		return -1;
+
+
+	bufptr_put(out, oui, 3);
+	*olen = 3;
+
+	va_start(args, oui);
+	do {
+		uint8_t *adata = NULL;
+
+		attr = (uint8_t)va_arg(args, int);
+		if (attr == 0xff)
+			break;
+
+		alen = (uint8_t)va_arg(args, int);
+		if (alen)
+			adata = (uint8_t *)va_arg(args, void *);
+
+		bufptr_put_u8(out, attr);
+		bufptr_put_u8(out, alen);
+		if (alen && adata)
+			bufptr_put(out, adata, alen);
+
+		*olen += 2 + alen;
+	} while(1);
+
+	va_end(args);
+	return 0;
+}
+
 int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 		     uint16_t *olen)
 {
@@ -415,6 +452,7 @@ int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 }
 
 int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
+		 uint8_t *ven, size_t venlen,
 		 uint8_t **m2, uint16_t *m2_size)
 {
 #if 0
@@ -678,57 +716,29 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		fprintf(stderr, "\tmap_extension  : 0x%02x\n", cred->mapie);
 
 
-		if (cred->iop_ext) {
-			/* IOPSYS vendor extension */
-			uint16_t len;
-			uint8_t val;
+		/* user passed vendor extension buffer starting with oui */
+		if (ven && venlen > 0 && venlen < rlen) {
 
-			/* TODO: dynamic length based on len of bridge etc. */
-			/* len = 139 */
-			len = 3 /* Extension header */
-					+ 1 + 1 + 15    /* bridge */
-					+ 1 + 1 + 8     /* proto */
-					+ 1 + 1 + 1     /* vid */
-					+ 1 + 1 + 4     /* ipv4 addr */
-					+ 1 + 1 + 32    /* ssid */
-					+ 1 + 1 + 64;   /* key */
-
-			//wsc_put_u16(p, &rem, ATTR_VENDOR_EXTENSION, len);
-			bufptr_put_be16(r, ATTR_VENDOR_EXTENSION);
-			bufptr_put_be16(r, 139);
-			bufptr_put_u8(r, IOP_VENDOR_ID_1);
-			bufptr_put_u8(r, IOP_VENDOR_ID_2);
-			bufptr_put_u8(r, IOP_VENDOR_ID_3);
-			bufptr_put_u8(r, ATTR_BRIDGE);
-			bufptr_put_u8(r, 0xf);
-			bufptr_put(r, cred->bridge, 0xf);
-			bufptr_put_u8(r, ATTR_PROTO);
-			bufptr_put_u8(r, 0x8);
-			bufptr_put(r, cred->proto, 0x8);
-			bufptr_put_u8(r, ATTR_VID);
-			bufptr_put_u8(r, 0x1);
-			bufptr_put(r, &cred->vid, 0x1);
-			bufptr_put_u8(r, ATTR_BR_IP);
-			bufptr_put_u8(r, 0x4);
-			bufptr_put(r, &cred->br_ip, 0x4);
-			bufptr_put_u8(r, ATTR_BK_SSID);
-			bufptr_put_u8(r, 0x20);
-			bufptr_put(r, cred->bk_ssid, 0x20);
-			bufptr_put_u8(r, ATTR_BK_KEY);
-			bufptr_put_u8(r, 0x40);
-			bufptr_put(r, cred->bk_key, 0x40);
-
-			fprintf(stderr, "IOPSYS vendor extensions --->\n");
-			fprintf(stderr, "\tbridge           : %s\n", cred->bridge);	// TODO: print_ssid()
-			fprintf(stderr, "\tproto            : %s\n", cred->proto);
-			fprintf(stderr, "\tvid              : 0x%04x\n", cred->vid);
-			fprintf(stderr, "\tbr_ip            : %d.%d.%d.%d\n",
-						((cred->br_ip) & 0xff),
-						((cred->br_ip >> 8) & 0xff),
-						((cred->br_ip >> 16) & 0xff),
-						((cred->br_ip >> 24) & 0xff));
-			print_ssid("\tbk_ssid          : %s\n", 24, cred->bk_ssid);
-			print_key("\tbk_key          : %s\n", 23, cred->bk_key);
+			/* TODO: remove this note from here.
+			 * E.g: 'ven' buffer should be prepared as following -
+			 *
+			 * uint8_t oui[] = "\x00\x10\x20";
+			 * uint8_t out[256] = {0};
+			 * size_t olen = 256;
+			 *
+			 * wsc_build_vendor_extension(out, &olen, oui,
+			 *		ATTR_BRIDGE, 6, "br-lan",
+			 *		ATTR_PROTO, 0x6, "static",
+			 *		ATTR_VID, 2, "\x11\x22",
+			 *		ATTR_BK_SSID, 8, "TestSsid",
+			 *		ATTR_BK_KEY, 0xa, "1234567890",
+			 *		-1);
+			 *
+			 * It is important that exact length for the attribute
+			 * values must be passed for any attribute type.
+			 * Otherwise, the above function will segfault.
+			 */
+			wsc_put(&r, &rlen, ATTR_VENDOR_EXTENSION, ven, venlen);
 		}
 
 		/* compute HMAC of the settings buffer using "authkey" */

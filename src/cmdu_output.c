@@ -1305,7 +1305,7 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 	int ret;
 
 
-	ret = wsc_build_m2(m1, m1_size, cred, &m2, &m2_size);
+	ret = wsc_build_m2(m1, m1_size, cred, NULL, 0, &m2, &m2_size);
 	if (ret) {
 		fprintf(stderr, "Error building WSC M2 for '%s'\n", iface->ifname);
 		return ret;

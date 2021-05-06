@@ -16,6 +16,7 @@
 
 
 #include <stdint.h>
+#include <stdarg.h>
 
 #define ATTR_VERSION           (0x104a)
 #define ATTR_MSG_TYPE          (0x1022)
@@ -227,10 +228,26 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size);
 int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr,
 		     uint8_t *out, uint16_t *olen);
 
+/**
+ * Prepares WSC vendor extension buffer from any number of {attr,len,value} tuples
+ * @param[in|out] out  pointer to output buffer
+ * @param[in|out] olen length of output buffer
+ * @param[in] oui      3-bytes vendor OUI
+ * @param[in] ...      sequence of {attr, length, value} tuples, ending with attr = -1
+ *
+ * @return 0 on success, -1 on failure.
+ *
+ * This function can be used to prepare wsc vendor extension buffer, which can
+ * later to passed as 'ext' argument during M2 message building.
+ */
+int wsc_build_vendor_extension(uint8_t *out, size_t *olen, uint8_t *oui, ...);
+
 int wsc_build_m1(struct wps_credential *in,
 		 uint8_t **m1, uint16_t *m1_size, void **key);
 
+
 int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
+		 uint8_t *ext, size_t extlen,
 		 uint8_t **m2, uint16_t *m2_size);
 
 int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
