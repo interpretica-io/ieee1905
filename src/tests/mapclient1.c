@@ -256,7 +256,8 @@ static int mapclient_subscribe_for_cmdus(struct mapclient_private *priv)
 			      CMDU_TYPE_VENDOR_SPECIFIC,
 			      CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH,
 			      CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE,
-			      CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
+			      CMDU_TYPE_AP_AUTOCONFIGURATION_WSC,
+			      -1);
 
 
 	ret = ubus_lookup_id(priv->ctx, map_plugin, &map_id);
