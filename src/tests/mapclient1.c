@@ -141,7 +141,7 @@ static int mapclient_handle_cmdu_notification(struct blob_attr *msg)
 	data = calloc(1, data_len * sizeof(uint8_t));
 	if (data_str && data) {
 		strncpy(data_str, blobmsg_data(tb[4]), data_strlen);
-		strtob(data_str, data_strlen, data);
+		strtob(data_str, data_len, data);
 	}
 
 	if (type >= CMDU_TYPE_MAP_START) {

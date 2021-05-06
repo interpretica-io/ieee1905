@@ -198,7 +198,7 @@ static int map_register_module(struct ubus_context *ctx,
 
 	memset(&m, 0, sizeof(struct map_module));
 	fprintf(stderr, "%s", module_data);
-	strtob(module_data, datalen, (unsigned char *)&m);
+	strtob(module_data, sizeof(struct map_module), (unsigned char *)&m);
 
 	fprintf(stderr, "map: registering module %s with id %x ...\n",
 		modname, m.id);

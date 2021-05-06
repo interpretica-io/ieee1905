@@ -800,7 +800,7 @@ int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 		if (data_str && data) {
 			strncpy(data_str, blobmsg_data(tb[CMDU_TX_DATA]), data_strlen);
-			strtob(data_str, data_strlen, data);
+			strtob(data_str, data_len, data);
 		}
 	}
 
@@ -891,7 +891,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 		if (data_str && data) {
 			strncpy(data_str, blobmsg_data(tb[CMDU_TX_DATA]), data_strlen);
-			strtob(data_str, data_strlen, data);
+			strtob(data_str, data_len, data);
 		}
 	}
 
