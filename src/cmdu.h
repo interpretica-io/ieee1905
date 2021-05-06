@@ -49,7 +49,7 @@ struct cmdu_linear {
 
 
 #define TLV_HLEN		3
-#define FRAG_DATA_SIZE_TLV	1492
+#define FRAG_DATA_SIZE_TLV	1490	//1492
 #define FRAG_DATA_SIZE		(FRAG_DATA_SIZE_TLV - TLV_HLEN)
 
 struct cmdu_frag {

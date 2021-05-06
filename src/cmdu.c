@@ -564,8 +564,7 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 					return NULL;
 				}
 
-				memcpy(cmdu->data, ptr, FRAG_DATA_SIZE_TLV);
-				cmdu->datalen += FRAG_DATA_SIZE_TLV;
+				cmdu_put(cmdu, data, FRAG_DATA_SIZE_TLV);
 				cmdu->num_frags = 0;
 				buf_put_be16(&cmdu->data[FRAG_DATA_SIZE_TLV - tfraglen + 1],
 					     tfraglen - TLV_HLEN);
