@@ -658,7 +658,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 
 		bufprintf(frag->data, frag->len, "CMDU Fragment:");
 
-		ffrm = cmdu_alloc_frame(frag->len);
+		ffrm = cmdu_alloc_frame(frag->len + 3);  /* 3 for eom */
 		if (!ffrm) {
 			err("%s: -ENOMEM\n", __func__);
 			goto out;
