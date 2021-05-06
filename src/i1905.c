@@ -590,6 +590,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			return -1;
 		}
 
+		memcpy(frm->aladdr, iface->aladdr, 6);
 		cmdu_set_type(frm, type);
 		if (*mid == 0)
 			*mid = cmdu_get_next_mid();
@@ -623,6 +624,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		if (frmdup && loopback) {
 			//dev_macaddr = zero
 			//dev_ifname = ""
+			memcpy(frmdup->aladdr, iface->aladdr, 6);
 			err("TX CLONE\n");
 #ifdef I1905_RXQ_CMDU
 			cmdu_enqueue(&priv->rxqueue, frmdup);
@@ -761,6 +763,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	if (hwaddr_equal(dst, iface->aladdr)) {
 		//dev_macaddr = zero
 		//dev_ifname = ""
+		memcpy(frm->aladdr, iface->aladdr, 6);
 #ifdef I1905_RXQ_CMDU
 		cmdu_enqueue(&priv->rxqueue, frm);
 		cmdu_queue_signal(&priv->rxqueue);
@@ -779,6 +782,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		if (frmdup && loopback) {
 			//dev_macaddr = zero
 			//dev_ifname = ""
+			memcpy(frmdup->aladdr, iface->aladdr, 6);
 			err("TX CLONE\n");
 #ifdef I1905_RXQ_CMDU
 			cmdu_enqueue(&priv->rxqueue, frmdup);
