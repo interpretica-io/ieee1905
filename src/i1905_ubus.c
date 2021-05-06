@@ -831,6 +831,8 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
 	struct blob_attr *tb[NUM_CMDU_TX_POLICY];
+	struct i1905_interface_private *ifpriv;
+	struct i1905_interface *iface;
 	char dst_macstr[18] = {0};
 	char src_macstr[18] = {0};
 	struct blob_buf bb = {};
@@ -894,8 +896,6 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	}
 
 	if (hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst)) {
-		struct i1905_interface_private *ifpriv;
-		struct i1905_interface *iface;
 		bool lo = true;
 
 		if (!mid)
@@ -909,10 +909,16 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 			lo = false;
 			/* if any ret = 0, return success */
 		}
+	} else if (hwaddr_equal(dst, p->dm.self.aladdr)) {
+		iface = list_first_entry(&p->dm.self.iflist,
+					 struct i1905_interface,
+					 list);
+		ifpriv = iface->priv;
+
+		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
+				    data, data_len, true);
 	} else {
-		struct i1905_interface_private *ifpriv;
 		struct i1905_neighbor_interface *nif;
-		struct i1905_interface *iface;
 		bool sent = false;
 
 
