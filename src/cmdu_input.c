@@ -728,7 +728,7 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 		return -1;
 	}
 
-	ret = wsc_process_m2(wsc->last_msg, wsc->last_msglen, wsc->key, msg, msglen, &out);
+	ret = wsc_process_m2(wsc->last_msg, wsc->last_msglen, wsc->key, msg, msglen, &out, NULL, 0);
 	if (ret) {
 		fprintf(stderr, "Error processing WSC M2 for '%s'\n", ifwsc->ifname);
 		return ret;

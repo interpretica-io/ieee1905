@@ -398,8 +398,7 @@ int wsc_build_vendor_extension(uint8_t *out, size_t *olen, uint8_t *oui, ...)
 			break;
 
 		alen = (uint8_t)va_arg(args, int);
-		if (alen)
-			adata = (uint8_t *)va_arg(args, void *);
+		adata = (uint8_t *)va_arg(args, void *);
 
 		bufptr_put_u8(out, attr);
 		bufptr_put_u8(out, alen);
@@ -819,7 +818,8 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 }
 
 int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
-		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out)
+		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out,
+		   uint8_t **ext, uint16_t *extlen)
 {
 	struct wsc_key *k;
 
@@ -874,6 +874,8 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	uint32_t br_ip = 0x00;
 
 	//if (!wsc || !wsc->key || !wsc->last_msg || wsc->last_msglen == 0) {
+
+	*extlen = 0;
 
 	if (!m1 || m1_size == 0 || !key) {
 		fprintf(stderr, "Missing m1 or wsc key\n");
@@ -1153,9 +1155,6 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 							p += 1;
 							attr_len -= 1;
 
-
-							//bufptr_get(&p, &subelem, 1);
-							//bufptr_get(&p, &len, 1);
 							if (subelem == WFA_ELEM_MAP) {
 								// Map extension subelement will be 1 byte
 								memcpy(&mapie, p, 1);
@@ -1170,33 +1169,33 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					} else if (id[0] == IOP_VENDOR_ID_1 &&
 						id[1] == IOP_VENDOR_ID_2 &&
 						id[2] == IOP_VENDOR_ID_3) {
+						uint16_t start = *extlen;
+						uint8_t *ext_ptr;
 
-						while (p < end_of_ext) {
-							memcpy(&subelem, p, 1);
-							p += 1;
-							attr_len -= 1;
+						if (!ext)
+							break;
 
-							memcpy(&len, p, 1);
-							p += 1;
-							attr_len -= 1;
-
-							if (subelem == ATTR_BRIDGE) {
-								memcpy(bridge, p, len);
-							} else if (subelem == ATTR_PROTO) {
-								memcpy(proto, p, len);
-							} else if (subelem == ATTR_VID) {
-								memcpy(&vid, p, len);
-							} else if (subelem == ATTR_BR_IP) {
-								memcpy(&br_ip, p, len);
-							} else if (subelem == ATTR_BK_SSID) {
-								memcpy(bk_ssid, p, len);
-							} else if (subelem == ATTR_BK_KEY) {
-								memcpy(bk_key, p, len);
+						if (!*ext) {
+							*ext = calloc(1, attr_len + 4);
+							if (!*ext) {
+								fprintf(stderr, "OOM\n");
+								return -ENOMEM;
 							}
+						} else {
+							uint8_t *tmp;
 
-							p += len;
-							attr_len -= len;
+							tmp = realloc(*ext, attr_len + 4);
+							if (!tmp)
+								break;
+
+							*ext = tmp;
 						}
+						ext_ptr = *ext + start;
+						bufptr_put_be16(ext_ptr, attr_type);
+						bufptr_put_be16(ext_ptr, attr_len);
+
+						memcpy(ext_ptr, (p - 3), attr_len);
+						*extlen += attr_len + 4;
 					}
 				}
 				break;
@@ -1225,12 +1224,5 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	out->band = band;
 
 	/* IOPSYS vendor extension */
-	memcpy(out->bridge, bridge, sizeof(bridge));
-	memcpy(out->proto, proto, sizeof(proto));
-	out->br_ip = br_ip;
-	memcpy(out->bk_ssid, bk_ssid, sizeof(bk_ssid));
-	memcpy(out->bk_key, bk_key, sizeof(bk_key));
-	out->vid = vid;
-
 	return 0;
 }

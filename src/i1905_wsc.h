@@ -197,15 +197,6 @@ struct wps_credential {
 	uint8_t serial_number[32];
 	uint8_t device_type[8];		/* <category>0050F204<subcategory> */
 	uint32_t os_version;
-
-	/* IOPSYS vendor extensions */
-	uint8_t iop_ext;	/* true/false whether IOPSYS extensions are to be included */
-	uint8_t bridge[15];
-	uint8_t proto[8];
-	uint8_t vid;
-	uint8_t bk_ssid[33];
-	uint8_t bk_key[65];
-	uint32_t br_ip;
 };
 
 struct i1905_interface_private_wsc {
@@ -251,7 +242,8 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		 uint8_t **m2, uint16_t *m2_size);
 
 int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
-		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out);
+		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out,
+		   uint8_t **ext, uint16_t *extlen);
 
 
 #endif /* I1905_WSC_H */
