@@ -212,7 +212,7 @@ struct tlv_ap_vht_cap {
 	uint8_t cap[2];
 	/* cap[0] bitflags */
 #define VHT_MAX_TX_STREAM_MASK	0xe0
-#define VHT_MAX_RX_STREAM_MASK	0x1e
+#define VHT_MAX_RX_STREAM_MASK	0x1c
 #define VHT_SGI80_MASK		0x02
 #define VHT_SGI160_8080_MASK	0x01
 	/* cap[1] bitflags */
@@ -234,7 +234,7 @@ struct tlv_ap_he_cap {
 	uint8_t cap[2];
 	/* cap[0] bitflags */
 #define HE_MAX_TX_STREAM_MASK	0xe0
-#define HE_MAX_RX_STREAM_MASK	0x1e
+#define HE_MAX_RX_STREAM_MASK	0x1c
 #define HE_8080_MASK		0x02
 #define HE_160_MASK		0x01
 	/* cap[1] bitflags */
