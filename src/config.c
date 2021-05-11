@@ -128,6 +128,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		I1905_MACADDRESS,
 		I1905_REGISTRAR,
 		I1905_EXTENSION,
+		I1905_EXTMODULE,
 		NUM_I1905_ATTRS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -135,6 +136,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		{ .name = "macaddress", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "extension", .type = UCI_TYPE_STRING },
+		{ .name = "extmodule", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_I1905_ATTRS];
 
@@ -183,6 +185,22 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		cfg->extensions = atoi(val) == 1 ? true : false;
 	}
 
+	if (tb[I1905_EXTMODULE]) {
+		struct uci_element *e;
+		struct i1905_extension_config *n;
+
+		fprintf(stderr, "Extension module: ");
+		uci_foreach_element(&tb[I1905_EXTMODULE]->v.list, e) {
+			fprintf(stderr, "%s ", e->name);
+
+			n = calloc(1, sizeof(*n));
+			if (n) {
+				strncpy(n->name, e->name, 31);
+				list_add_tail(&n->list, &cfg->extlist);
+			}
+		}
+		fprintf(stderr, "\n");
+	}
 
 	return 0;
 }

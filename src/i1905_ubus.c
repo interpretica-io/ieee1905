@@ -198,6 +198,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		struct i1905_neighbor_interface *link;
 
 		aaa = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "ifname", iface->ifname);
 		hwaddr_ntoa(iface->macaddr, ifmacstr);
 		blobmsg_add_string(bb, "macaddress", ifmacstr);
 		blobmsg_add_string(bb, "status", !!(iface->ifstatus & IFF_UP) ?
