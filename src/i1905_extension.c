@@ -36,7 +36,7 @@
 #include "i1905.h"
 #include "i1905_extension.h"
 
-#define I1905_EXTMODULE_PATH	"./"
+#define I1905_EXTMODULE_PATH	"/usr/lib/"IEEE1905_OBJECT
 
 static int extmodule_load(const char *path, const char *name, void **handle)
 {
