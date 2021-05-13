@@ -315,6 +315,38 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 	return NL_OK;
 }
 
+static int i1905_handle_nlevents_link(struct i1905_private *priv,
+				      struct nlmsghdr *hdr, bool add)
+{
+	struct ifinfomsg *ifi = nlmsg_data(hdr);
+	struct nlattr *nla[__IFLA_MAX];
+	uint8_t macaddr[6] = {0};
+	struct ip_address ip;
+	char ipbuf[256] = {0};
+	char ifname[16] = {0};
+	char state[128] = {0};
+
+
+	if (!nlmsg_valid_hdr(hdr, sizeof(*ifi)))
+		return NL_SKIP;
+
+	nlmsg_parse(hdr, sizeof(*ifi), nla, __IFLA_MAX - 1, NULL);
+	if (!nla[IFLA_IFNAME])
+		return NL_SKIP;
+
+	nla_memcpy(ifname, nla[IFLA_IFNAME], 15);
+	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
+
+
+	fprintf(stderr, "%s  ifname: %s (%d)  macaddr = " MACFMT "\n",
+		add ? "Add/change" : "Delete", ifname, ifi->ifi_index, MAC2STR(macaddr));
+
+	if (!!(ifi->ifi_flags & IFF_UP))
+		fprintf(stderr, "interface down\n");
+
+	return NL_OK;
+}
+
 static int i1905_nlevents_cb(struct nl_msg *msg, void *arg)
 {
 	struct nlmsghdr *hdr = nlmsg_hdr(msg);
@@ -324,11 +356,12 @@ static int i1905_nlevents_cb(struct nl_msg *msg, void *arg)
 
 
 	switch (hdr->nlmsg_type) {
-#if 0	//TODO: when needed
 	case RTM_NEWLINK:
-		ret = i1905_handle_nlevents_link(priv, hdr);
+		add = true;
+	case RTM_DELLINK:
+		ret = i1905_handle_nlevents_link(priv, hdr, add);
 		break;
-
+#if 0	//TODO: when needed
 	case RTM_NEWADDR:
 		add = true;
 	case RTM_DELADDR:
