@@ -1369,6 +1369,7 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 			MAC2STR(iface->macaddr));
 		system(cmd);
 
+		i1905_publish_interface_object(priv, ifname);
 		return 0;
 	} else {
 		fprintf(stderr, "TODO WHY HERE !!!!!!: %s iflink %s\n",

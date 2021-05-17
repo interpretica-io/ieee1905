@@ -1153,6 +1153,38 @@ do {									\
 	return 0;
 }
 
+static void free_iface_methods(struct ubus_object *iface_obj)
+{
+	if (iface_obj && iface_obj->methods)
+		free(iface_obj->methods);
+}
+
+int i1905_remove_interface_objects(struct i1905_private *priv)
+{
+	struct i1905_interface *iface;
+	struct i1905_interface_private *ifpriv;
+	int ret = 0;
+
+	if (!priv)
+		return -1;
+
+	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		ifpriv = (struct i1905_interface_private *)iface->priv;
+
+		if (ifpriv->obj.id != OBJECT_INVALID) {
+			free_iface_methods(&ifpriv->obj);
+			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
+			if (ret) {
+				fprintf(stderr, "Failed to delete; err = %s\n",
+					ubus_strerror(ret));
+			}
+			ifpriv->obj.id = OBJECT_INVALID;
+		}
+	}
+
+	return ret;
+}
+
 int i1905_publish_interface_objects(struct i1905_private *p)
 {
 	struct i1905_interface *iface;
@@ -1176,7 +1208,7 @@ int i1905_publish_interface_objects(struct i1905_private *p)
 		ret = ubus_add_object(p->ctx, &priv->obj);
 		if (ret) {
 			fprintf(stderr, "Failed to add '%s' err = %s\n",
-				ubus_strerror(ret), objname);
+				objname, ubus_strerror(ret));
 			goto out_rollback;
 		}
 
@@ -1375,7 +1407,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	ret = ubus_add_object(p->ctx, obj);
 	if (ret) {
 		fprintf(stderr, "Failed to add '%s' err = %s\n",
-			ubus_strerror(ret), objname);
+			objname, ubus_strerror(ret));
 		free(obj_methods);
 		free(obj_type);
 
@@ -1389,9 +1421,76 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	return 0;
 }
 
+int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_interface_private *ifpriv;
+	struct i1905_interface *iface;
+	char objname[64] = {0};
+	int ret = 0;
+
+
+	if (!priv || !ifname)
+		return -1;
+
+	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		if (memcmp(iface->ifname, ifname, 16))
+			continue;
+
+		ifpriv = (struct i1905_interface_private *)iface->priv;
+		snprintf(objname, 63, "i1905.al.%s", iface->ifname);
+		add_iface_methods(&ifpriv->obj);
+		ifpriv->obj.name = strdup(objname);
+		ifpriv->obj_type.name = ifpriv->obj.name;
+		ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
+		ifpriv->obj_type.methods = ifpriv->obj.methods;
+		ifpriv->obj.type = &ifpriv->obj_type;
+
+		ret = ubus_add_object(priv->ctx, &ifpriv->obj);
+		if (ret) {
+			fprintf(stderr, "Failed to publish '%s', err = %s\n",
+				objname, ubus_strerror(ret));
+		} else {
+			fprintf(stderr, "Added object '%s'\n", objname);
+		}
+		break;
+	}
+
+	return ret;
+}
+
+int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_interface_private *ifpriv;
+	struct i1905_interface *iface;
+	int ret = -1;
+
+
+	if (!priv)
+		return -1;
+
+	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		if (memcmp(iface->ifname, ifname, 16))
+			continue;
+
+		ifpriv = (struct i1905_interface_private *)iface->priv;
+		if (ifpriv->obj.id != OBJECT_INVALID) {
+			free_iface_methods(&ifpriv->obj);
+			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
+			if (ret) {
+				fprintf(stderr, "Failed to delete; err = %s\n",
+					ubus_strerror(ret));
+			}
+			ifpriv->obj.id = OBJECT_INVALID;
+			break;
+		}
+	}
+
+	return ret;
+}
+
 int i1905_remove_object(struct i1905_private *p)
 {
-	//TODO: i1905_remove_interface_objects(p);
+	i1905_remove_interface_objects(p);
 
 	if (p->ctx && p->obj.id != OBJECT_INVALID)
 		ubus_remove_object(p->ctx, &p->obj);

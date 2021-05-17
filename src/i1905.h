@@ -214,7 +214,8 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions,
 
 int i1905_publish_object(struct i1905_private *p, const char *objname);
 int i1905_remove_object(struct i1905_private *p);
-
+int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname);
+int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname);
 
 struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 					     const char *name);

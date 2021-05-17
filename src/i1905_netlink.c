@@ -351,30 +351,35 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	}
 
 	br_ifindex = if_isbridge_interface(ifname);
-	iface = i1905_ifname_to_interface(priv, ifname);
-	fprintf(stderr, "       %s: br_ifindex = %d\n", ifname, br_ifindex);
-
 	if (br_ifindex < 0)
 		return NL_SKIP;
 
+	iface = i1905_ifname_to_interface(priv, ifname);
+	fprintf(stderr, "       %s: br_ifindex = %d\n", ifname, br_ifindex);
 
 	if (br_ifindex > 0 && iface) {
-		dbg("Set bridged interface '%s' to valid\n", ifname);
-		iface->invalid = false;
+		if (iface->invalid) {
+			fprintf(stderr, "Set interface '%s' to valid\n", ifname);
+			iface->invalid = false;
+			i1905_publish_interface_object(priv, ifname);
+		}
 		return NL_OK;
 	}
-
 
 	/* for delif bridged interface, br_ifindex = 0 */
 	if (br_ifindex == 0) {
 		if (iface) {
-			dbg("Set interface '%s' to invalid\n", ifname);
-			iface->invalid = true;
+			if (!iface->invalid) {
+				fprintf(stderr, "Set interface '%s' to invalid\n", ifname);
+				iface->invalid = true;
+				i1905_remove_interface_object(priv, ifname);
+			}
+
 			return NL_OK;
 		}
 
 		if (!i1905_lookup_interface_in_config(priv, ifname)) {
-			dbg("Don't care non-1905 interface\n");
+			fprintf(stderr, "Don't care non-1905 interface\n");
 			return NL_OK;
 		}
 
