@@ -214,6 +214,7 @@ struct i1905_interface {
 	bool pbc_ongoing;
 	bool is_registrar;
 
+	bool invalid;
 	bool is_brif;			/* whether a bridged interface */
 	uint32_t brport;
 	uint32_t br_ifindex;		/* when is_brif = true */

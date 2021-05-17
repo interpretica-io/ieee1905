@@ -319,8 +319,9 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 				      struct nlmsghdr *hdr, bool add)
 {
 	struct ifinfomsg *ifi = nlmsg_data(hdr);
-	struct i1905_interface *iface = NULL;
 	struct nlattr *nla[__IFLA_MAX];
+	struct i1905_interface *iface;
+	struct i1905_iface_config *f;
 	uint8_t macaddr[6] = {0};
 	char ifname[16] = {0};
 	int br_ifindex = 0;
@@ -328,7 +329,8 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 
 
 
-	fprintf(stderr, "%s(): add = %d >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>\n", __func__, add);
+	dbg("%s(): %s\n", __func__, add == 1 ? "NEWLINK" : "DELLINK");
+
 	if (!nlmsg_valid_hdr(hdr, sizeof(*ifi)))
 		return NL_SKIP;
 
@@ -340,51 +342,60 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
 
 
-	fprintf(stderr, "%s  ifname: %s (%d)  macaddr = " MACFMT "\n",
-		add ? "Add/change" : "Delete", ifname, ifi->ifi_index, MAC2STR(macaddr));
+	dbg("ifname: %s (%d)  macaddr = " MACFMT "\n", ifname, ifi->ifi_index,
+	    MAC2STR(macaddr));
 
 	if (!(ifi->ifi_flags & IFF_UP)) {
-		fprintf(stderr, "interface down\n");
+		fprintf(stderr, "interface link down\n");
 		down = 1;
 	}
 
 	br_ifindex = if_isbridge_interface(ifname);
-
 	iface = i1905_ifname_to_interface(priv, ifname);
-	if (!iface && !down) {
-		/* check if ifname is part of a 1905 bridge interface */
-		if (br_ifindex < 0) {
-			if (!i1905_lookup_interface_in_config(priv, ifname)) {
-				fprintf(stderr, "Don't care non-1905 interface\n");
-				return NL_OK;
-			}
+	fprintf(stderr, "       %s: br_ifindex = %d\n", ifname, br_ifindex);
 
-			/* handle for non-bridged 1905 interface */
-			i1905_handle_if_newlink(priv, ifname, false, -1);
-			return NL_OK;
-		}
+	if (br_ifindex < 0)
+		return NL_SKIP;
 
-		/* So, ifname is a bridged interface. Find if the bridge is
-		 * configured as 1905 and managed by us.
-		 */
-		struct i1905_iface_config *f;
 
-		list_for_each_entry(f, &priv->cfg.iflist, list) {
-			if (f->is_bridge && if_isbridge(f->ifname) &&
-			    if_nametoindex(f->ifname) == br_ifindex) {
-
-				dbg("handle '%s' newlink for 1905 bridged interface\n", ifname);
-				i1905_handle_if_newlink(priv, ifname, true, br_ifindex);
-				return NL_OK;
-			}
-		}
-
+	if (br_ifindex > 0 && iface) {
+		dbg("Set bridged interface '%s' to valid\n", ifname);
+		iface->invalid = false;
 		return NL_OK;
 	}
 
-	/* ifname is already known to us; handle link down event only */
-	if (down)
-		i1905_handle_if_dellink(priv, ifname);
+
+	/* for delif bridged interface, br_ifindex = 0 */
+	if (br_ifindex == 0) {
+		if (iface) {
+			dbg("Set interface '%s' to invalid\n", ifname);
+			iface->invalid = true;
+			return NL_OK;
+		}
+
+		if (!i1905_lookup_interface_in_config(priv, ifname)) {
+			dbg("Don't care non-1905 interface\n");
+			return NL_OK;
+		}
+
+		/* handle for non-bridged 1905 interface */
+		i1905_handle_iflink_change(priv, ifname, false, -1, !add);
+		return NL_OK;
+	}
+
+
+	/* for addif bridged interface that is not known to us yet, check if
+	 * ifname belongs to a 1905 bridge that is managed by us.
+	 */
+	list_for_each_entry(f, &priv->cfg.iflist, list) {
+		if (f->is_bridge && if_isbridge(f->ifname) &&
+		    if_nametoindex(f->ifname) == br_ifindex) {
+
+			i1905_handle_iflink_change(priv, ifname, true,
+						   br_ifindex, !add);
+			return NL_OK;
+		}
+	}
 
 	return NL_OK;
 }
