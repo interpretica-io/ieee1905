@@ -102,6 +102,11 @@ int i1905_register_nlevents(struct i1905_private *priv);
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 
 
+int i1905_handle_if_newlink(struct i1905_private *priv, const char *ifname,
+			    bool is_brif, int br_ifindex);
+
+int i1905_handle_if_dellink(struct i1905_private *priv, const char *ifname);
+
 int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 				   struct wps_credential *ap);
 

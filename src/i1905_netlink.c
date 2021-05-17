@@ -319,14 +319,16 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 				      struct nlmsghdr *hdr, bool add)
 {
 	struct ifinfomsg *ifi = nlmsg_data(hdr);
+	struct i1905_interface *iface = NULL;
 	struct nlattr *nla[__IFLA_MAX];
 	uint8_t macaddr[6] = {0};
-	struct ip_address ip;
-	char ipbuf[256] = {0};
 	char ifname[16] = {0};
-	char state[128] = {0};
+	int br_ifindex = 0;
+	int down = 0;
 
 
+
+	fprintf(stderr, "%s(): add = %d >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>\n", __func__, add);
 	if (!nlmsg_valid_hdr(hdr, sizeof(*ifi)))
 		return NL_SKIP;
 
@@ -341,8 +343,48 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	fprintf(stderr, "%s  ifname: %s (%d)  macaddr = " MACFMT "\n",
 		add ? "Add/change" : "Delete", ifname, ifi->ifi_index, MAC2STR(macaddr));
 
-	if (!!(ifi->ifi_flags & IFF_UP))
+	if (!(ifi->ifi_flags & IFF_UP)) {
 		fprintf(stderr, "interface down\n");
+		down = 1;
+	}
+
+	br_ifindex = if_isbridge_interface(ifname);
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (!iface && !down) {
+		/* check if ifname is part of a 1905 bridge interface */
+		if (br_ifindex < 0) {
+			if (!i1905_lookup_interface_in_config(priv, ifname)) {
+				fprintf(stderr, "Don't care non-1905 interface\n");
+				return NL_OK;
+			}
+
+			/* handle for non-bridged 1905 interface */
+			i1905_handle_if_newlink(priv, ifname, false, -1);
+			return NL_OK;
+		}
+
+		/* So, ifname is a bridged interface. Find if the bridge is
+		 * configured as 1905 and managed by us.
+		 */
+		struct i1905_iface_config *f;
+
+		list_for_each_entry(f, &priv->cfg.iflist, list) {
+			if (f->is_bridge && if_isbridge(f->ifname) &&
+			    if_nametoindex(f->ifname) == br_ifindex) {
+
+				dbg("handle '%s' newlink for 1905 bridged interface\n", ifname);
+				i1905_handle_if_newlink(priv, ifname, true, br_ifindex);
+				return NL_OK;
+			}
+		}
+
+		return NL_OK;
+	}
+
+	/* ifname is already known to us; handle link down event only */
+	if (down)
+		i1905_handle_if_dellink(priv, ifname);
 
 	return NL_OK;
 }
@@ -432,7 +474,7 @@ int i1905_register_nlevents(struct i1905_private *priv)
 			    i1905_nlevents_cb, priv);
 
 	if (nl_socket_add_memberships(rtnl_event.sock,
-				      RTNLGRP_NEIGH, /* RTNLGRP_LINK, */ 0))
+				      RTNLGRP_NEIGH, RTNLGRP_LINK, 0))
 		goto out_err;
 
 	rtnl_event.ev.uloop.fd = nl_socket_get_fd(rtnl_event.sock);

@@ -1198,6 +1198,21 @@ struct i1905_interface *i1905_lookup_interface(struct i1905_private *p,
 	return NULL;
 }
 
+bool i1905_lookup_interface_in_config(struct i1905_private *priv, char *ifname)
+{
+	struct i1905_iface_config *f;
+
+	if (!priv)
+		return false;
+
+	list_for_each_entry(f, &priv->cfg.iflist, list) {
+		if (!strncmp(f->ifname, ifname, 15))
+			return true;
+	}
+
+	return false;
+}
+
 char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port)
 {
 	struct i1905_interface *iface;
@@ -1312,6 +1327,58 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			}
 		}
 	}
+
+	return 0;
+}
+
+int i1905_handle_if_newlink(struct i1905_private *priv, const char *ifname,
+			    bool is_brif, int br_ifindex)
+{
+	struct i1905_interface *iface;
+	char cmd[512] = {0};
+
+
+	if (!priv || !ifname)
+		return -1;
+
+	iface = i1905_alloc_interface(priv, ifname,
+				      sizeof(struct i1905_interface_private));
+
+	if (!iface)
+		return -1;
+
+	i1905_init_interface(priv, iface, i1905_setup_interface_priv);
+	iface->is_brif = is_brif;
+	iface->brport = if_brportnum(ifname);
+	iface->br_ifindex = br_ifindex;
+
+	list_add_tail(&iface->list, &priv->dm.self.iflist);
+	priv->dm.self.num_interface++;
+
+	loud("bypass bridge flow for unicast CMDUs to " MACFMT "\n",
+	     MAC2STR(iface->macaddr));
+	snprintf(cmd, 511,
+		"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
+		MAC2STR(iface->macaddr));
+	system(cmd);
+
+	return 0;
+}
+
+int i1905_handle_if_dellink(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_interface *iface;
+
+
+	if (!priv || !ifname)
+		return -1;
+
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (!iface)
+		return -1;
+
+	fprintf(stderr, "%s: TODO handle dellink ###################\n", ifname);
 
 	return 0;
 }
