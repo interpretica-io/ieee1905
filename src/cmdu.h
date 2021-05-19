@@ -281,6 +281,25 @@ int is_cmdu_tlv_required(uint16_t type);
 int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 		    struct tlv_policy *policy, int policy_len);
 
+
+/** Parse a CMDU to get list of the TLVs of a single type
+ *
+ * @param[in] c  cmdu_buff for parsing
+ * @param[in|out] tv  array of TLVs to hold the returned TLVs
+ * @param[in] policy  policy for TLV parsing
+ * @param[in|out] *num  number of TLVs
+ *
+ * @return 0 on success, else non-zero.
+ *
+ * This function can be used when number of TLVs of the same type is present
+ * more then 16 times; f.e. CMDUs containing TLVs for scanresults.
+ * The TLVs are returned in the passed 'tv' array. And, *num is updated with
+ * the actual number of TLVs present.
+ */
+int cmdu_parse_tlv_single(struct cmdu_buff *c, struct tlv *tv[],
+			  struct tlv_policy *policy, int *num);
+
+
 /** Copy append flattended TLVs data buffer into a CMDU */
 int cmdu_copy_tlvs_linear(struct cmdu_buff *c, uint8_t *tlvs, uint32_t tlvslen);
 

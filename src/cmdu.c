@@ -424,6 +424,46 @@ struct tlv *cmdu_reserve_tlv(struct cmdu_buff *c, uint16_t tlv_datalen)
 	return (struct tlv *)c->tail;
 }
 
+int cmdu_parse_tlv_single(struct cmdu_buff *c, struct tlv *tv[],
+			  struct tlv_policy *policy, int *num)
+{
+	struct tlv *t;
+	int i = 0;
+	int len;
+
+
+	if (!c)
+		return -1;
+
+	if (*num == 0)
+		return 0;
+
+	memset(tv, 0, *num * sizeof(struct tlv *));
+	len = c->datalen;
+
+	cmdu_for_each_tlv(t, c->data, len) {
+		if (policy->type != t->type)
+			continue;
+
+		if (policy->minlen > 0 && tlv_length(t) < policy->minlen)
+			continue;
+
+		if (policy->maxlen > 0 && tlv_length(t) > policy->maxlen)
+			continue;
+
+		if (tv[0] && policy->present == TLV_PRESENT_ONE)
+			break;
+
+		if (i >= *num)
+			break;
+
+		tv[i++] = t;
+	}
+
+	*num = i;
+	return 0;
+}
+
 int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 		    struct tlv_policy *policy, int policy_len)
 {
