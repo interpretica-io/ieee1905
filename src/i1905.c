@@ -89,6 +89,12 @@ const char *cmdu_type2str(uint16_t type)
 #undef T2STR
 }
 
+static int signal_pending;
+
+static void i1905_sighandler(int sig)
+{
+	signal_pending = sig;
+}
 
 static struct i1905_extmodule *i1905_lookup_extension(struct i1905_private *p,
 						      const char *name)
@@ -1148,6 +1154,8 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 	struct i1905_interface_private *p =
 			(struct i1905_interface_private *)iface->priv;
 
+	int ret;
+
 
 	p->iface = iface;
 	p->i1905private = priv;
@@ -1159,11 +1167,12 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 	if (IS_MEDIA_WIFI(iface->media))
 		i1905_init_interface_private_wsc(iface);
 
-	i1905_init_interface_socket_1905(iface, p);
-	i1905_init_interface_socket_lldp(iface, p);
+	ret = i1905_init_interface_socket_1905(iface, p);
+	ret |= i1905_init_interface_socket_lldp(iface, p);
 
+	fprintf(stderr, "%s: returned %d\n", __func__, ret);
 
-	return 0;
+	return ret;
 }
 
 static int i1905_init_interface(struct i1905_private *priv,
@@ -1336,6 +1345,7 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 {
 	struct i1905_interface *iface;
 	char cmd[512] = {0};
+	int ret = 0;
 
 
 	if (!priv || !ifname)
@@ -1354,7 +1364,10 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 		if (!iface)
 			return -1;
 
-		i1905_init_interface(priv, iface, i1905_setup_interface_priv);
+		ret = i1905_init_interface(priv, iface, i1905_setup_interface_priv);
+		if (ret)
+			fprintf(stderr, "ERROR init interface %s\n", ifname);
+
 		iface->is_brif = is_brif;
 		iface->brport = if_brportnum(ifname);
 		iface->br_ifindex = br_ifindex;
@@ -1362,7 +1375,7 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 		list_add_tail(&iface->list, &priv->dm.self.iflist);
 		priv->dm.self.num_interface++;
 
-		loud("bypass bridge flow for unicast CMDUs to " MACFMT "\n",
+		fprintf(stderr, "bypass bridge flow for unicast CMDUs to " MACFMT "\n",
 		     MAC2STR(iface->macaddr));
 		snprintf(cmd, 511,
 			"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
@@ -1420,7 +1433,14 @@ void heartbeat_timer_cb(atimer_t *t)
 {
 	struct i1905_private *p = container_of(t, struct i1905_private, hbtimer);
 
-	UNUSED(p);
+	switch (signal_pending) {
+	case SIGUSR2:
+		signal_pending = 0;
+		fprintf(stderr, "Received SIGUSR2\n");
+		break;
+	default:
+		break;
+	}
 
 	timer_set(t, 1000);
 }
@@ -1646,12 +1666,6 @@ int i1905_apconfig_renew(void *priv, uint8_t band)
 	return ret;
 }
 
-static int signal_pending;
-
-static void i1905_sighandler(int sig)
-{
-	signal_pending = sig;
-}
 
 int i1905_init(void **priv, void *opts)
 {
@@ -1663,7 +1677,7 @@ int i1905_init(void **priv, void *opts)
 	//signal_pending = 0;
 	//set_sighandler(SIGINT, i1905_sighandler);
 	//set_sighandler(SIGTERM, i1905_sighandler);
-	//set_sighandler(SIGHUP, i1905_sighandler);
+	set_sighandler(SIGUSR2, i1905_sighandler);
 	set_sighandler(SIGPIPE, SIG_IGN);
 
 	*priv = NULL;

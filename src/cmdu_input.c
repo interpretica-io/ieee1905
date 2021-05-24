@@ -72,6 +72,8 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	int ret;
 
 
+	trace("%s -------------->\n", __func__);
+
 	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
 
 	if (tv[0][0])
@@ -81,7 +83,7 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 		memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
 
 
-	if (hwaddr_is_zero(macaddr_origin)) {
+	if (hwaddr_is_zero(macaddr_origin) || hwaddr_is_zero(aladdr_origin)) {
 		fprintf(stderr,
 			"%s: Discard topo discovery from src = 0!\n",
 			__func__);
@@ -134,7 +136,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	fprintf(stderr, "%s -------------->\n", __func__);
+	trace("%s -------------->\n", __func__);
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
 
@@ -374,7 +376,7 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 		if (hwaddr_is_zero(txl->aladdr) ||
 			hwaddr_is_zero(txl->neighbor_aladdr)) {
 
-			fprintf(stderr, "%s: Discard Tx-link response\n",
+			fprintf(stderr, "%s: Discard Tx-link response (aladdr = 0!)\n",
 				__func__);
 
 			return -1;
@@ -426,7 +428,7 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	int ret = 0;
 
 
-	fprintf(stderr, "%s -------------->\n", __func__);
+	trace("%s -------------->\n", __func__);
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)
@@ -447,31 +449,28 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr,
-			"%s: Discard ap-autoconfig search from aladdr = 0!\n",
-			__func__);
+		dbg("%s: Discard ap-autoconfig search from aladdr = 0!\n",
+		    __func__);
 
 		return -1;
 	}
 
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
-		fprintf(stderr,
-			"%s: Discard ap-autoconfig search for role != registrar\n",
-			__func__);
+		dbg("%s: Discard ap-autoconfig search for role != registrar\n",
+		    __func__);
 		return -1;
 	}
 
 	freq = (struct tlv_autoconfig_band *)tv[2][0]->data;
 	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		fprintf(stderr,
-			"%s: Discard ap-autoconfig search for invalid WiFi band\n",
-			__func__);
+		dbg("%s: Discard ap-autoconfig search for invalid WiFi band\n",
+		    __func__);
 		return -1;
 	}
 
 	if (i1905_has_registrar(priv, freq->band)) {
-		fprintf(stderr, "%s: sending autoconfig response for band = %d\n",
-			__func__, freq->band);
+		dbg("%s: sending autoconfig response for band = %d\n",
+		    __func__, freq->band);
 		ret = i1905_send_ap_autoconfig_response(iface, aladdr_origin,
 							freq->band,
 							cmdu_get_mid(rxf));
@@ -504,7 +503,8 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 
 
-	fprintf(stderr, "%s -------------->\n", __func__);
+	trace("%s -------------->\n", __func__);
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -520,17 +520,15 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 
 	if (tv[0][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
-		fprintf(stderr,
-			"%s: Discard ap-autoconfig response for role != registrar\n",
-			__func__);
+		dbg("%s: Discard ap-autoconfig response for role != registrar\n",
+		    __func__);
 		return -1;
 	}
 
 	freq = (struct tlv_supported_band *)tv[1][0]->data;
 	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		fprintf(stderr,
-			"%s: Discard ap-autoconfig response for invalid WiFi band\n",
-			__func__);
+		dbg("%s: Discard ap-autoconfig response for invalid WiFi band\n",
+		    __func__);
 		return -1;
 	}
 
@@ -607,7 +605,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	fprintf(stderr, "%s -------------->\n", __func__);
+	trace("%s -------------->\n", __func__);
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)
@@ -705,32 +703,31 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	int ret;
 
 
-	fprintf(stderr, "%s: Process M2. ingress ifname = %s (cookie = %s)\n",
-		__func__, iface->ifname, ifname);
+	trace("%s: Process M2. ingress ifname = %s (cookie = %s)\n",
+	      __func__, iface->ifname, ifname);
 
 	if (!cookie) {
-		fprintf(stderr,
-			"cookie = NULL! Valid cookie expected for WSC-M2 processing!\n");
+		dbg("cookie = NULL! Valid cookie expected for WSC-M2\n");
 		return 0;
 	}
 
 
 	ifwsc = i1905_ifname_to_interface(priv, ifname);
 	if (!ifwsc) {
-		fprintf(stderr, "Failed to match interface cookie '%s'\n", ifname);
+		dbg("Failed to match interface cookie '%s'\n", ifname);
 		return -1;
 	}
 
 	ifpriv = ifwsc->priv;
 	wsc = ifpriv->wsc;
 	if (!wsc) {
-		fprintf(stderr, "%s: wsc = NULL! Unexpected error!\n", __func__);
+		err("%s: wsc = NULL! Unexpected error!\n", __func__);
 		return -1;
 	}
 
 	ret = wsc_process_m2(wsc->last_msg, wsc->last_msglen, wsc->key, msg, msglen, &out, NULL, 0);
 	if (ret) {
-		fprintf(stderr, "Error processing WSC M2 for '%s'\n", ifwsc->ifname);
+		dbg("Error processing WSC M2 for '%s'\n", ifwsc->ifname);
 		return ret;
 	}
 
@@ -779,7 +776,7 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 	struct i1905_private *p = (struct i1905_private *)priv;
 
 
-	fprintf(stderr, "%s -------------->\n", __func__);
+	trace("%s -------------->\n", __func__);
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)
@@ -1155,7 +1152,7 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	}
 
 	if (type >= CMDU_TYPE_1905_END) {
-		fprintf(stderr, "%s: Unknown cmdu!\n", __func__);
+		dbg("%s: Unknown cmdu!\n", __func__);
 		return -1;
 	}
 
@@ -1163,8 +1160,8 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		/* discard responses with no matching request awaiting */
 		ret = cmdu_ackq_dequeue(&priv->txack_q, type, mid, src, &cookie);
 		if (ret) {
-			fprintf(stderr, "%s: drop unexpected CMDU (mid = %d)\n",
-				__func__, mid);
+			dbg("%s: drop unexpected CMDU (mid = %d)\n",
+			    __func__, mid);
 			return -1;
 		}
 	}

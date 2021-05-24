@@ -36,6 +36,7 @@
 #include <easy/easy.h>
 
 
+#include "debug.h"
 #include "timer.h"
 #include "util.h"
 #include "bufutil.h"
@@ -411,11 +412,21 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 	struct tlv_device_info *devinfo =
 				(struct tlv_device_info *)t->data;
 	int i;
+	uint8_t *ptr = t->data;
+	int offset = sizeof(struct tlv_device_info);
 
+
+	dbg("%s: Num interfaces found in Topo Response = %d\n",
+	    __func__, devinfo->num_interface);
+	dbg("rdev ALADDR = " MACFMT ", num_interfaces = %d\n",
+	    MAC2STR(rdev->aladdr), rdev->num_interface);
 
 	for (i = 0; i < devinfo->num_interface; i++) {
-		struct local_interface *tif = &devinfo->interface[i];
+		struct local_interface *tif;
 		struct i1905_interface *rif;
+
+		ptr += offset;
+		tif = (struct local_interface *)ptr;
 
 		rif = i1905_dm_neighbor_interface_lookup(rdev, tif->macaddr);
 		if (!rif) {
@@ -458,7 +469,12 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 							tif->sizeof_mediainfo);
 			}
 		}
+
+		offset = sizeof(struct local_interface) + tif->sizeof_mediainfo;
 	}
+
+	dbg("%s: Num interfaces stored from Topo Response = %d\n",
+	    __func__, rdev->num_interface);
 
 	return 0;
 }
@@ -619,6 +635,8 @@ int i1905_dm_neighbor_update_control_url(struct i1905_device *rdev, struct tlv *
 int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 {
 	struct tlv_ipv4 *ip = (struct tlv_ipv4 *)t->data;
+	int offset = sizeof(struct tlv_ipv4);
+	uint8_t *ptr = t->data;
 	struct i1905_ipv4 *ip4;
 	int i, j;
 
@@ -627,10 +645,15 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 	rdev->num_ipv4 = 0;
 
 	for (i = 0; i < ip->num_interfaces; i++) {
-		if (!hwaddr_equal(rdev->aladdr, ip->interface[i].macaddr)) {
+		struct ipv4_interface *tif;
+
+		ptr += offset;
+		tif = (struct ipv4_interface *)ptr;
+
+		if (!hwaddr_equal(rdev->aladdr, tif->macaddr)) {
 			struct i1905_interface *rif;
 
-			rif = i1905_dm_neighbor_interface_lookup(rdev, ip->interface[i].macaddr);
+			rif = i1905_dm_neighbor_interface_lookup(rdev, tif->macaddr);
 			if (!rif) {
 				rif = i1905_dm_neighbor_interface_create();
 				if (!rif) {
@@ -638,7 +661,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 					return -1;
 				}
 
-				memcpy(rif->macaddr, ip->interface[i].macaddr, 6);
+				memcpy(rif->macaddr, tif->macaddr, 6);
 				memcpy(rif->aladdr, rdev->aladdr, 6);
 				rif->device = rdev;
 				rif->priv = NULL;
@@ -648,21 +671,28 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 			//XXX: store ipaddress per interface?
 		}
 
-		for (j = 0; j < ip->interface[i].num_ipv4; j++) {
+		offset = sizeof(struct ipv4_interface);
+
+		for (j = 0; j < tif->num_ipv4; j++) {
+			struct ipv4_entry *e;
+
+			ptr += offset;
+			e = (struct ipv4_entry *)ptr;
+
 			ip4 = i1905_dm_ipv4_create();
 			if (!ip4) {
 				fprintf(stderr, "-ENOMEM\n");
 				return -ENOMEM;
 			}
 
-			memcpy(ip4->macaddr, ip->interface[i].macaddr, 6);
-			memcpy(&ip4->addr, ip->interface[i].ipv4[j].address,
-			       sizeof(struct in_addr));
-			ip4->type = ip->interface[i].ipv4[j].type;
-			memcpy(&ip4->dhcpserver, ip->interface[i].ipv4[j].dhcpserver,
-			       sizeof(struct in_addr));
+			memcpy(ip4->macaddr, tif->macaddr, 6);
+			memcpy(&ip4->addr, e->address, sizeof(struct in_addr));
+			ip4->type = e->type;
+			memcpy(&ip4->dhcpserver, e->dhcpserver, sizeof(struct in_addr));
 			list_add_tail(&ip4->list, &rdev->ipv4list);
 			rdev->num_ipv4++;
+
+			offset = sizeof(struct ipv4_entry);
 		}
 	}
 
@@ -672,6 +702,8 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 {
 	struct tlv_ipv6 *ip = (struct tlv_ipv6 *)t->data;
+	int offset = sizeof(struct tlv_ipv6);
+	uint8_t *ptr = t->data;
 	struct i1905_ipv6 *ip6;
 	int i, j;
 
@@ -680,10 +712,16 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 	rdev->num_ipv6 = 0;
 
 	for (i = 0; i < ip->num_interfaces; i++) {
-		if (!hwaddr_equal(rdev->aladdr, ip->interface[i].macaddr)) {
+		struct ipv6_interface *tif;
+
+		ptr += offset;
+		tif = (struct ipv6_interface *)ptr;
+
+		if (!hwaddr_equal(rdev->aladdr, tif->macaddr)) {
 			struct i1905_interface *rif;
 
-			rif = i1905_dm_neighbor_interface_lookup(rdev, ip->interface[i].macaddr);
+
+			rif = i1905_dm_neighbor_interface_lookup(rdev, tif->macaddr);
 			if (!rif) {
 				rif = i1905_dm_neighbor_interface_create();
 				if (!rif) {
@@ -691,7 +729,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 					return -1;
 				}
 
-				memcpy(rif->macaddr, ip->interface[i].macaddr, 6);
+				memcpy(rif->macaddr, tif->macaddr, 6);
 				memcpy(rif->aladdr, rdev->aladdr, 6);
 				rif->device = rdev;
 				rif->priv = NULL;
@@ -701,22 +739,29 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 			//XXX: store ipaddress per interface?
 		}
 
-		for (j = 0; j < ip->interface[i].num_ipv6; j++) {
+		offset = sizeof(struct ipv6_interface);
+
+		for (j = 0; j < tif->num_ipv6; j++) {
+			struct ipv6_entry *e;
+
+			ptr += offset;
+			e = (struct ipv6_entry *)ptr;
+
 			ip6 = i1905_dm_ipv6_create();
 			if (!ip6) {
 				fprintf(stderr, "-ENOMEM\n");
 				return -ENOMEM;
 			}
 
-			memcpy(ip6->macaddr, ip->interface[i].macaddr, 6);
+			memcpy(ip6->macaddr, tif->macaddr, 6);
 			//TODO: linklocal address
-			memcpy(&ip6->addr, ip->interface[i].ipv6[j].address,
-			       sizeof(struct in6_addr));
-			ip6->type = ip->interface[i].ipv6[j].type;
-			memcpy(&ip6->origin, ip->interface[i].ipv6[j].origin,
-			       sizeof(struct in6_addr));
+			memcpy(&ip6->addr, e->address, sizeof(struct in6_addr));
+			ip6->type = e->type;
+			memcpy(&ip6->origin, e->origin, sizeof(struct in6_addr));
 			list_add_tail(&ip6->list, &rdev->ipv6list);
 			rdev->num_ipv6++;
+
+			offset = sizeof(struct ipv6_entry);
 		}
 	}
 
@@ -800,8 +845,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		list_add_tail(&rdev->list, &self->topology.devlist);
 		self->topology.num_devices++;
 		rdev->dev = self;
-		fprintf(stderr, "%s: New neighbor " MACFMT " discovered.\n",
-			__func__, MAC2STR(aladdr));
+		dbg("%s: New neighbor " MACFMT " discovered\n",
+		    __func__, MAC2STR(aladdr));
 	}
 
 	rdev->tsp = time(NULL);
@@ -837,8 +882,9 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		if (!if_peer) {
 			if_peer = i1905_dm_interface_peer_create();
 			if (if_peer) {
-				fprintf(stderr, "+++ NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
-					MAC2STR(aladdr), MAC2STR(macaddr));
+				dbg("+++ NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
+				    MAC2STR(aladdr), MAC2STR(macaddr));
+
 				memcpy(if_peer->macaddr, macaddr, 6);
 				memcpy(if_peer->aladdr, aladdr, 6);
 				/* other fields like media, genphy and metric
@@ -873,6 +919,9 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 		list_add_tail(&rdev->list, &self->topology.devlist);
 		self->topology.num_devices++;
 		rdev->dev = self;
+
+		dbg("%s: New neighbor " MACFMT " discovered.\n",
+		    __func__, MAC2STR(aladdr));
 	}
 
 	//rdev->changed = true;

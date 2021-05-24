@@ -34,6 +34,7 @@
 #include <netlink/route/link/macvlan.h>
 
 #include <easy/easy.h>
+#include "debug.h"
 #include "util.h"
 
 /* TODO: move following three functions to separate file */
@@ -66,7 +67,7 @@ void get_random_bytes(int num, uint8_t *buf)
 		buf[i] = rand_r(&seed) & 0xff;
 }
 
-void bufprintf(uint8_t *buf, int len, const char *label)
+void _bufprintf(uint8_t *buf, int len, const char *label)
 {
 	int rows, residue;
 	int i;
@@ -123,6 +124,11 @@ void bufprintf(uint8_t *buf, int len, const char *label)
 
 	if (label)
 		fprintf(stderr, "\n--------------\n");
+}
+
+void bufprintf(uint8_t *buf, int len, const char *label)
+{
+	//_bufprintf(buf, len, label);
 }
 
 /* This function checks only if interface is of 802.11 type.

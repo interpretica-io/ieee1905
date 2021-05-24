@@ -130,8 +130,8 @@ uint16_t cmdu_get_next_mid(void)
 	m->mid++;
 	if (m->mid == 0xffff)
 		m->mid++;
-	fprintf(stderr, "%s: returned mid = 0x%04x   next mid = %hu (0x%04x)\n",
-		__func__, ret, m->mid, m->mid);
+	/* fprintf(stderr, "%s: returned mid = 0x%04x   next mid = %hu (0x%04x)\n",
+		__func__, ret, m->mid, m->mid); */
 	sem_post(&m->s);
 	munmap(data, sizeof(struct i1905_msgid));
 	close(f);

@@ -329,7 +329,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 
 
 
-	dbg("%s(): %s\n", __func__, add == 1 ? "NEWLINK" : "DELLINK");
+	fprintf(stderr, "%s() ------------->\n", __func__);
 
 	if (!nlmsg_valid_hdr(hdr, sizeof(*ifi)))
 		return NL_SKIP;
@@ -342,8 +342,6 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
 
 
-	dbg("ifname: %s (%d)  macaddr = " MACFMT "\n", ifname, ifi->ifi_index,
-	    MAC2STR(macaddr));
 
 	if (!(ifi->ifi_flags & IFF_UP)) {
 		fprintf(stderr, "interface link down\n");
@@ -355,7 +353,10 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		return NL_SKIP;
 
 	iface = i1905_ifname_to_interface(priv, ifname);
-	fprintf(stderr, "       %s: br_ifindex = %d\n", ifname, br_ifindex);
+
+	fprintf(stderr, "%s : family = %d,  ifname: %s (ifindex = %d, master = %d)  macaddr = " MACFMT "\n",
+	    add ? "NEWLINK" : "DELLINK", ifi->ifi_family, ifname, ifi->ifi_index, br_ifindex,
+	    MAC2STR(macaddr));
 
 	if (br_ifindex > 0 && iface) {
 		if (iface->invalid) {
@@ -368,8 +369,16 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 
 	/* for delif bridged interface, br_ifindex = 0 */
 	if (br_ifindex == 0) {
+
 		if (iface) {
-			if (!iface->invalid) {
+			if (!add && ifi->ifi_family == AF_BRIDGE) {
+				char ifmaster[16] = {0};
+
+				if_indextoname(iface->br_ifindex, ifmaster);
+				fprintf(stderr, "%s removed from bridge %s ! XXXXXXXXXXXXXXXXXXXXXXXXX\n", ifname, ifmaster);
+			}
+
+			if (!add && !iface->invalid) {
 				fprintf(stderr, "Set interface '%s' to invalid\n", ifname);
 				iface->invalid = true;
 				i1905_remove_interface_object(priv, ifname);
@@ -379,7 +388,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		}
 
 		if (!i1905_lookup_interface_in_config(priv, ifname)) {
-			fprintf(stderr, "Don't care non-1905 interface\n");
+			fprintf(stderr, "%s Unknown. Don't care non-1905 interface\n", ifname);
 			return NL_OK;
 		}
 

@@ -64,8 +64,8 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 
 
 
-	fprintf(stderr, "%s: Send BRIDGE DISCOVERY to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_LLDP));
+	trace("%s: [%s] Send BRIDGE DISCOVERY to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(MCAST_LLDP));
 
 	frm = cmdu_alloc_default();
 	if (!frm) {
@@ -147,7 +147,7 @@ struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 
 
 
-	fprintf(stderr, "%s: Build TOPOLOGY DISCOVERY\n", __func__);
+	trace("%s: Build TOPOLOGY DISCOVERY\n", __func__);
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_DISCOVERY, &mid);
 	if (!frm) {
@@ -200,8 +200,8 @@ int i1905_send_topology_discovery(struct i1905_interface *iface)
 	int ret = 0;
 
 
-	fprintf(stderr, "%s: Send TOPOLOGY DISCOVERY to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	trace("%s: [%s] Send TOPOLOGY DISCOVERY to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(MCAST_1905));
 
 	frm = i1905_build_topology_discovery(iface);
 	if (!frm)
@@ -233,8 +233,8 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 		return -1;
 
 
-	fprintf(stderr, "%s: Send TOPOLOGY_QUERY to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: [%s] Send TOPOLOGY_QUERY to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(dest));
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_QUERY, &mid);
 	if (!frm) {
@@ -284,11 +284,13 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	uint16_t mid = 0x1111;
 
 	struct tlv *t;
+	uint8_t *ptr;
 	int ret = 0;
 	int i = 0;
+	int offset;
 
 
-	fprintf(stderr, "%s: Build TOPOLOGY_RESPONSE\n", __func__);
+	trace("%s: Build TOPOLOGY_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, &mid);
 	if (!resp) {
@@ -306,21 +308,37 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	t->len = sizeof(*devinfo);
 	devinfo = (struct tlv_device_info *)t->data;
 	memcpy(devinfo->aladdr, iface->aladdr, 6);
+	ptr = t->data;
+	offset = sizeof(struct tlv_device_info);
 	i = 0;
+
 	list_for_each_entry(ifs, &self->iflist, list) {
-		memcpy(devinfo->interface[i].macaddr, ifs->macaddr, 6);
-		buf_put_be16((uint8_t *)&devinfo->interface[i].mediatype, ifs->media);
-		if (devinfo->interface[i].sizeof_mediainfo) {
-			memcpy(devinfo->interface[i].mediainfo,
+		struct local_interface *liface;
+
+		ptr += offset;
+		liface = (struct local_interface *)ptr;
+
+		memcpy(liface->macaddr, ifs->macaddr, 6);
+		BUF_PUT_BE16(liface->mediatype, ifs->media);
+		if (IS_MEDIA_WIFI(ifs->media))
+			liface->sizeof_mediainfo = sizeof(struct ieee80211_info);
+		else
+			liface->sizeof_mediainfo = 0;
+
+		if (liface->sizeof_mediainfo && ifs->mediainfo) {
+			memcpy(liface->mediainfo,
 			       ifs->mediainfo,
-			       devinfo->interface[i].sizeof_mediainfo);
+			       liface->sizeof_mediainfo);
 		}
 
-		t->len += sizeof(struct local_interface) +
-				devinfo->interface[i].sizeof_mediainfo;
+		offset = sizeof(struct local_interface) + liface->sizeof_mediainfo;
+		t->len += offset;
 		i++;
 	}
 	devinfo->num_interface = i;
+
+	dbg("%s: TOPOLOGY_RESPONSE num-interfaces = %d\n", __func__,
+	    devinfo->num_interface);
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
@@ -405,6 +423,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 			if (rem >= sizeof(*non)) {
 				t->len += sizeof(*non);
 				memcpy(non->macaddr, nnbr->macaddr, 6);
+				fprintf(stderr, MACFMT"\n", MAC2STR(non->macaddr));
 				rem -= sizeof(*non);
 			}
 		}
@@ -444,6 +463,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 				t->len += sizeof(*nbr);
 				memcpy(nbr->aladdr, nif->aladdr, 6);
 				nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
+				fprintf(stderr, MACFMT"\n", MAC2STR(nbr->aladdr));
 				rem -= sizeof(*nbr);
 			}
 		}
@@ -469,8 +489,8 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 	int ret = 0;
 
 
-	fprintf(stderr, "%s: Send TOPOLOGY_RESPONSE to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: [%s] Send TOPOLOGY_RESPONSE to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(dest));
 
 	resp = i1905_build_topology_response(iface);
 	if (!resp)
@@ -498,7 +518,7 @@ struct cmdu_buff *i1905_build_link_metric_query(struct i1905_interface *iface)
 	int ret = 0;
 
 
-	fprintf(stderr, "%s: Build LINK_METRIC_QUERY\n", __func__);
+	trace("%s: Build LINK_METRIC_QUERY\n", __func__);
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_QUERY, &mid);
 	if (!frm) {
@@ -545,8 +565,8 @@ int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest)
 		return -1;
 
 
-	fprintf(stderr, "%s: Send LINK_METRIC_QUERY to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: Send LINK_METRIC_QUERY to " MACFMT "\n", __func__,
+	      MAC2STR(dest));
 
 	frm = i1905_build_link_metric_query(iface);
 	if (!frm)
@@ -594,7 +614,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 
 
 
-	fprintf(stderr, "%s: Build LINK_METRIC_RESPONSE\n", __func__);
+	trace("%s: Build LINK_METRIC_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_RESPONSE, &mid);
 	if (!resp) {
@@ -769,8 +789,8 @@ int i1905_send_link_metric_response(struct i1905_interface *iface,
 	int ret;
 
 
-	fprintf(stderr, "%s: Send LINK_METRIC_RESPONSE to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: Send LINK_METRIC_RESPONSE to " MACFMT "\n", __func__,
+	      MAC2STR(dest));
 
 	resp = i1905_build_link_metric_response(iface, neighbor, query_type);
 	if (!resp)
@@ -877,7 +897,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_search(struct i1905_interface *iface
 
 
 
-	fprintf(stderr, "%s: Build AP_AUTOCONFIG_SEARCH\n", __func__);
+	trace("%s: Build AP_AUTOCONFIG_SEARCH\n", __func__);
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		err("Invalid band %u in ap-autoconfig\n", freqband);
@@ -959,8 +979,8 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 		return -1;
 
 
-	fprintf(stderr, "%s: Send AP_AUTOCONFIG_SEARCH to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	trace("%s: Send AP_AUTOCONFIG_SEARCH to " MACFMT "\n", __func__,
+	      MAC2STR(MCAST_1905));
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		err("Invalid band %u in ap-autoconfig\n", freqband);
@@ -981,7 +1001,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 			mid = cmdu_get_next_mid();
 
 		cmdu_set_mid(frm, mid);
-		dbg("%s: ifname = %s\n", __func__, ifs->ifname);
+		loud("%s: ifname = %s\n", __func__, ifs->ifname);
 		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
@@ -1004,7 +1024,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_renew(struct i1905_interface *iface,
 
 
 
-	fprintf(stderr, "%s: Build AP_AUTOCONFIG_RENEW\n", __func__);
+	trace("%s: Build AP_AUTOCONFIG_RENEW\n", __func__);
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		err("Invalid band %u in ap-autoconf renew\n", freqband);
@@ -1087,8 +1107,8 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 	if (!priv)
 		return -1;
 
-	fprintf(stderr, "%s: Send AP_AUTOCONFIG_RENEW to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	trace("%s: Send AP_AUTOCONFIG_RENEW to " MACFMT "\n", __func__,
+	      MAC2STR(MCAST_1905));
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		err("Invalid band %u in ap-autoconf renew\n", freqband);
@@ -1130,7 +1150,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_response(struct i1905_interface *ifa
 	int ret;
 
 
-	fprintf(stderr, "%s: Build AP_AUTOCONFIG_RESPONSE\n", __func__);
+	trace("%s: Build AP_AUTOCONFIG_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, &mid);
 	if (!resp) {
@@ -1184,8 +1204,8 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface *iface,
 	int ret;
 
 
-	fprintf(stderr, "%s: Send AP_AUTOCONFIG_RESPONSE to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: Send AP_AUTOCONFIG_RESPONSE to " MACFMT "\n", __func__,
+	      MAC2STR(dest));
 
 	resp = i1905_build_ap_autoconfig_response(iface, band);
 	if (!resp)
@@ -1364,8 +1384,8 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 		return -1;
 
 
-	fprintf(stderr, "%s: Send HIGHER_LAYER_QUERY to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: Send HIGHER_LAYER_QUERY to " MACFMT "\n", __func__,
+	      MAC2STR(dest));
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_QUERY, &mid);
 	if (!frm) {
@@ -1409,13 +1429,15 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 	struct tlv_ipv4 *ip4;
 	struct tlv_ipv6 *ip6;
 	struct tlv *t;
+	uint8_t *ptr;
+	int offset;
 	int ret = 0;
 	int i = 0;
 	int j;
 
 
 
-	fprintf(stderr, "%s: Build HIGHER_LAYER_RESPONSE\n", __func__);
+	trace("%s: Build HIGHER_LAYER_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_RESPONSE, &mid);
 	if (!resp) {
@@ -1517,30 +1539,46 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 	}
 
 	t->type = TLV_TYPE_IPV4;
-	t->len = sizeof(*ip4);		//TODO: t->len > 256 case
 	ip4 = (struct tlv_ipv4 *)t->data;
+	ptr = t->data;
+	offset = sizeof(struct tlv_ipv4);
+	t->len = offset;
 	i = 0;
-	list_for_each_entry(ifs, &self->iflist, list) {
-		t->len += sizeof(struct ipv4_interface);
 
-		memcpy(ip4->interface[i].macaddr, ifs->macaddr, 6);
+	list_for_each_entry(ifs, &self->iflist, list) {
+		struct ipv4_interface *tif4;
+
+		ptr += offset;
+		tif4 = (struct ipv4_interface *)ptr;
+
+		offset = sizeof(struct ipv4_interface);
+		t->len += offset;
+
+		memcpy(tif4->macaddr, ifs->macaddr, 6);
+		tif4->num_ipv4 = 0;
 
 		for (j = 0; j < ifs->num_ipaddrs; j++) {
-			int idx = ip4->interface[i].num_ipv4;
+			struct ipv4_entry *e;
 
 			if (ifs->ipaddrs[j].family != AF_INET)
 				continue;
 
-			ip4->interface[i].ipv4[idx].type = IPV4_TYPE_UNKNOWN;
-			memcpy(ip4->interface[i].ipv4[idx].address, &ifs->ipaddrs[j].addr.ip4, 4);
-			//ip4->interface[i].ipv4[idx].dhcpserver =	//TODO
-			ip4->interface[i].num_ipv4 += 1;
+			ptr += offset;
+			e = (struct ipv4_entry *)ptr;
+			e->type = IPV4_TYPE_UNKNOWN;
+			memcpy(e->address, &ifs->ipaddrs[j].addr.ip4, 4);
+			//e->dhcpserver =	//TODO
+			tif4->num_ipv4 += 1;
 
-			t->len += sizeof(struct ipv4_entry);
+			offset = sizeof(struct ipv4_entry);
+			t->len += offset;
 		}
+		dbg("Interface: " MACFMT ", added %d ipv4 addresses\n",
+		    MAC2STR(ifs->macaddr), tif4->num_ipv4);
 		i++;
 	}
 	ip4->num_interfaces = i;
+
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
@@ -1556,38 +1594,55 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 	}
 
 	t->type = TLV_TYPE_IPV6;
-	t->len = sizeof(*ip6);
 	ip6 = (struct tlv_ipv6 *)t->data;
+	ptr = t->data;
+	offset = sizeof(struct tlv_ipv6);
+	t->len = offset;
 	i = 0;
+
 	list_for_each_entry(ifs, &self->iflist, list) {
 		int idx = 0;
+		struct ipv6_interface *tif6;
 
-		t->len += sizeof(struct ipv6_interface);
-		memcpy(ip6->interface[i].macaddr, ifs->macaddr, 6);
-		ip6->interface[i].num_ipv6 = 0;
+		ptr += offset;
+		tif6 = (struct ipv6_interface *)ptr;
+
+		offset = sizeof(struct ipv6_interface);
+		t->len += offset;
+
+		memcpy(tif6->macaddr, ifs->macaddr, 6);
+		tif6->num_ipv6 = 0;
 
 		for (j = 0; j < ifs->num_ipaddrs; j++) {
 			char buf[256] = {0};
 			size_t sz = 256;
+			struct ipv6_entry *e;
 
 			idx = ip6->interface[i].num_ipv6;
+
 			if (ifs->ipaddrs[j].family != AF_INET6)
 				continue;
 
-			//TODO: if address scope = local,
-			//memcpy(ip6->interface[i].link_local_address, ifs->macaddr, 6);
+			ptr += offset;
+			e = (struct ipv6_entry *)ptr;
 
-			ip6->interface[i].ipv6[idx].type = IPV6_TYPE_UNKNOWN;
-			memcpy(ip6->interface[i].ipv6[idx].address, &ifs->ipaddrs[j].addr.ip6, 16);
+			//TODO: if address scope = local,
+			//memcpy(tif6->link_local_address, ifs->macaddr, 6);
+			e->type = IPV6_TYPE_UNKNOWN;
+			memcpy(e->address, &ifs->ipaddrs[j].addr.ip6, 16);
 
 			inet_ntop(AF_INET6, &ifs->ipaddrs[j].addr.ip6, buf, sz);
-			fprintf(stderr, "[%d] IPV6 Address: %s\n", ip6->interface[i].num_ipv6, buf);
+			dbg("adding ipv6 address: %s\n", buf);
 
-			//ip6->interface[i].ipv6[idx].origin =
-			ip6->interface[i].num_ipv6 += 1;
+			//e->origin =
+			tif6->num_ipv6 += 1;
 
-			t->len += sizeof(struct ipv6_entry);
+			offset = sizeof(struct ipv6_entry);
+			t->len += offset;
 		}
+
+		dbg("Interface: " MACFMT ", added %d ipv6 addresses\n",
+		    MAC2STR(ifs->macaddr), tif6->num_ipv6);
 		i++;
 	}
 	ip6->num_interfaces = i;
@@ -1612,8 +1667,8 @@ int i1905_send_higherlayer_response(struct i1905_interface *iface,
 	int ret = 0;
 
 
-	fprintf(stderr, "%s: Send HIGHER_LAYER_RESPONSE to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: Send HIGHER_LAYER_RESPONSE to " MACFMT "\n", __func__,
+	      MAC2STR(dest));
 
 	resp = i1905_build_higher_layer_response(iface);
 	if (!resp)
