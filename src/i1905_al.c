@@ -124,6 +124,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		pthread_mutex_lock(&q->qlock);
 		for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
 			hlist_for_each_entry(e, &q->table[idx], hlist) {
+				if (e->is1905)
+					continue;
+
 				if ((iface->brport && e->brport == iface->brport) ||
 				    !strncmp(e->ifname, iface->ifname, 16)) {
 					struct i1905_non1905_neighbor *nnbr;

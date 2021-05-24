@@ -13,6 +13,7 @@
 
 #include <easy/easy.h>
 
+#include "debug.h"
 #include "timer.h"
 #include "neigh.h"
 
@@ -256,21 +257,25 @@ struct neigh_entry *neigh_queue_print(void *nq)
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
 			struct ip_address_entry *t;
+			char buf[512] = {0};
 
-			/* fprintf(stderr, "Entry: " MACFMT " wifi = %d | ifname = %s (port = %hu)   state = %02x ipaddrs: ",
+			snprintf(buf, sizeof(buf) - 1,
+				"Entry: " MACFMT " wifi = %d | ifname = %s (port = %hu)   state = %02x ipaddrs: ",
 				MAC2STR(e->macaddr),
 				e->type == NEIGH_TYPE_WIFI ? 1 : 0,
 				e->ifname,
 				e->brport,
-				e->state); */
+				e->state);
 
 			list_for_each_entry(t, &e->iplist, list) {
-				char ipbuf[256] = {0};
+				char ipbuf[46] = {0};
 
 				inet_ntop(t->ip.family, &t->ip.addr, ipbuf, sizeof(ipbuf));
-				/* fprintf(stderr, "%s ", ipbuf); */
+				snprintf(buf + strlen(buf), sizeof(buf) -1,
+					 "%s ", ipbuf);
 			}
-			/* fprintf(stderr, "\n"); */
+			snprintf(buf + strlen(buf), sizeof(buf) - 1, "%s", "\n");
+			dbg("%s", buf);
 		}
 	}
 	pthread_mutex_unlock(&q->qlock);
