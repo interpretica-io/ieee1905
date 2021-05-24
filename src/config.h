@@ -73,6 +73,7 @@ struct i1905_config {
 int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file);
 int i1905_config_defaults(struct i1905_config *cfg);
 int i1905_dump_config(struct i1905_config *cfg);
+void i1905_config_free(struct i1905_config *cfg);
 
 int i1905_config_update_ap(struct i1905_config *cfg, struct i1905_apconfig *ap);
 

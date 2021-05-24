@@ -1042,3 +1042,30 @@ int cmdufrag_queue_init(void *rxfq)
 
 	return 0;
 }
+
+void cmdufrag_queue_flush(void *rxfq)
+{
+	struct cmdufrag_queue *q = (struct cmdufrag_queue *)rxfq;
+	struct cmdu_frag_rx *msg = NULL;
+	int idx = 0;
+
+	pthread_mutex_lock(&q->qlock);
+	for (idx = 0; idx < NUM_FRAGMENTS; idx++) {
+		hlist_for_each_entry(msg, &q->table[idx], hlist)
+			cmdu_fragqueue_delete_chain(msg);
+
+		q->table[idx].first = NULL;
+	}
+
+	q->pending_cnt = 0;
+	pthread_mutex_unlock(&q->qlock);
+}
+
+void cmdufrag_queue_free(void *rxfq)
+{
+	struct cmdufrag_queue *q = (struct cmdufrag_queue *)rxfq;
+
+	cmdufrag_queue_flush(q);
+	timer_del(&q->ageing_timer);
+	pthread_mutex_destroy(&q->qlock);
+}

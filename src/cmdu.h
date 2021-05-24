@@ -392,7 +392,7 @@ struct cmdufrag_queue {
 };
 
 int cmdufrag_queue_init(void *rxfq);
-int cmdufrag_queue_destroy(void *rxfq);
+void cmdufrag_queue_free(void *rxfq);
 int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *frag, uint32_t timeout);
 struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag);
 

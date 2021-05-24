@@ -1207,6 +1207,7 @@ int i1905_remove_interface_objects(struct i1905_private *priv)
 					ubus_strerror(ret));
 			}
 			ifpriv->obj.id = OBJECT_INVALID;
+			free((void *)ifpriv->obj.name);
 		}
 	}
 
@@ -1509,6 +1510,7 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 					ubus_strerror(ret));
 			}
 			ifpriv->obj.id = OBJECT_INVALID;
+			free((void *)ifpriv->obj.name);
 			break;
 		}
 	}
@@ -1520,8 +1522,21 @@ int i1905_remove_object(struct i1905_private *p)
 {
 	i1905_remove_interface_objects(p);
 
-	if (p->ctx && p->obj.id != OBJECT_INVALID)
-		ubus_remove_object(p->ctx, &p->obj);
+	if (p->ctx) {
+		if (p->objext.id != OBJECT_INVALID) {
+			ubus_remove_object(p->ctx, &p->objext);
+			free(p->objext.type);
+			free((void *)p->objext.methods);
+			free((void *)p->objext.name);
+		}
+
+		if (p->obj.id != OBJECT_INVALID) {
+			ubus_remove_object(p->ctx, &p->obj);
+			free(p->obj.type);
+			free((void *)p->obj.methods);
+			free((void *)p->obj.name);
+		}
+	}
 
 	return 0;
 }

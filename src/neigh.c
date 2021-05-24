@@ -14,28 +14,10 @@
 #include <easy/easy.h>
 
 #include "debug.h"
+#include "util.h"
 #include "timer.h"
 #include "neigh.h"
 
-static int timeradd_msecs(struct timeval *a, unsigned long msecs,
-			  struct timeval *res)
-{
-	if (res) {
-		struct timeval t = { 0 };
-
-		if (msecs > 1000) {
-			t.tv_sec += msecs / 1000;
-			t.tv_usec = (msecs % 1000) * 1000;
-		} else {
-			t.tv_usec = msecs * 1000;
-		}
-
-		timeradd(a, &t, res);
-		return 0;
-	}
-
-	return -1;
-}
 
 struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 				       const char *ifname, enum neigh_type type,
@@ -79,6 +61,7 @@ static void neigh_entry_delete(struct neigh_entry *e)
 		if (e->cookie)
 			free(e->cookie);
 
+		list_flush(&e->iplist, struct ip_address_entry, list);
 		free(e);
 	}
 }

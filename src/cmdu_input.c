@@ -218,6 +218,10 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -360,6 +364,10 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
+
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -504,6 +512,10 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 
 	trace("%s -------------->\n", __func__);
+
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -1166,13 +1178,16 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		if (ret) {
 			dbg("%s: drop unexpected CMDU (mid = %d)\n",
 			    __func__, mid);
-			return -1;
+			goto out;
 		}
 	}
 
 	if (i1905ftable[type])
 		ret = i1905ftable[type](rxf->dev_ifname, rxf->origin, rxf, priv, cookie);
 
+out:
+	if (cookie)
+		free(cookie);
 
 	return ret;
 }

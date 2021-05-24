@@ -402,6 +402,7 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 	return n;
 }
 
+#if 0
 static void i1905_config_free_iface(struct i1905_iface_config *ifcfg)
 {
 	if (ifcfg) {
@@ -409,6 +410,7 @@ static void i1905_config_free_iface(struct i1905_iface_config *ifcfg)
 		free(ifcfg);
 	}
 }
+#endif
 
 static int i1905_config_get_aliface(struct i1905_config *cfg,
 				    struct uci_section *s)
@@ -445,6 +447,16 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 	}
 
 	return 0;
+}
+
+void i1905_config_free(struct i1905_config *cfg)
+{
+	if (!cfg)
+		return;
+
+	list_flush(&cfg->iflist, struct i1905_iface_config, list);
+	list_flush(&cfg->extlist, struct i1905_extension_config, list);
+	list_flush(&cfg->reglist, struct i1905_apconfig, list);
 }
 
 int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)

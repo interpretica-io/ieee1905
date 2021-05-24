@@ -194,6 +194,18 @@ struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 	return rif;
 }
 
+void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
+{
+	if (!iface)
+		return;
+
+	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
+	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
+	list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
+
+	free(iface);
+}
+
 struct i1905_device *i1905_dm_neighbor_create(void)
 {
 	struct i1905_device *rdev;
@@ -218,6 +230,28 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	timer_set(&rdev->agetimer, 70000);	/* 70s */
 
 	return rdev;
+}
+
+void i1905_dm_neighbor_free(struct i1905_device *dev)
+{
+	struct i1905_interface *iface, *tmp;
+
+	if (!dev)
+		return;
+
+	list_flush(&dev->ipv4list, struct i1905_ipv4, list);
+	list_flush(&dev->ipv6list, struct i1905_ipv6, list);
+	list_flush(&dev->vendorlist, struct i1905_vendor_info, list);
+	list_flush(&dev->nbrlist, struct i1905_net_neighbor, list);
+	//list_flush(&dev->l2_nbrlist, struct i1905_l2_neighbor, list);
+	list_flush(&dev->brlist, struct i1905_bridge_tuple, list);
+
+	list_for_each_entry_safe(iface, tmp, &dev->iflist, list) {
+		list_del(&iface->list);
+		i1905_dm_neighbor_interface_free(iface);
+	}
+
+	free(dev);
 }
 
 struct i1905_neighbor_interface *i1905_dm_neighbor_nbr_lookup(struct i1905_interface *rif,
@@ -371,7 +405,9 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 
 
 
-	/* replace old brlist with this one */
+	/* replace old brlist with this one.
+	 * tuple->macaddrs freed automatically because it is contiguous.
+	 */
 	list_flush(&rdev->brlist, struct i1905_bridge_tuple, list);
 	rdev->num_brtuple = 0;
 
@@ -445,6 +481,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 				rif->mediainfo = calloc(1, tif->sizeof_mediainfo);
 				if (!rif->mediainfo) {
 					fprintf(stderr, "-ENOMEM\n");
+					return -1;
 				}
 
 				memcpy(rif->mediainfo, tif->mediainfo,
@@ -463,6 +500,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 				rif->mediainfo = calloc(1, tif->sizeof_mediainfo);
 				if (!rif->mediainfo) {
 					fprintf(stderr, "-ENOMEM\n");
+					return -1;
 				}
 
 				memcpy(rif->mediainfo, tif->mediainfo,
@@ -958,7 +996,20 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 
 int i1905_dm_free(struct i1905_dm *dm)
 {
+	struct i1905_selfdevice *self = &dm->self;
+	struct i1905_device *rdev, *tmp;
 
-	//TODO
+
+	if (self->topology.num_devices == 0)
+		return 0;
+
+	list_for_each_entry_safe(rdev, tmp, &self->topology.devlist, list) {
+		if (timer_pending(&rdev->agetimer))
+			timer_del(&rdev->agetimer);
+
+		list_del(&rdev->list);
+		i1905_dm_neighbor_free(rdev);
+	}
+
 	return 0;
 }

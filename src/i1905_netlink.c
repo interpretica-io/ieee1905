@@ -521,6 +521,17 @@ out_err:
 	return -1;
 }
 
+void i1905_unregister_nlevents(struct i1905_private *priv)
+{
+	UNUSED(priv);
+
+	if (rtnl_event.sock) {
+		uloop_fd_delete(&rtnl_event.ev.uloop);
+		rtnl_event.ev.uloop.fd = -1;
+		nl_socket_free(rtnl_event.sock);
+		rtnl_event.sock = NULL;
+	}
+}
 
 int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 {

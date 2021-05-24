@@ -127,6 +127,14 @@ static void i1905_load_extensions(struct i1905_private *p)
 	}
 }
 
+static void i1905_unload_extensions(struct i1905_private *p)
+{
+	if (!p)
+		return;
+
+	extmodules_unload(&p->extlist);
+}
+
 int i1905_extension_register(struct i1905_private *p, char *name)
 {
 	struct i1905_extmodule *m;
@@ -418,14 +426,32 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 	return n;
 }
 
-static void i1905_free_interface(struct i1905_interface *iface)
+static void i1905_free_interface(struct i1905_private *priv,
+				 struct i1905_interface *iface,
+				 void (*free_ifpriv)(struct i1905_private *priv,
+						     struct i1905_interface *iface))
 {
-	if (iface) {
-		//i1905_free_interface_neighbors	// TODO
-		//i1905_free_interface_links
-		//i1905_free_interface_vendors
-		free(iface);
+	if (!priv || !iface)
+		return;
+
+
+	if (free_ifpriv)
+		free_ifpriv(priv, iface);
+
+	if (IS_MEDIA_WIFI(iface->media) && iface->mediainfo) {
+		free(iface->mediainfo);
+		iface->mediainfo = NULL;
 	}
+
+	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
+	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
+	//list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list); //FIXME
+
+	//i1905_free_interface_neighbors
+	//i1905_free_interface_links
+	//i1905_free_interface_vendors
+
+	free(iface);
 }
 
 struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
@@ -968,6 +994,25 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 	return 0;
 }
 
+static void i1905_free_interface_socket_1905(struct i1905_interface *iface,
+					     struct i1905_interface_private *ifpriv)
+{
+	struct packet_mreq mr;
+
+
+	memset(&mr,0,sizeof(mr));
+	mr.mr_ifindex = iface->ifindex;
+	mr.mr_type = PACKET_MR_MULTICAST;
+	mr.mr_alen = 6;
+	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x13", 6);
+	setsockopt(ifpriv->sock_1905, SOL_PACKET, PACKET_DROP_MEMBERSHIP,
+		   &mr, sizeof(mr));
+
+	uloop_fd_delete(&ifpriv->uloop_1905);
+	close(ifpriv->sock_1905);
+	ifpriv->sock_1905 = -1;
+}
+
 static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 {
 	int res;
@@ -1090,6 +1135,26 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	return 0;
 }
 
+static void i1905_free_interface_socket_lldp(struct i1905_interface *iface,
+					     struct i1905_interface_private *ifpriv)
+{
+	struct packet_mreq mr;
+
+
+	memset(&mr,0,sizeof(mr));
+	mr.mr_ifindex = iface->ifindex;
+	mr.mr_type = PACKET_MR_MULTICAST;
+	mr.mr_alen = ETH_ALEN;
+	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x0E", ETH_ALEN);
+	setsockopt(ifpriv->sock_lldp, SOL_PACKET, PACKET_DROP_MEMBERSHIP,
+		   &mr, sizeof(mr));
+
+	uloop_fd_delete(&ifpriv->uloop_lldp);
+	close(ifpriv->sock_lldp);
+	ifpriv->sock_lldp = -1;
+}
+
+
 #if 0
 static int i1905_create_al_interface(struct i1905_private *p)
 {
@@ -1150,6 +1215,19 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	return 0;
 }
 
+static void i1905_free_interface_private_wsc(struct i1905_interface *iface)
+{
+	struct i1905_interface_private *ifpriv =
+			(struct i1905_interface_private *)iface->priv;
+
+	if (ifpriv->wsc) {
+		ifpriv->wsc->last_msg = NULL;
+		ifpriv->wsc->last_msglen = 0;
+		ifpriv->wsc->key = NULL;
+		free(ifpriv->wsc);
+	}
+}
+
 static int i1905_setup_interface_priv(struct i1905_private *priv,
 				      struct i1905_interface *iface)
 {
@@ -1175,6 +1253,23 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 	fprintf(stderr, "%s: returned %d\n", __func__, ret);
 
 	return ret;
+}
+
+static void i1905_free_interface_priv(struct i1905_private *priv,
+				      struct i1905_interface *iface)
+{
+	struct i1905_interface_private *p =
+			(struct i1905_interface_private *)iface->priv;
+
+
+	i1905_free_interface_socket_1905(iface, p);
+	i1905_free_interface_socket_lldp(iface, p);
+	p->i1905private = NULL;
+
+	if (IS_MEDIA_WIFI(iface->media))
+		i1905_free_interface_private_wsc(iface);
+
+	cmdufrag_queue_free(&p->rxfrag_queue);
 }
 
 static int i1905_init_interface(struct i1905_private *priv,
@@ -1342,6 +1437,17 @@ static int i1905_init_interfaces(struct i1905_private *p)
 	return 0;
 }
 
+void i1905_free_interfaces(struct i1905_private *priv)
+{
+	struct i1905_interface *iface, *tmp;
+
+
+	list_for_each_entry_safe(iface, tmp, &priv->dm.self.iflist, list) {
+		list_del(&iface->list);
+		i1905_free_interface(priv, iface, i1905_free_interface_priv);
+	}
+}
+
 int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 			       bool is_brif, int br_ifindex, bool dellink)
 {
@@ -1431,6 +1537,25 @@ static int i1905_init_al(struct i1905_private *p)
 	return 0;
 }
 
+static void i1905_exit_al(struct i1905_private *p)
+{
+	if (!p)
+		return;
+
+	i1905_free_interfaces(p);
+
+#ifdef I1905_RXQ_CMDU
+	worker_exit(&p->rxwork);
+	cmdu_queue_flush(&p->rxqueue);
+#endif
+
+	neigh_queue_free(&p->neigh_q);
+	cmdu_ackq_free(&p->txack_q);
+	cmdu_midgen_exit();
+
+	i1905_dm_free(&p->dm);
+}
+
 void heartbeat_timer_cb(atimer_t *t)
 {
 	struct i1905_private *p = container_of(t, struct i1905_private, hbtimer);
@@ -1440,6 +1565,10 @@ void heartbeat_timer_cb(atimer_t *t)
 		signal_pending = 0;
 		fprintf(stderr, "Received SIGUSR2\n");
 		break;
+	case SIGINT:
+	case SIGTERM:
+		i1905_exit(p);
+		exit(0);
 	default:
 		break;
 	}
@@ -1750,11 +1879,34 @@ void i1905_run(void *handle)
 	uloop_run();
 }
 
-int i1905_exit(void *ctx)
+int i1905_exit(void *handle)
 {
-	uloop_done();
-	cmdu_midgen_exit();
+	struct i1905_private *priv = (struct i1905_private *)priv;
 
-	fprintf(stderr, "i1905_exit: TODO\n");
+	if (!priv)
+		return 0;
+
+
+	timer_del(&priv->topotimer);
+	timer_del(&priv->hbtimer);
+	timer_del(&priv->refreshtimer);
+
+	i1905_unregister_nlevents(priv);
+
+	i1905_remove_object(priv);
+
+	i1905_unload_extensions(priv);
+
+	i1905_exit_al(priv);
+
+	i1905_config_free(&priv->cfg);
+
+	ubus_free(priv->ctx);
+
+	uloop_done();
+
+	free(priv);
+
+	fprintf(stderr, "i1905_exit\n");
 	return 0;
 }

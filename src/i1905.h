@@ -98,6 +98,7 @@ int i1905_stop(struct i1905_private *p);
 int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname);
 
 int i1905_register_nlevents(struct i1905_private *priv);
+void i1905_unregister_nlevents(struct i1905_private *priv);
 
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 
@@ -220,6 +221,9 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 					     const char *name);
 int i1905_unload_extmodule(struct i1905_extmodule *mod);
+
+int extmodules_load(int argc, char *argv[], struct list_head *extensions);
+int extmodules_unload(struct list_head *extensions);
 
 struct i1905_dm *i1905_dm_get();
 int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg);
