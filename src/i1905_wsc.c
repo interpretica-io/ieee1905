@@ -30,23 +30,6 @@ struct wsc_key {
 };
 
 
-#if 0
-struct wsc_context {
-	union {
-		enum { SEND_M1, RECV_M2 } e;
-		enum { RECV_M1, SEND_M2 } r;
-	} state;
-
-	uint8_t uuid[16];
-	uint8_t macaddr[6];
-	uint8_t nonce[16];
-
-	uint8_t *last_msg;
-	uint8_t *last_msglen;
-};
-#endif
-
-
 #define bufptr_put_u8(b, v)		\
 do {					\
 	*b = (uint8_t)v;		\
@@ -258,7 +241,6 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size)
 	return 0xff;
 }
 
-//int wsc_build_m1(struct i1905_interface_private_wsc *wsc, uint8_t **m1,
 int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 		 uint16_t *m1_size, void **key)
 {
@@ -488,7 +470,6 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	uint8_t *pub;
 
 	uint8_t *buffer;
-	int ret = 0;
 	uint8_t *p;
 	size_t rem;
 	int i;
@@ -865,15 +846,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	uint8_t *m2_end;
 	uint8_t *p;
 
-	/* IOPSYS vendor extension attributes */
-	uint8_t vid = 0;
-	uint8_t bridge[16] = {0};
-	uint8_t proto[8] = {0};
-	uint8_t bk_ssid[33] = {0};
-	uint8_t bk_key[65] = {0};
-	uint32_t br_ip = 0x00;
 
-	//if (!wsc || !wsc->key || !wsc->last_msg || wsc->last_msglen == 0) {
 
 	*extlen = 0;
 

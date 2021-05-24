@@ -81,7 +81,7 @@ bool is_neigh_1905(void *q, uint8_t *macaddr);
 
 struct neigh_entry *neigh_lookup(void *q, uint8_t *macaddr);
 int neigh_dequeue(void *q, uint8_t *macaddr, void **cookie);
-int neigh_enqueue(void *q, uint8_t *macaddr, uint16_t state, char *ifname,
+int neigh_enqueue(void *q, uint8_t *macaddr, uint16_t state, const char *ifname,
 		  enum neigh_type type, struct ip_address *ip, uint32_t timeout,
 		  void *cookie);
 

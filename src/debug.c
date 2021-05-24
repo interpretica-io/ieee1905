@@ -25,7 +25,7 @@
 
 extern const char *PROG_NAME;
 
-static int ffd, tfd;
+static int ffd;
 static const char *logfile;
 static FILE *outfile;
 static int verbose;

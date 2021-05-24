@@ -134,7 +134,7 @@ static uint32_t map_register_multiap_module(struct map_private *p, char *name,
 		return -1;
 	}
 
-	strncpy(mod->name, name, strlen(name));
+	strncpy(mod->name, name, 64);
 	memcpy(&mod->module, m, sizeof(*m));
 
 	map_create_client_notify_object(p, &mod->notify);

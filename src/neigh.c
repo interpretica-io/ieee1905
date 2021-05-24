@@ -38,7 +38,7 @@ static int timeradd_msecs(struct timeval *a, unsigned long msecs,
 }
 
 struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
-				       char *ifname, enum neigh_type type,
+				       const char *ifname, enum neigh_type type,
 				       uint32_t timeout, void *cookie)
 {
 	struct neigh_entry *e;
@@ -390,7 +390,7 @@ bool is_neigh_1905(void *nq, uint8_t *macaddr)
 	return is1905;
 }
 
-int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, char *ifname,
+int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname,
 		  enum neigh_type type, struct ip_address *ip, uint32_t timeout,
 		  void *cookie)
 {

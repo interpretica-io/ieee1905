@@ -41,6 +41,7 @@ void cmdu_queue_flush(struct cmdu_queue *q)
 	pthread_mutex_unlock(&q->lock);
 }
 
+#if 0
 static int __cmdu_queue_length(struct cmdu_queue *q)
 {
 	struct list_head *p;
@@ -51,6 +52,7 @@ static int __cmdu_queue_length(struct cmdu_queue *q)
 
 	return count;
 }
+#endif
 
 void cmdu_queue_wait(struct cmdu_queue *q)
 {

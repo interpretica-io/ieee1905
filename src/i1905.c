@@ -804,7 +804,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	}
 
 	err("TX CMDU\n");
-out_enqueue:
+//out_enqueue:
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
@@ -1027,7 +1027,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	struct sockaddr_ll sa;
 	struct packet_mreq mr;
 	int reuse = 1;
-	int flags;
+	//int flags;
 	int ret;
 	int sk;
 
@@ -1090,6 +1090,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	return 0;
 }
 
+#if 0
 static int i1905_create_al_interface(struct i1905_private *p)
 {
 	//TODO
@@ -1103,6 +1104,7 @@ static int i1905_destroy_al_interface(struct i1905_private *p)
 
 	return 0;
 }
+#endif
 
 static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 {
@@ -1511,9 +1513,9 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 	ap->keylen = 0;
 	ap->auth_type = WPS_AUTH_WPA2PSK;
 	ap->enc_type = WPS_ENCR_AES,
-	strncpy(ap->manufacturer, "IOPSYS", strlen("IOPSYS"));
-	strncpy(ap->model_name, "generic", strlen("generic"));
-	strncpy(ap->device_name, "random", strlen("random"));
+	strcpy(ap->manufacturer, "IOPSYS");
+	strcpy(ap->model_name, "generic");
+	strcpy(ap->device_name, "random");
 	memcpy(ap->device_type, "\x00\x06\x00\x50\xf2\x00\x02", 8);
 	//ap->uuid
 	//ap->model_number
@@ -1574,7 +1576,7 @@ int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 int i1905_apconfig_request(void *priv, uint8_t band)
 {
 	uint8_t freqband = IEEE80211_FREQUENCY_BAND_UNKNOWN;
-	struct i1905_private *p = priv;
+	//struct i1905_private *p = priv;
 	bool forall_radios = false;
 	int ret = 0;
 	int i;

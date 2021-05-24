@@ -366,7 +366,7 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 {
 	struct tlv_device_bridge_caps *brcaps =
 				(struct tlv_device_bridge_caps *)t->data;
-	struct i1905_bridge_tuple *bp, *tmp;
+	//struct i1905_bridge_tuple *bp, *tmp;
 	int i;
 
 

@@ -659,7 +659,7 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 				uint8_t *msg, uint16_t msglen, uint16_t mid,
 				uint8_t *from)
 {
-	struct i1905_interface *iface = i1905_interface_priv(pif);
+	//struct i1905_interface *iface = i1905_interface_priv(pif);
 	//struct i1905_interface_private_wsc *wsc = pif->wsc;
 	//struct wps_credential *cred = &pif->wsc->cred;
 	struct i1905_private *priv = pif->i1905private;
@@ -736,8 +736,8 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 
 #if 1	// TESTING
 	fprintf(stderr, "####################################################\n");
-	fprintf(stderr, "Ssid : %s   (len = %u)\n", out.ssid, out.ssidlen);
-	fprintf(stderr, "Key  : %s   (len = %u)\n", out.key, out.keylen);
+	fprintf(stderr, "Ssid : %s   (len = %zu)\n", out.ssid, out.ssidlen);
+	fprintf(stderr, "Key  : %s   (len = %zu)\n", out.key, out.keylen);
 	fprintf(stderr, "Band : %u\n", wsc->cred.band == WPS_RF_24GHZ ? 2 : 5);
 	fprintf(stderr, "####################################################\n");
 #endif
@@ -890,6 +890,8 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 			/* relay the notification */
 			ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
 					      ETHERTYPE_1905, rxf);
+			if (ret)
+				dbg("%s: err sending PBC notification\n", ifs->ifname);
 		}
 
 		if (!ifs->pbc_supported)
@@ -926,8 +928,8 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 	struct tlv *tv[2][16];
 	uint8_t aladdr_origin[6] = {0};
 	struct tlv_pbc_join_notification *join;
-	struct i1905_selfdevice *self;
-	struct i1905_interface *ifs;
+	//struct i1905_selfdevice *self;
+	//struct i1905_interface *ifs;
 
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
@@ -948,6 +950,8 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 	join = (struct tlv_pbc_join_notification *)tv[1][0]->data;
 
 	//TODO TODO
+
+	UNUSED(join);
 
 	return 0;
 }

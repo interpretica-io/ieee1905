@@ -120,7 +120,7 @@ int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 int i1905_apconfig_request(void *priv, uint8_t band);
 int i1905_apconfig_renew(void *priv, uint8_t band);
 
-
+bool i1905_lookup_interface_in_config(struct i1905_private *priv, char *ifname);
 char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port);
 
 struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,

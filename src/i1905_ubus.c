@@ -29,6 +29,7 @@
 
 #include <easy/easy.h>
 
+#include "util.h"
 #include "timer.h"
 #include "worker.h"
 #include "config.h"
@@ -697,8 +698,8 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 	struct i1905_interface_private *ifp =
 			container_of(obj, struct i1905_interface_private, obj);
 	struct i1905_interface *iface = i1905_interface_priv(ifp);
-	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
-	struct i1905_device *rdev = NULL;
+	//struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	//struct i1905_device *rdev = NULL;
 	char almacstr[18] = {0};
 	struct blob_buf bb;
 	void *a, *b;
@@ -789,6 +790,8 @@ int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 
 	ifname = ubus_object_to_ifname(obj);
+	UNUSED(ifname);
+
 	blobmsg_parse(cmdu_tx_policy, NUM_CMDU_TX_POLICY, tb,
 					blob_data(msg), blob_len(msg));
 
@@ -870,7 +873,6 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	uint8_t src[6] = {0};
 	char *data_str = NULL;
 	uint8_t *data = NULL;
-	const char *ifname;
 	uint16_t type = 0;
 	uint16_t mid = 0;
 	int data_len = 0;
@@ -1182,7 +1184,7 @@ do {									\
 static void free_iface_methods(struct ubus_object *iface_obj)
 {
 	if (iface_obj && iface_obj->methods)
-		free(iface_obj->methods);
+		free((void *)iface_obj->methods);
 }
 
 int i1905_remove_interface_objects(struct i1905_private *priv)

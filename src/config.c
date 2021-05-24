@@ -295,7 +295,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 	}
 
 	if (tb[I1905_AP_KEY]) {
-		const char *val = tb[I1905_AP_KEY]->v.string;
+		char *val = tb[I1905_AP_KEY]->v.string;
 
 		ap->keylen = strlen(val);
 		if (ap->keylen == 0 || ap->keylen > 64) {
@@ -307,7 +307,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 	}
 
 	if (tb[I1905_AP_UUID]) {
-		const char *val = tb[I1905_AP_UUID]->v.string;
+		char *val = tb[I1905_AP_UUID]->v.string;
 
 		if (strlen(val) != 32) {
 			free(ap);
@@ -318,7 +318,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 	}
 
 	if (tb[I1905_AP_MANUFACTURER]) {
-		const char *val = tb[I1905_AP_MANUFACTURER]->v.string;
+		char *val = tb[I1905_AP_MANUFACTURER]->v.string;
 
 		if (strlen(val) > 64) {
 			free(ap);
@@ -327,12 +327,12 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		}
 		strncpy(ap->manufacturer, val, strlen(val));
 	} else {
-		strncpy(ap->manufacturer, "IOPSYS", strlen("IOPSYS"));
+		strcpy(ap->manufacturer, "IOPSYS");
 	}
 
 
 	if (tb[I1905_AP_MODEL_NAME]) {
-		const char *val = tb[I1905_AP_MODEL_NAME]->v.string;
+		char *val = tb[I1905_AP_MODEL_NAME]->v.string;
 
 		if (strlen(val) > 32) {
 			free(ap);
@@ -341,12 +341,12 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		}
 		strncpy(ap->model_name, val, strlen(val));
 	} else {
-		strncpy(ap->model_name, "generic", strlen("generic"));
+		strcpy(ap->model_name, "generic");
 	}
 
 
 	if (tb[I1905_AP_DEVICE_NAME]) {
-		const char *val = tb[I1905_AP_DEVICE_NAME]->v.string;
+		char *val = tb[I1905_AP_DEVICE_NAME]->v.string;
 
 		if (strlen(val) > 32) {
 			free(ap);
@@ -355,25 +355,25 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		}
 		strncpy(ap->device_name, val, strlen(val));
 	} else {
-		strncpy(ap->device_name, "random", strlen("random"));
+		strcpy(ap->device_name, "random");
 	}
 
 
 	if (tb[I1905_AP_MODEL_NUMBER]) {
-		const char *val = tb[I1905_AP_MODEL_NUMBER]->v.string;
+		char *val = tb[I1905_AP_MODEL_NUMBER]->v.string;
 
 		strtob(val, 32, ap->model_number);
 	}
 
 	if (tb[I1905_AP_SERIAL_NUMBER]) {
-		const char *val = tb[I1905_AP_SERIAL_NUMBER]->v.string;
+		char *val = tb[I1905_AP_SERIAL_NUMBER]->v.string;
 
 		strtob(val, 32, ap->serial_number);
 	}
 
 
 	if (tb[I1905_AP_DEVICE_TYPE]) {
-		const char *val = tb[I1905_AP_DEVICE_TYPE]->v.string;
+		char *val = tb[I1905_AP_DEVICE_TYPE]->v.string;
 
 		strtob(val, 8, ap->device_type);
 	} else {
@@ -493,9 +493,9 @@ int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
 	ap->keylen = 0;
 	ap->auth_type = 0x0020;  /* WPS_AUTH_WPA2PSK */
 	ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
-	strncpy(ap->manufacturer, "IOPSYS", strlen("IOPSYS"));
-	strncpy(ap->model_name, "generic", strlen("generic"));
-	strncpy(ap->device_name, "random", strlen("random"));
+	strcpy(ap->manufacturer, "IOPSYS");
+	strcpy(ap->model_name, "generic");
+	strcpy(ap->device_name, "random");
 	//ap->uuid
 	//ap->model_number
 	//ap->serial_number

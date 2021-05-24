@@ -68,7 +68,7 @@ int cmdu_midgen_init(void)
 	if (mid == 0)
 		mid = 1;
 
-	fprintf(stderr, "%s: Init mid = 0x%04x\n", __func__, mid);
+	/* fprintf(stderr, "%s: Init mid = 0x%04x\n", __func__, mid); */
 	m->mid = mid;
 	munmap(data, sizeof(struct i1905_msgid));
 	close(f);

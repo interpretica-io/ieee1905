@@ -1,6 +1,7 @@
 EXECS = i1905d
 CFLAGS+=-I. -D_GNU_SOURCE
 CFLAGS+= -g -Wall
+CFLAGS += -I/usr/include/libnl3
 
 OBJS = cmdu.o \
 	cmdu_input.o  \
@@ -49,7 +50,7 @@ LIBS += -rdynamic -ldl
 all: libmidgen.so i1905d libi1905.so extmods tests
 
 %.o: %.c
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
 
 i1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBS) -lmidgen

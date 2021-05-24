@@ -484,7 +484,6 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 int i1905_send_topology_response(struct i1905_interface *iface,
 				 uint8_t *dest, uint16_t mid)
 {
-	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct cmdu_buff *resp;
 	int ret = 0;
 
@@ -510,7 +509,6 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 
 struct cmdu_buff *i1905_build_link_metric_query(struct i1905_interface *iface)
 {
-	struct i1905_interface_private *ifpriv = iface->priv;
 	struct tlv_linkmetric_query *lq;
 	struct cmdu_buff *frm = NULL;
 	uint16_t mid = 0x1111;
@@ -555,9 +553,7 @@ int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest)
 	struct i1905_interface_private *ifpriv = iface->priv;
 	struct cmdu_buff *frm = NULL;
 	struct i1905_private *priv;
-	struct tlv_linkmetric_query *lq;
 	uint16_t mid = 0;
-	struct tlv *t;
 	int ret = 0;
 
 
@@ -784,7 +780,6 @@ int i1905_send_link_metric_response(struct i1905_interface *iface,
 				    uint8_t *dest, uint8_t *neighbor,
 				    uint8_t query_type, uint16_t mid)
 {
-	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct cmdu_buff *resp;
 	int ret;
 
@@ -851,7 +846,6 @@ int i1905_send_topology_notification(struct i1905_private *priv)
 	struct i1905_interface *iface;
 	struct cmdu_buff *frm = NULL;
 	uint16_t mid = 0;
-	struct tlv *t;
 	int ret = 0;
 
 
@@ -1601,7 +1595,6 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 	i = 0;
 
 	list_for_each_entry(ifs, &self->iflist, list) {
-		int idx = 0;
 		struct ipv6_interface *tif6;
 
 		ptr += offset;
@@ -1618,7 +1611,6 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 			size_t sz = 256;
 			struct ipv6_entry *e;
 
-			idx = ip6->interface[i].num_ipv6;
 
 			if (ifs->ipaddrs[j].family != AF_INET6)
 				continue;
@@ -1662,7 +1654,6 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 int i1905_send_higherlayer_response(struct i1905_interface *iface,
 				    uint8_t *dest, uint16_t mid)
 {
-	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct cmdu_buff *resp;
 	int ret = 0;
 
@@ -1871,9 +1862,6 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 	int ret = 0;
 	uint16_t mid = 0x1111;	/* dummy */
 	struct tlv_vendor_specific *vs;
-	char *oui_str = NULL;
-	char *data_str = NULL;
-	uint8_t *data = NULL;
 	size_t data_strlen = 0;
 	size_t datalen = 0;
 

@@ -249,6 +249,8 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 	ret = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
 			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
 
+	UNUSED(ret);
+
 	/* update bridge port_nos on which the hosts are last seen */
 	if (if_isbridge(ifname)) {
 		i1905_update_neigh_brport(priv, ifname);
@@ -325,7 +327,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	uint8_t macaddr[6] = {0};
 	char ifname[16] = {0};
 	int br_ifindex = 0;
-	int down = 0;
+	//int down = 0;
 
 
 
@@ -345,7 +347,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 
 	if (!(ifi->ifi_flags & IFF_UP)) {
 		fprintf(stderr, "interface link down\n");
-		down = 1;
+		//down = 1;
 	}
 
 	br_ifindex = if_isbridge_interface(ifname);
@@ -517,11 +519,6 @@ out_err:
 	}
 
 	return -1;
-}
-
-int hwaddr_is_mcast(const uint8_t *a)
-{
-	return !!(a[0] & 0x01);
 }
 
 
