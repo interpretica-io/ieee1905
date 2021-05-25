@@ -643,6 +643,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, frm);
+		cmdu_free(frm);
 #endif
 		return 0;
 	}
@@ -801,6 +802,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, frm);
+		cmdu_free(frm);
 #endif
 		return 0;
 	}
@@ -904,6 +906,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 				cmdu_enqueue(&priv->rxqueue, rxf);
 #else
 				i1905_process_cmdu(priv, rxf);
+				cmdu_free(rxf);
 #endif
 			} else {
 				struct cmdu_buff *rxff;
@@ -916,6 +919,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 					cmdu_enqueue(&priv->rxqueue, rxff);
 #else
 					i1905_process_cmdu(priv, rxff);
+					cmdu_free(rxff);
 #endif
 				}
 			}
@@ -1061,6 +1065,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, rxf);
+		cmdu_free(rxf);
 #endif
 	}
 }
