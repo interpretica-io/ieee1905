@@ -199,6 +199,9 @@ void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 	if (!iface)
 		return;
 
+	if (iface->mediainfo)
+		free(iface->mediainfo);
+
 	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
 	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
 	list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);

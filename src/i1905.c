@@ -443,6 +443,9 @@ static void i1905_free_interface(struct i1905_private *priv,
 		iface->mediainfo = NULL;
 	}
 
+	if (iface->num_ipaddrs && iface->ipaddrs)
+		free(iface->ipaddrs);
+
 	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
 	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
 	//list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list); //FIXME
@@ -868,12 +871,16 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		int eth_hdrsize = 14;
 
 
+#ifndef I1905_RXQ_CMDU
+		ifpriv->rxcmdu = cmdu_alloc_default();
+		rxf = ifpriv->rxcmdu;
+#else
 		rxf = cmdu_alloc_default();
+#endif
 		if (!rxf) {
 			err("%s: -ENOMEM\n", __func__);
 			return;
 		}
-
 		res = recvfrom(ifpriv->sock_1905, rxf->head, 1518,
 			       0, NULL, NULL);
 		if (res == -1) {
@@ -907,6 +914,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 #else
 				i1905_process_cmdu(priv, rxf);
 				cmdu_free(rxf);
+				ifpriv->rxcmdu = NULL;
 #endif
 			} else {
 				struct cmdu_buff *rxff;
@@ -1032,12 +1040,16 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		int eth_hdrsize = 14;
 
 
+#ifndef I1905_RXQ_CMDU
+		ifpriv->rxlldp = cmdu_alloc_default();
+		rxf = ifpriv->rxlldp;
+#else
 		rxf = cmdu_alloc_default();
+#endif
 		if (!rxf) {
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return;
 		}
-
 
 		res = recvfrom(ifpriv->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
@@ -1066,6 +1078,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 #else
 		i1905_process_cmdu(priv, rxf);
 		cmdu_free(rxf);
+		ifpriv->rxlldp = NULL;
 #endif
 	}
 }
@@ -1270,6 +1283,18 @@ static void i1905_free_interface_priv(struct i1905_private *priv,
 	i1905_free_interface_socket_1905(iface, p);
 	i1905_free_interface_socket_lldp(iface, p);
 	p->i1905private = NULL;
+
+#ifndef I1905_RXQ_CMDU
+	if (p->rxcmdu) {
+		free(p->rxcmdu);
+		p->rxcmdu = NULL;
+	}
+
+	if (p->rxlldp) {
+		free(p->rxlldp);
+		p->rxlldp = NULL;
+	}
+#endif
 
 	if (IS_MEDIA_WIFI(iface->media))
 		i1905_free_interface_private_wsc(iface);
