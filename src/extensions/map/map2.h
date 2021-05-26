@@ -146,10 +146,10 @@ struct tlv_ap_radio_identifier {
 /** TLV: AP Operational BSS */
 struct tlv_ap_oper_bss {
 	uint8_t num_radio;
-	struct {
+	struct ap_oper_bss_radiolist {
 		uint8_t radio[6];
 		uint8_t num_bss;
-		struct {
+		struct ap_oper_bss_bss {
 			uint8_t bssid[6];
 			uint8_t ssidlen;
 			char ssid[32];
@@ -161,10 +161,10 @@ struct tlv_ap_oper_bss {
 /** TLV: Associated Clients */
 struct tlv_assoc_client {
 	uint8_t num_bss;
-	struct {
+	struct assoc_client_bss {
 		uint8_t bssid[6];
 		uint16_t num_client;
-		struct {
+		struct assoc_client_sta {
 			uint8_t macaddr[6];
 			uint16_t conntime;
 		} sta[];
@@ -185,7 +185,7 @@ struct tlv_ap_radio_basic_cap {
 	uint8_t radio[6];
 	uint8_t max_bssnum;
 	uint8_t num_opclass;
-	struct {
+	struct ap_radio_basic_cap_opclass {
 		uint8_t classid;
 		uint8_t max_txpower;
 		uint8_t num_nonop_channel;
@@ -295,7 +295,7 @@ struct channel_preflist {
 struct tlv_channel_pref {
 	uint8_t radio[6];
 	uint8_t num_opclass;
-	struct {
+	struct channel_pref_opclass {
 		uint8_t classid;
 		struct channel_preflist chs;
 #define CHANNEL_PREF_MASK	0xf0
@@ -408,7 +408,7 @@ struct tlv_sta_mac {
 struct tlv_assoc_sta_link_metrics {
 	uint8_t macaddr[6];
 	uint8_t num_bss;
-	struct {
+	struct assoc_sta_link_metrics_bss {
 		uint8_t bssid[6];
 		uint32_t time_delta;
 		uint32_t dl_thput;
@@ -583,14 +583,14 @@ struct tlv_channel_scan_report_policy {
 /** TLV: Channel scan capabilities */
 struct tlv_channel_scan_capability {
 	uint8_t num_radio;
-	struct {
+	struct channel_scan_capability_radio {
 		uint8_t radio[6];
 		uint8_t cap;
 #define SCAN_CAP_ON_BOOT_ONLY	0x80
 #define SCAN_CAP_IMPACT		0x60
 		uint32_t min_scan_interval;
 		uint8_t num_opclass;
-		struct {
+		struct channel_scan_capability_opclass {
 			uint8_t classid;
 			uint8_t num_channel;
 			uint8_t channel[];
@@ -604,10 +604,10 @@ struct tlv_channel_scan_request {
 	uint8_t mode;
 #define SCAN_REQUEST_FRESH_SCAN	0x80
 	uint8_t num_radio;
-	struct {
+	struct channel_scan_request_radio {
 		uint8_t radio[6];
 		uint8_t num_opclass;
-		struct {
+		struct channel_scan_request_opclass {
 			uint8_t classid;
 			uint8_t num_channel;
 			uint8_t channel[];
@@ -770,10 +770,10 @@ struct tlv_cac_status_report {
 struct tlv_cac_cap {
 	uint8_t country[2];
 	uint8_t num_radio;
-	struct {
+	struct cac_cap_radio {
 		uint8_t radio[6];
 		uint8_t num_cac;
-		struct {
+		struct cac_cap_cac {
 #define CAC_METHOD_CONTINUOUS_CAC	0x00
 #define CAC_METHOD_DEDICATED_RADIO	0x01
 #define CAC_METHOD_MIMO_DIM_REDUCED     0x02
@@ -781,7 +781,7 @@ struct tlv_cac_cap {
 			uint8_t supp_method;
 			uint8_t duration[3];
 			uint8_t num_opclass;
-			struct {
+			struct cac_cap_opclass {
 				uint8_t classid;
 				uint8_t num_channel;
 				uint8_t channel[];
@@ -948,7 +948,7 @@ struct tlv_ap_ext_metrics {
 struct tlv_sta_ext_link_metric {
 	uint8_t macaddr[6];
 	uint8_t num_bss;
-	struct {
+	struct sta_ext_link_metric_bss {
 		uint8_t bssid[6];
 		uint32_t dl_rate;
 		uint32_t ul_rate;
