@@ -218,11 +218,6 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	//TODO: processed by extensions; use meaningful flag
-	if (rxf->flags == 1)
-		return 0;
-
-
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -365,9 +360,6 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 
 
 
-	//TODO: processed by extensions; use meaningful flag
-	if (rxf->flags == 1)
-		return 0;
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -512,10 +504,6 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 
 	trace("%s -------------->\n", __func__);
-
-	//TODO: processed by extensions; use meaningful flag
-	if (rxf->flags == 1)
-		return 0;
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
