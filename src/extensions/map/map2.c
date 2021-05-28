@@ -246,6 +246,10 @@ int map_init(void **priv, void *cfg)
 static int map_exit(void *priv)
 {
 	if (priv) {
+		map_remove_object(priv);
+
+		map_unregister_modules(priv);
+
 		fprintf(stderr, "%s() free priv data\n", __func__);
 		free(priv);
 	}

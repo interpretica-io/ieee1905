@@ -36,5 +36,7 @@ struct map_private {
 
 
 int map_publish_object(void *priv, const char *objname);
+void map_remove_object(void *priv);
+void map_unregister_modules(void *priv);
 
 #endif /* MAP2_I_H */

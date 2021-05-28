@@ -300,3 +300,37 @@ int map_publish_object(void *priv, const char *objname)
 
 	return 0;
 }
+
+void map_unregister_modules(void *priv)
+{
+	struct map_private *p = (struct map_private *)priv;
+	struct registered_map_module *m, *tmp;
+	int ret;
+
+	list_for_each_entry_safe(m, tmp, &p->rmodlist, list) {
+		list_del(&m->list);
+		if (m->notify.id != -1) {
+			ret = ubus_remove_object(p->ctx, &m->notify);
+			if (ret) {
+				fprintf(stderr, "Failed to remove %x; err = %s\n",
+					m->notify.id, ubus_strerror(ret));
+			}
+			m->notify.id = -1;
+			free(m);
+		}
+	}
+}
+
+void map_remove_object(void *priv)
+{
+	struct map_private *p = (struct map_private *)priv;
+
+	if (p && p->ctx) {
+		if (p->obj.id != -1) {
+			ubus_remove_object(p->ctx, &p->obj);
+			free(p->obj.type);
+			free((void *)p->obj.methods);
+			free((void *)p->obj.name);
+		}
+	}
+}
