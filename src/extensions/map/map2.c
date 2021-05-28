@@ -80,7 +80,7 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 		hwaddr_ntoa(frm->aladdr, alstr);
 		blobmsg_add_string(&bb, "origin", alstr);
 		blobmsg_add_string(&bb, "cmdu", frmbuffer);
-		ret = ubus_notify(p->ctx, &m->notify, "i1905.cmdu", bb.head, -1);
+		ret = ubus_notify(p->ctx, &m->notify, IEEE1905_OBJECT".cmdu", bb.head, -1);
 		if (ret)
 			fprintf(stderr, "Failed to notify map clients...\n");
 
@@ -236,7 +236,7 @@ int map_init(void **priv, void *cfg)
 
 	map_init_private(p);
 
-	map_publish_object(p, "i1905.map");
+	map_publish_object(p, IEEE1905_OBJECT_MULTIAP);
 
 	timer_init(&p->t, timer_cb);
 

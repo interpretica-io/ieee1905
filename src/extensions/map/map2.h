@@ -134,6 +134,11 @@
 #define SEARCHED_SERVICE_MULTIAP_CONTROLLER            0x00
 
 
+
+#define IEEE1905_OBJECT_MULTIAP			"ieee1905.map"
+
+
+
 typedef uint8_t macaddr_t[6];
 
 

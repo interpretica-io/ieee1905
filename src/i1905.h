@@ -21,9 +21,10 @@
 
 #define OBJECT_INVALID	((uint32_t)-1)
 
-#define IEEE1905_OBJECT		"i1905"
+#define IEEE1905_OBJECT		"ieee1905"
 #define IEEE1905_OBJECT_EXT	IEEE1905_OBJECT".extension"
 
+#define IEEE1905_PIDFILE	"/var/run/"IEEE1905_OBJECT".pid"
 
 struct i1905_private {
 	struct i1905_config cfg;

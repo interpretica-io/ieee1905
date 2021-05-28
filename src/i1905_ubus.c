@@ -44,8 +44,8 @@
 
 static const char *ubus_object_to_ifname(struct ubus_object *obj)
 {
-	if (strstr(obj->name, "i1905.al."))
-		return obj->name + strlen("i1905.al.");
+	if (strstr(obj->name, IEEE1905_OBJECT".al."))
+		return obj->name + strlen(IEEE1905_OBJECT".al.");
 
 	return NULL;
 }
@@ -1225,7 +1225,7 @@ int i1905_publish_interface_objects(struct i1905_private *p)
 	list_for_each_entry(iface, &p->dm.self.iflist, list) {
 
 		priv = (struct i1905_interface_private *)iface->priv;
-		snprintf(objname, 63, "i1905.al.%s", iface->ifname);
+		snprintf(objname, 63, IEEE1905_OBJECT".al.%s", iface->ifname);
 		add_iface_methods(&priv->obj);
 
 		priv->obj.name = strdup(objname);
@@ -1466,7 +1466,7 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 			continue;
 
 		ifpriv = (struct i1905_interface_private *)iface->priv;
-		snprintf(objname, 63, "i1905.al.%s", iface->ifname);
+		snprintf(objname, 63, IEEE1905_OBJECT".al.%s", iface->ifname);
 		add_iface_methods(&ifpriv->obj);
 		ifpriv->obj.name = strdup(objname);
 		ifpriv->obj_type.name = ifpriv->obj.name;

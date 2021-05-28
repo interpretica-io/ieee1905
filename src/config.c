@@ -118,7 +118,7 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 
 int i1905_config_update_ap(struct i1905_config *cfg, struct i1905_apconfig *ap)
 {
-	return uci_update_section_ap("i1905", ap);
+	return uci_update_section_ap(IEEE1905_CONFFILE, ap);
 }
 
 static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s)

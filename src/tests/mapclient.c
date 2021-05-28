@@ -29,7 +29,7 @@
 
 const char *objname;
 
-#define map_plugin	"i1905.map"
+#define map_plugin	IEEE1905_OBJECT_MULTIAP
 
 struct mapclient_private {
 	struct ubus_context *ctx;

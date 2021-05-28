@@ -14,6 +14,10 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+
+#define IEEE1905_CONFFILE		"ieee1905"
+#define IEEE1905_CONFFILE_PATH		"/etc/config"
+
 struct i1905_extension_config {
 	char name[32];
 	struct list_head ovrrlist;

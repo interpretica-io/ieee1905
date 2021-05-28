@@ -85,11 +85,11 @@ int main(int argc, char **argv)
 {
 	struct i1905_useropts opts = {
 		.ubus_sockpath = NULL,
-		.pidfile = "/var/run/i1905.pid",
+		.pidfile = IEEE1905_PIDFILE,
 		.objname = IEEE1905_OBJECT,
 		.daemonize = false,
-		.conffile = "i1905",
-		.confpath = "/etc/config",
+		.conffile = IEEE1905_CONFFILE,
+		.confpath = IEEE1905_CONFFILE_PATH,
 		.debug_level = 2,
 		.syslogging = false,
 		.logfile = NULL,
@@ -146,7 +146,7 @@ int main(int argc, char **argv)
 
 	ret = i1905_init(&i1905_handle, &opts);
 	if (ret) {
-		fprintf(stderr, "i1905: Failed to init.\n");
+		fprintf(stderr, IEEE1905_OBJECT ": Failed to init.\n");
 		return -1;
 	}
 
