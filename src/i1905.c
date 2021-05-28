@@ -637,7 +637,9 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		      cmdu_put_eom(frm);
 
 		if (ret) {
+			fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 			cmdu_free(frm);
+			fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 			return ret;
 		}
 
@@ -646,7 +648,9 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, frm);
+		fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 		cmdu_free(frm);
+		fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 #endif
 		return 0;
 	}
@@ -717,7 +721,9 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 				cmdu_free(ffrm);
 				goto out;
 			}
+			fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 			cmdu_free(ffrm);
+			fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 		}
 	}
 
@@ -740,7 +746,9 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 
 out:
 	cmdu_free(frmdup);
+	fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 	cmdu_free(frm);
+	fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 	return ret;
 }
 
@@ -805,7 +813,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, frm);
+		fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 		cmdu_free(frm);
+		fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 #endif
 		return 0;
 	}
@@ -853,7 +863,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	}
 out:
 	cmdu_free(frmdup);
+	fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 	cmdu_free(frm);
+	fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 	return ret;
 }
 
@@ -913,7 +925,9 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 				cmdu_enqueue(&priv->rxqueue, rxf);
 #else
 				i1905_process_cmdu(priv, rxf);
+				fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 				cmdu_free(rxf);
+				fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 				ifpriv->rxcmdu = NULL;
 #endif
 			} else {
@@ -927,7 +941,9 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 					cmdu_enqueue(&priv->rxqueue, rxff);
 #else
 					i1905_process_cmdu(priv, rxff);
+					fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 					cmdu_free(rxff);
+					fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 #endif
 				}
 			}
@@ -1077,8 +1093,10 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, rxf);
+		fprintf(stderr, "%s: %d: Before free() lldp\n", __func__, __LINE__);
 		cmdu_free(rxf);
 		ifpriv->rxlldp = NULL;
+		fprintf(stderr, "%s: %d: After free() lldp\n", __func__, __LINE__);
 #endif
 	}
 }
