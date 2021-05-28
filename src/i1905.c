@@ -1092,7 +1092,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		cmdu_enqueue(&priv->rxqueue, rxf);
 		cmdu_queue_signal(&priv->rxqueue);
 #else
-		i1905_process_cmdu(priv, rxf);
+		//i1905_process_cmdu(priv, rxf);	//TODO
 		fprintf(stderr, "%s: %d: Before free() lldp\n", __func__, __LINE__);
 		cmdu_free(rxf);
 		ifpriv->rxlldp = NULL;
