@@ -1,7 +1,0 @@
-sshpass -p '10pD3v' scp $(pwd)/i1905d  root@192.168.1.219:/usr/sbin
-sshpass -p '10pD3v' scp $(pwd)/libi1905.so  root@192.168.1.219:/usr/lib
-sshpass -p '10pD3v' scp $(pwd)/libmidgen.so  root@192.168.1.219:/usr/lib
-sshpass -p '10pD3v' scp $(pwd)/extensions/map/libmaputil.so  root@192.168.1.219:/usr/lib
-sshpass -p '10pD3v' scp $(pwd)/extensions/map/map.so root@192.168.1.219:/usr/lib/ieee1905
-sshpass -p '10pD3v' scp $(pwd)/tests/mapclient1  root@192.168.1.219:
-#sshpass -p '10pD3v' scp $(pwd)/ieee1905.config root@192.168.1.219:/etc/config/i1905
