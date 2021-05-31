@@ -70,7 +70,7 @@ static void neigh_probing_timer_run(atimer_t *t)
 {
 	struct neigh_entry *e = container_of(t, struct neigh_entry, probing_timer);
 
-	fprintf(stderr, "===== Probing entry " MACFMT "===>\n", MAC2STR(e->macaddr));
+	dbg("===== TODO: Probe " MACFMT " ===>\n", MAC2STR(e->macaddr));
 
 	//TODO: arping
 }
@@ -258,7 +258,7 @@ struct neigh_entry *neigh_queue_print(void *nq)
 					 "%s ", ipbuf);
 			}
 			snprintf(buf + strlen(buf), sizeof(buf) - 1, "%s", "\n");
-			dbg("%s", buf);
+			dbg7("%s", buf);
 		}
 	}
 	pthread_mutex_unlock(&q->qlock);

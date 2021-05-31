@@ -147,7 +147,7 @@ struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 
 
 
-	trace("%s: Build TOPOLOGY DISCOVERY\n", __func__);
+	//trace("%s: Build TOPOLOGY DISCOVERY\n", __func__);
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_DISCOVERY, &mid);
 	if (!frm) {
@@ -290,7 +290,6 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	int offset;
 
 
-	trace("%s: Build TOPOLOGY_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, &mid);
 	if (!resp) {
@@ -337,8 +336,8 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	}
 	devinfo->num_interface = i;
 
-	dbg("%s: TOPOLOGY_RESPONSE num-interfaces = %d\n", __func__,
-	    devinfo->num_interface);
+	dbg7("%s: TOPOLOGY_RESPONSE num-interfaces = %d\n", __func__,
+	     devinfo->num_interface);
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
@@ -353,7 +352,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 			int bridx;
 
 
-			dbg("%s: Adding br-tuples\n", __func__);
+			dbg7("%s: Adding br-tuples\n", __func__);
 			t = cmdu_reserve_tlv(resp, 128);
 			if (!t) {
 				cmdu_free(resp);
@@ -401,8 +400,8 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	list_for_each_entry(lif, &self->iflist, list) {
 		int rem = 256;
 
-		dbg("%s: Adding non-1905nbr for iface %s (" MACFMT ")\n", __func__,
-		    lif->ifname, MAC2STR(lif->macaddr));
+		dbg7("%s: Adding non-1905nbr for iface %s (" MACFMT ")\n", __func__,
+		     lif->ifname, MAC2STR(lif->macaddr));
 
 		t = cmdu_reserve_tlv(resp, rem);
 		if (!t) {
@@ -440,8 +439,8 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	list_for_each_entry(lif, &self->iflist, list) {
 		int rem = 256;
 
-		dbg("%s: Adding 1905nbr for iface %s (" MACFMT ")\n", __func__,
-		    lif->ifname, MAC2STR(lif->macaddr));
+		dbg7("%s: Adding 1905nbr for iface %s (" MACFMT ")\n", __func__,
+		     lif->ifname, MAC2STR(lif->macaddr));
 
 		t = cmdu_reserve_tlv(resp, rem);
 		if (!t) {
@@ -516,7 +515,7 @@ struct cmdu_buff *i1905_build_link_metric_query(struct i1905_interface *iface)
 	int ret = 0;
 
 
-	trace("%s: Build LINK_METRIC_QUERY\n", __func__);
+	//trace("%s: Build LINK_METRIC_QUERY\n", __func__);
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_QUERY, &mid);
 	if (!frm) {
@@ -610,7 +609,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 
 
 
-	trace("%s: Build LINK_METRIC_RESPONSE\n", __func__);
+	//trace("%s: Build LINK_METRIC_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_RESPONSE, &mid);
 	if (!resp) {
@@ -810,7 +809,7 @@ struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *ifac
 	int ret = 0;
 
 
-	fprintf(stderr, "%s: Build TOPOLOGY_NOTIFICATION\n", __func__);
+	//trace("%s: Build TOPOLOGY_NOTIFICATION\n", __func__);
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_NOTIFICATION, &mid);
 	if (!frm) {
@@ -891,7 +890,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_search(struct i1905_interface *iface
 
 
 
-	trace("%s: Build AP_AUTOCONFIG_SEARCH\n", __func__);
+	//trace("%s: Build AP_AUTOCONFIG_SEARCH\n", __func__);
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		err("Invalid band %u in ap-autoconfig\n", freqband);
@@ -1018,7 +1017,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_renew(struct i1905_interface *iface,
 
 
 
-	trace("%s: Build AP_AUTOCONFIG_RENEW\n", __func__);
+	//trace("%s: Build AP_AUTOCONFIG_RENEW\n", __func__);
 
 	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		err("Invalid band %u in ap-autoconf renew\n", freqband);
@@ -1144,7 +1143,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_response(struct i1905_interface *ifa
 	int ret;
 
 
-	trace("%s: Build AP_AUTOCONFIG_RESPONSE\n", __func__);
+	//trace("%s: Build AP_AUTOCONFIG_RESPONSE\n", __func__);
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, &mid);
 	if (!resp) {

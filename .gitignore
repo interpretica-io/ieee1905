@@ -17,6 +17,7 @@ ieee1905d
 *.log
 *.so
 *.xml
+src/xcp
 .DS_Store
 src/tests/mapclient1
 src/tests/mapclient2

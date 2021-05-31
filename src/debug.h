@@ -36,6 +36,8 @@ void log_message(int level, const char *fmt, ...);
 #define dbg(fmt, ...)         log_message(3, nocl fmt nocl, ## __VA_ARGS__)
 #define trace(fmt, ...)       log_message(4, fmt, ## __VA_ARGS__)
 #define loud(fmt, ...)        log_message(5, fmt, ## __VA_ARGS__)
+#define dbg6(fmt, ...)        log_message(6, nocl fmt nocl, ## __VA_ARGS__)
+#define dbg7(fmt, ...)        log_message(7, nocl fmt nocl, ## __VA_ARGS__)
 #else
 
 #define logrec(...)	log_message(-1, __VA_ARGS__)
@@ -46,6 +48,8 @@ void log_message(int level, const char *fmt, ...);
 #define trace(...)	log_message(4, __VA_ARGS__)
 #define trace_cmd(...)	log_message(4, __VA_ARGS__)
 #define loud(...)	log_message(5, __VA_ARGS__)
+#define dbg6(fmt, ...)  log_message(6, __VA_ARGS__)
+#define dbg7(fmt, ...)  log_message(7, __VA_ARGS__)
 #endif /* DEBUG_COLOR */
 
 #endif /* DEBUG_H */
