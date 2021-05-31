@@ -135,6 +135,14 @@ char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port);
 struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 						  const char *ifname);
 
+
+struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
+					      const char *ifname);
+void i1905_teardown_interface(struct i1905_private *priv, const char *ifname);
+
+int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *iface);
+
+
 int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *dst, uint8_t *src, uint16_t type,
 		  uint16_t *mid, uint8_t *data, int datalen,

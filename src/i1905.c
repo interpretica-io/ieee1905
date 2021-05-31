@@ -15,6 +15,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <errno.h>
 
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -234,6 +235,53 @@ int i1905_cmdu_rxq_handler(void *data)
 }
 #endif
 
+static void i1905_set_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
+{
+	char cmd[512] = {0};
+	const char *fmt =
+		"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP";
+
+
+	/* bypass bridge flow for 1905 unicast to interface */
+	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr));
+	dbg("%s", cmd);
+	system(cmd);
+
+	/* bypass bridge flow for CMDUs to our AL-address */
+	memset(cmd, 0, sizeof(cmd));
+	snprintf(cmd, 511, fmt, MAC2STR(aladdr));
+	dbg("%s", cmd);
+	system(cmd);
+
+	/* bypass bridge flow for 1905 multicast CMDUs */
+	memset(cmd, 0, sizeof(cmd));
+	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905));
+	dbg("%s", cmd);
+	system(cmd);
+}
+
+static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
+{
+	char cmd[512] = {0};
+	const char *fmt =
+		"ebtables -t broute -D BROUTING " MACFMT " -p 0x893a -j DROP";
+
+
+	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr));
+	dbg("%s", cmd);
+	system(cmd);
+
+	memset(cmd, 0, sizeof(cmd));
+	snprintf(cmd, 511, fmt, MAC2STR(aladdr));
+	dbg("%s", cmd);
+	system(cmd);
+
+	memset(cmd, 0, sizeof(cmd));
+	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905));
+	dbg("%s", cmd);
+	system(cmd);
+}
+
 static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 						     const char *ifname,
 						     int sizeof_ifpriv)
@@ -247,6 +295,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 	snprintf(n->ifname, 16, "%s", ifname);
 	n->ifindex = if_nametoindex(ifname);
+	dbg("%s: %s: ifindex = %d\n", __func__, n->ifname, n->ifindex);
 	if_gethwaddr(ifname, n->macaddr);
 	if_getflags(ifname, &n->ifstatus);
 	if_getmediatype(ifname, &mtype);		//TODO: move to init
@@ -386,6 +435,9 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		    (wifi->role == IEEE80211_ROLE_STA && !hwaddr_is_zero(wifi->bssid)))
 			n->authenticated = true;
 
+		fprintf(stderr, "%s: %s is %sauthenticated\n", __func__, ifname,
+			n->authenticated ? "": "not-");
+
 		if (wifi->role == IEEE80211_ROLE_AP) {
 			if (IS_MEDIA_WIFI_2GHZ(n->media) &&
 			    i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ)) {
@@ -422,6 +474,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 	//INIT_LIST_HEAD(&n->iflinklist);	/* list of 1905 nbr devices */
 
 	n->priv = (void *)(n + 1);
+	dbg("%s: ifpriv = %p\n", __func__, n->priv);
 
 	return n;
 }
@@ -501,7 +554,7 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 
 	eh = (struct ether_header *)frm->head;
 	frm->len = frm->datalen + sizeof(struct ether_header) + sizeof(struct cmdu_header);
-	if (hwaddr_is_zero(src))
+	if (hwaddr_is_zero(src) || IS_MEDIA_WIFI(iface->media))
 		memcpy(eh->ether_shost, iface->macaddr, 6);
 	else
 		memcpy(eh->ether_shost, src, 6);
@@ -522,7 +575,8 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 	ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
 	if (ret < 0) {
-		dbg("%s: failed to send!!!!!!!\n", __func__);
+		dbg("%s: %s (%d) failed to send!!! (err = %d, %s)\n", __func__,
+		    iface->ifname, iface->ifindex, errno, strerror(errno));
 		return -1;
 	}
 
@@ -590,8 +644,8 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 		ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0,
 			     (struct sockaddr*)&sa, sizeof(struct sockaddr_ll));
 		if (ret < 0) {
-			dbg("Error sending relay mcast through '%s'\n",
-			    ifs->ifname);
+			dbg("Error sending relay mcast through '%s' (err = %d, %s)\n",
+			    ifs->ifname, errno, strerror(errno));
 		}
 	}
 
@@ -637,9 +691,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		      cmdu_put_eom(frm);
 
 		if (ret) {
-			fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 			cmdu_free(frm);
-			fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 			return ret;
 		}
 
@@ -648,9 +700,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, frm);
-		fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 		cmdu_free(frm);
-		fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 #endif
 		return 0;
 	}
@@ -721,9 +771,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 				cmdu_free(ffrm);
 				goto out;
 			}
-			fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 			cmdu_free(ffrm);
-			fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 		}
 	}
 
@@ -746,9 +794,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 
 out:
 	cmdu_free(frmdup);
-	fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 	cmdu_free(frm);
-	fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 	return ret;
 }
 
@@ -815,9 +861,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		i1905_process_cmdu(priv, frm);
-		fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 		cmdu_free(frm);
-		fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 #endif
 		return 0;
 	}
@@ -846,8 +890,8 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		goto out;
 	}
 
-	err("TX CMDU\n");
 //out_enqueue:
+	err("TX CMDU %s (%d)\n", iface->ifname, iface->ifindex);
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
@@ -865,9 +909,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	}
 out:
 	cmdu_free(frmdup);
-	fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 	cmdu_free(frm);
-	fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 	return ret;
 }
 
@@ -898,7 +940,9 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_1905, rxf->head, 1518,
 			       0, NULL, NULL);
 		if (res == -1) {
-			//fprintf(stderr, "1905 recv error\n");
+			if (errno == EAGAIN || errno == EWOULDBLOCK)
+				return;
+
 			break;
 		}
 
@@ -927,9 +971,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 				cmdu_enqueue(&priv->rxqueue, rxf);
 #else
 				i1905_process_cmdu(priv, rxf);
-				fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 				cmdu_free(rxf);
-				fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 				ifpriv->rxcmdu = NULL;
 #endif
 			} else {
@@ -943,9 +985,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 					cmdu_enqueue(&priv->rxqueue, rxff);
 #else
 					i1905_process_cmdu(priv, rxff);
-					fprintf(stderr, "%s: %d: Before free()\n", __func__, __LINE__);
 					cmdu_free(rxff);
-					fprintf(stderr, "%s: %d: After free()\n", __func__, __LINE__);
 #endif
 				}
 			}
@@ -953,6 +993,14 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			cmdu_queue_signal(&priv->rxqueue);
 #endif
 		}
+	}
+
+
+	dbg("%s: 1905 recv error (err = %d, %s)\n", iface->ifname, errno, strerror(errno));
+	if (!ifpriv->uloop_1905.registered) {
+		dbg("%s: uloop re-registering...\n", iface->ifname);
+		uloop_fd_delete(&ifpriv->uloop_1905);
+		uloop_fd_add(&ifpriv->uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
 	}
 }
 
@@ -1072,7 +1120,9 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
-			//fprintf(stderr, "lldp recv error\n");
+			if (errno == EAGAIN || errno == EWOULDBLOCK)
+				return;
+
 			break;
 		}
 
@@ -1095,11 +1145,16 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		cmdu_queue_signal(&priv->rxqueue);
 #else
 		//i1905_process_cmdu(priv, rxf);	//TODO
-		fprintf(stderr, "%s: %d: Before free() lldp\n", __func__, __LINE__);
 		cmdu_free(rxf);
 		ifpriv->rxlldp = NULL;
-		fprintf(stderr, "%s: %d: After free() lldp\n", __func__, __LINE__);
 #endif
+	}
+
+	dbg("%s: lldp recv error (err = %d, %s)\n", iface->ifname, errno, strerror(errno));
+	if (!ifpriv->uloop_lldp.registered) {
+		dbg("%s: ULOOP re-registering...\n", iface->ifname);
+		uloop_fd_delete(&ifpriv->uloop_lldp);
+		uloop_fd_add(&ifpriv->uloop_lldp, ULOOP_READ | ULOOP_EDGE_TRIGGER);
 	}
 }
 
@@ -1110,7 +1165,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	struct sockaddr_ll sa;
 	struct packet_mreq mr;
 	int reuse = 1;
-	//int flags;
+	int flags;
 	int ret;
 	int sk;
 
@@ -1121,7 +1176,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 		return -1;
 	}
 
-#if 0
+#if 1
 	flags = fcntl(sk, F_GETFL, 0);
 	if (flags != -1) {
 		fcntl(sk, F_SETFL, flags | O_NONBLOCK);
@@ -1381,6 +1436,56 @@ char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port)
 	return NULL;
 }
 
+void i1905_teardown_interface(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_interface *iface;
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (iface) {
+		i1905_free_interface(priv, iface, i1905_free_interface_priv);
+	}
+}
+
+struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
+					      const char *ifname)
+{
+	struct i1905_interface *iface;
+	char cmd[512] = {0};
+	int br_ifindex = 0;
+	int ret = 0;
+
+
+	iface = i1905_alloc_interface(priv, ifname,
+				      sizeof(struct i1905_interface_private));
+
+	if (!iface)
+		return NULL;
+
+	ret = i1905_init_interface(priv, iface, i1905_setup_interface_priv);
+	if (ret) {
+		fprintf(stderr, "ERROR init interface %s\n", ifname);
+		//TODO: free
+		return NULL;
+	}
+
+	list_add_tail(&iface->list, &priv->dm.self.iflist);
+	priv->dm.self.num_interface++;
+
+	br_ifindex = if_isbridge_interface(ifname);
+	if (br_ifindex > 0) {
+		iface->is_brif = true;
+		iface->brport = if_brportnum(ifname);
+		iface->br_ifindex = br_ifindex;
+		fprintf(stderr, "%s: allow cmdus to %s through bridge\n",
+			__func__, ifname);
+
+		i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
+		i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
+	}
+
+	return iface;
+}
+
 static int i1905_init_interfaces(struct i1905_private *p)
 {
 	struct i1905_config *cfg = &p->cfg;
@@ -1516,38 +1621,82 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 			return 0;
 		}
 
-		iface = i1905_alloc_interface(priv, ifname,
-					      sizeof(struct i1905_interface_private));
-
+		iface = i1905_setup_interface(priv, ifname);
 		if (!iface)
 			return -1;
 
-		ret = i1905_init_interface(priv, iface, i1905_setup_interface_priv);
-		if (ret)
-			fprintf(stderr, "ERROR init interface %s\n", ifname);
-
-		iface->is_brif = is_brif;
-		iface->brport = if_brportnum(ifname);
-		iface->br_ifindex = br_ifindex;
-
-		list_add_tail(&iface->list, &priv->dm.self.iflist);
-		priv->dm.self.num_interface++;
-
-		fprintf(stderr, "bypass bridge flow for unicast CMDUs to " MACFMT "\n",
-		     MAC2STR(iface->macaddr));
-		snprintf(cmd, 511,
-			"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
-			MAC2STR(iface->macaddr));
-		system(cmd);
-
 		i1905_publish_interface_object(priv, ifname);
-		return 0;
 	} else {
-		fprintf(stderr, "TODO WHY HERE !!!!!!: %s iflink %s\n",
-			ifname, dellink ? "DELLINK" : "NEWLINK");
+		int ifindex;
+		uint8_t macaddr[6] = {0};
+
+		ifindex = if_nametoindex(ifname);
+		if (!ifindex)
+			return 0;
+
+		ret = if_gethwaddr(iface->ifname, macaddr);
+		if (ret || hwaddr_is_zero(macaddr))
+			return -1;
+
+		if (!hwaddr_equal(iface->macaddr, macaddr)) {
+			dbg("%s: %s updating macaddr\n", __func__, iface->ifname);
+
+			i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
+			memcpy(iface->macaddr, macaddr, 6);
+			i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
+		}
+
+		if (ifindex != iface->ifindex) {
+			dbg("%s: ifpriv = %p  ifindex mismatch, rebinding\n",
+			    __func__, iface->priv);
+
+			ret = i1905_rebind_interface(priv, iface);
+			if (ret) {
+				err("%s: %s failed to rebind\n", __func__, iface->ifname);
+				return -1;
+			}
+
+			i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
+			iface->ifindex = ifindex;
+			i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
+		}
+
+		/*
+		//i1905_remove_interface_object(priv, ifname);
+		i1905_teardown_interface(priv, ifname);
+
+		iface = i1905_setup_interface(priv, ifname);
+		if (!iface) {
+			fprintf(stderr, "%s: %s Failed setup\n", __func__, ifname);
+			return 0;
+		}
+
+		//i1905_publish_interface_object(priv, ifname);
+		*/
 	}
 
 	return 0;
+}
+
+int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *iface)
+{
+	int ret;
+
+
+	if (!priv || !iface || !iface->priv) {
+		err("%s: rebind error\n", __func__);
+		return -1;
+	}
+
+	i1905_free_interface_socket_1905(iface, iface->priv);
+	i1905_free_interface_socket_lldp(iface, iface->priv);
+
+	ret = i1905_init_interface_socket_1905(iface, iface->priv);
+	ret |= i1905_init_interface_socket_lldp(iface, iface->priv);
+	if (ret)
+		err("%s: Failed to rebind\n", __func__);
+
+	return ret;
 }
 
 static void i1905_periodic_refresh_self(atimer_t *t)
