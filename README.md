@@ -80,11 +80,11 @@ ap       | - | - | - | - | - |
 
 ### UBUS Objects and APIs
 
-The 1905 daemon publishes the `i1905` object over UBUS.
+The 1905 daemon publishes the `ieee1905` object over UBUS.
 
 ````bash
-root@iopsys:~# ubus -v list i1905
-'i1905' @c7d13812
+root@iopsys:~# ubus -v list ieee1905
+'ieee1905' @c7d13812
         "start":{}
         "stop":{}
         "status":{}
@@ -100,48 +100,48 @@ Per-interface UBUS objects corresponding to the 1905 AL interfaces are also
 created -
 
 ````bash
-root@iopsys:~# ubus -v list i1905.al.*
-'i1905.al.eth1' @eb801e37
+root@iopsys:~# ubus -v list ieee1905.al.*
+'ieee1905.al.eth1' @eb801e37
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'i1905.al.eth2' @766bd2ee
+'ieee1905.al.eth2' @766bd2ee
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'i1905.al.eth3' @6892e392
+'ieee1905.al.eth3' @6892e392
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'i1905.al.eth4' @2024760d
+'ieee1905.al.eth4' @2024760d
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'i1905.al.wl0' @5126b855
+'ieee1905.al.wl0' @5126b855
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'i1905.al.wl0.1' @f7195877
+'ieee1905.al.wl0.1' @f7195877
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'i1905.al.wl1' @1f88e67b
+'ieee1905.al.wl1' @1f88e67b
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'i1905.al.wl1.1' @b06dcc91
+'ieee1905.al.wl1.1' @b06dcc91
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
 ````
 
-When the 1905 stack is built with extension support enabled, then the following `i1905.extension`
+When the 1905 stack is built with extension support enabled, then the following `ieee1905.extension`
 object is created. This extension object provides methods through which extension plugins can
 dynamically load, unload, and start or stop.
 
 ````bash
-root@iopsys:~# ubus -v list i1905.extension
-'i1905.extension' @d3d28211
+root@iopsys:~# ubus -v list ieee1905.extension
+'ieee1905.extension' @d3d28211
         "load":{"name":"String"}
         "unload":{"name":"String"}
         "start":{"name":"String"}
@@ -151,17 +151,17 @@ root@iopsys:~# ubus -v list i1905.extension
 
 **Multi-AP Plugin**
 
-After the Multi-AP plugin (**map.so**) is loaded through `i1905.extension`'s **load**
-ubus method, another UBUS object corresponding to the MAP plugin `i1905.map` is
+After the Multi-AP plugin (**map.so**) is loaded through `ieee1905.extension`'s **load**
+ubus method, another UBUS object corresponding to the MAP plugin `ieee1905.map` is
 published.
 
 ````bash
-root@iopsys:~# ubus -v list i1905.map
-'i1905.map' @1cd3d8ae
+root@iopsys:~# ubus -v list ieee1905.map
+'ieee1905.map' @1cd3d8ae
         "register":{"module":"String","data":"String"}
 ````
 
-Through the `i1905.map` object's **register** method, Multi-AP client applications
+Through the `ieee1905.map` object's **register** method, Multi-AP client applications
 viz. mapagent, mapcontroller, wfadatad etc. can register themselves and be able
 to receive, process and transmit EasyMesh Multi-AP CMDUs.
 
