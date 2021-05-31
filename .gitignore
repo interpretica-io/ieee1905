@@ -7,7 +7,7 @@
 ipkg-*
 *.o
 tags
-i1905d
+ieee1905d
 .configured_*
 .pkgdir
 *.html

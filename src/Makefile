@@ -1,4 +1,4 @@
-EXECS = i1905d
+EXECS = ieee1905d
 CFLAGS+=-I. -D_GNU_SOURCE
 CFLAGS+= -g -Wall
 CFLAGS += -I/usr/include/libnl3
@@ -47,16 +47,16 @@ LIBS += -rdynamic -ldl
 
 .PHONY: all clean tests
 
-all: libmidgen.so i1905d libi1905.so extmods tests
+all: libmidgen.so ieee1905d libieee1905.so extmods tests
 
 %.o: %.c
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
 
-i1905d: $(OBJS)
+ieee1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBS) -lmidgen
 
-libi1905.so: $(LIBOBJS)
-	$(CC) -shared -Wl,-soname,libi1905.so $^ -o $@ $(LIBS) -L. -lmidgen
+libieee1905.so: $(LIBOBJS)
+	$(CC) -shared -Wl,-soname,libieee1905.so $^ -o $@ $(LIBS) -L. -lmidgen
 
 libmidgen.so: midgen.o
 	$(CC) -shared -Wl,-soname,libmidgen.so $^ -o $@ -pthread -lrt
