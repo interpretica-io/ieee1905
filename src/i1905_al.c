@@ -36,6 +36,7 @@
 #include <easy/easy.h>
 #include <wifi.h>
 
+#include "debug.h"
 #include "worker.h"
 #include "bufutil.h"
 #include "util.h"
@@ -81,11 +82,32 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	enum if_mediatype mtype;
 	int num = 32;
 	int ret;
+	int ifindex;
+
 
 
 	if (!iface)
 		return -1;
 
+
+	ifindex = if_nametoindex(iface->ifname);
+	if (!ifindex) {
+		err("%s: %s not found\n", __func__, iface->ifname);
+		return -1;
+	}
+
+	if_getflags(iface->ifname, &iface->ifstatus);
+	if (!(iface->ifstatus & IFF_UP)) {
+		err("%s: %s not up\n", __func__, iface->ifname);
+		return 0;
+	}
+
+	if (ifindex != iface->ifindex) {
+		err("%s: %s ifindex mismatch (old = %d, new = %d) rebinding\n",
+			__func__, iface->ifname, iface->ifindex, ifindex);
+
+		i1905_rebind_interface(p, iface->priv);
+	}
 
 	ret = if_isbridge_interface(iface->ifname);
 	if (ret > 0)
@@ -93,8 +115,6 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	else
 		iface->is_brif = false;
 
-
-	if_getflags(iface->ifname, &iface->ifstatus);
 
 	ret = if_getaddrs(iface->ifname, ips, &num);
 	if (!ret) {
@@ -258,10 +278,20 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 int i1905_dm_refresh_self(struct i1905_private *p)
 {
-	struct i1905_interface *iface;
+	struct i1905_interface *iface, *tmp;
+	int ifindex;
 
 
-	list_for_each_entry(iface, &p->dm.self.iflist, list) {
+	list_for_each_entry_safe(iface, tmp, &p->dm.self.iflist, list) {
+		ifindex = if_nametoindex(iface->ifname);
+		if (!ifindex) {
+			list_del(&iface->list);
+			err("%s: %s vanished! Removing....\n", __func__, iface->ifname);
+			i1905_remove_interface_object(p, iface->ifname);
+			i1905_teardown_interface(p, iface->ifname);
+			continue;
+		}
+
 		i1905_dm_update_interface_self(p, iface);
 	}
 
