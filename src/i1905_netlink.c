@@ -167,7 +167,7 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 	for (i = 0; i < num; i++) {
 		struct neigh_entry *t;
 
-		dbg("FDB[%d] : " MACFMT "  port = %hu\n", i,
+		dbg7("FDB[%d] : " MACFMT "  port = %hu\n", i,
 		    MAC2STR(fdbs[i].macaddr), fdbs[i].port);
 
 		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
@@ -327,11 +327,10 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	uint8_t macaddr[6] = {0};
 	char ifname[16] = {0};
 	int br_ifindex = 0;
-	//int down = 0;
 
 
 
-	fprintf(stderr, "%s() ------------->\n", __func__);
+	trace("%s: ------------->\n", __func__);
 
 	if (!nlmsg_valid_hdr(hdr, sizeof(*ifi)))
 		return NL_SKIP;
@@ -344,60 +343,89 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
 
 
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (iface)
+		iface->ifstatus = ifi->ifi_flags;
 
-	if (!(ifi->ifi_flags & IFF_UP)) {
-		fprintf(stderr, "interface link down\n");
-		//down = 1;
+	if (if_isbridge(ifname)) {
+		dbg("%s: %s: %s (ifindex = %d) bridge\n", __func__,
+		    add ? "NEWLINK" : "DELLINK", ifname, ifi->ifi_index);
+
+		if (i1905_lookup_interface_in_config(priv, ifname)) {
+			struct i1905_interface *ifs;
+
+
+			dbg("%s: link changed! invalidate member ports\n",
+			    ifname);
+
+			list_for_each_entry(ifs, &priv->dm.self.iflist, list) {
+				if (ifs->br_ifindex == ifi->ifi_index) {
+					fprintf(stderr, "TODO: handle br link change!\n");
+					//ifs->invalid = true;
+				}
+			}
+		}
+
+		return NL_OK;
 	}
 
+	if (!(ifi->ifi_flags & IFF_UP)) {
+		dbg("%s: %s is down. skip..\n", __func__, ifname);
+		return NL_OK;
+	}
+
+
 	br_ifindex = if_isbridge_interface(ifname);
-	if (br_ifindex < 0)
+	if (br_ifindex < 0) {
+		dbg("%s: %s error getting br_ifindex\n", __func__, ifname);
 		return NL_SKIP;
+	}
 
-	iface = i1905_ifname_to_interface(priv, ifname);
-
-	fprintf(stderr, "%s : family = %d,  ifname: %s (ifindex = %d, master = %d)  macaddr = " MACFMT "\n",
-	    add ? "NEWLINK" : "DELLINK", ifi->ifi_family, ifname, ifi->ifi_index, br_ifindex,
+	dbg("%s: %s : family = %d,  ifname: %s (ifindex = %d, master = %d)  macaddr = " MACFMT "\n",
+	    __func__, add ? "NEWLINK" : "DELLINK", ifi->ifi_family, ifname, ifi->ifi_index, br_ifindex,
 	    MAC2STR(macaddr));
 
-	if (br_ifindex > 0 && iface) {
-		if (iface->invalid) {
-			fprintf(stderr, "Set interface '%s' to valid\n", ifname);
-			iface->invalid = false;
-			i1905_publish_interface_object(priv, ifname);
-		}
+
+	if (add && br_ifindex > 0 && iface && ifi->ifi_family == AF_BRIDGE) {
+		i1905_handle_iflink_change(priv, ifname, true, br_ifindex, false);
+		trace("%s: %s <----------\n", __func__, ifname);
+
 		return NL_OK;
 	}
 
 	/* for delif bridged interface, br_ifindex = 0 */
 	if (br_ifindex == 0) {
-
 		if (iface) {
 			if (!add && ifi->ifi_family == AF_BRIDGE) {
 				char ifmaster[16] = {0};
 
 				if_indextoname(iface->br_ifindex, ifmaster);
-				fprintf(stderr, "%s removed from bridge %s ! XXXXXXXXXXXXXXXXXXXXXXXXX\n", ifname, ifmaster);
-			}
+				dbg("%s removed from bridge %s\n", ifname, ifmaster);
 
-			if (!add && !iface->invalid) {
-				fprintf(stderr, "Set interface '%s' to invalid\n", ifname);
-				iface->invalid = true;
-				i1905_remove_interface_object(priv, ifname);
+				if (!iface->invalid) {
+					fprintf(stderr, "Set interface '%s' to INVALID\n", ifname);
+					iface->invalid = true;
+					i1905_remove_interface_object(priv, ifname);
+				}
 			}
 
 			return NL_OK;
 		}
 
+		dbg("%s: %d: %s\n", __func__, __LINE__, ifname);
 		if (!i1905_lookup_interface_in_config(priv, ifname)) {
-			fprintf(stderr, "%s Unknown. Don't care non-1905 interface\n", ifname);
+			dbg("%s not known from config. Skipping...\n", ifname);
 			return NL_OK;
 		}
 
+		dbg("%s: %s  TODO non-bridged interface!\n", __func__, ifname);
 		/* handle for non-bridged 1905 interface */
 		i1905_handle_iflink_change(priv, ifname, false, -1, !add);
 		return NL_OK;
 	}
+
+	if (!add)
+		return NL_OK;
 
 
 	/* for addif bridged interface that is not known to us yet, check if
@@ -407,6 +435,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		if (f->is_bridge && if_isbridge(f->ifname) &&
 		    if_nametoindex(f->ifname) == br_ifindex) {
 
+			dbg("%s: Preparing  %s ...\n", __func__, ifname);
 			i1905_handle_iflink_change(priv, ifname, true,
 						   br_ifindex, !add);
 			return NL_OK;
