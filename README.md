@@ -1,23 +1,23 @@
-# i1905d
+# ieee1905d
 
-[i1905d] (https://dev.iopsys.eu/iopsys/prj-unish)
+[ieee1905d] (https://dev.iopsys.eu/iopsys/ieee1905.git)
 
 ## Introduction
 
-This package implements the IEEE-1905.
+This package implements the IEEE Std 1905.1.
 
 It provides the following software components -
 
-- `libi1905.so` (shared library for 1905 TLVs and CMDU generation functions)
+- `libieee1905.so` (shared library for 1905 TLVs and CMDU generation functions)
 - `libmidgen.so` (shared library for generating message-ids for 1905 CMDUs)
-- `i1905d` (daemon implementing the 1905 stack)
+- `ieee1905d` (daemon implementing the 1905 stack)
 
 
 Additionally, the package also provides the following 1905 extension plugins -
 - `map.so` (shared library for Multi-AP Easymesh R2)
 
 
-## i1905d command line options
+## ieee1905d command line options
 
 ````bash
    -h               usage
@@ -93,7 +93,7 @@ root@iopsys:~# ubus -v list ieee1905
         "apconfig":{"ifname":"String","band":"Integer","action":"String"}
         "refresh":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-        "buildcmdu":{"type":"Integer","ifname":"String"}
+	"buildcmdu":{"type":"Integer","ifname":"String","args":"Array"}
 ````
 
 Per-interface UBUS objects corresponding to the 1905 AL interfaces are also
@@ -152,7 +152,7 @@ root@iopsys:~# ubus -v list ieee1905.extension
 **Multi-AP Plugin**
 
 After the Multi-AP plugin (**map.so**) is loaded through `ieee1905.extension`'s **load**
-ubus method, another UBUS object corresponding to the MAP plugin `ieee1905.map` is
+ubus method, a new UBUS object corresponding to the MAP plugin `ieee1905.map` is
 published.
 
 ````bash
@@ -196,7 +196,7 @@ Files within the `src` directory -
 
 *i1905_ubus.c* - UBUS objects and methods are implemented in this file.
 
-*main.c* - includes the main() entry point for the i1905d daemon.
+*main.c* - includes the main() entry point for the ieee1905d daemon.
 
 *cryptutil.c,h* - defines and implements cryptographic functions needed by IEEE-1905.
 
@@ -210,7 +210,7 @@ Files within the `src` directory -
 util.c,h
 timer.c,h
 timer_impl.h
-worker.c,h* - these files implement utility and helper functions used by the i1905d daemon.
+worker.c,h* - these files implement utility and helper functions used by the ieee1905d daemon.
 
 *cmdu_ackq.c,h* - implements timer-queue for transmit CMDUs awaiting either some response or acknowledgement.
 
@@ -235,7 +235,7 @@ tests/mapclient2.c* - example client applications showing how the MAP plugin ext
 
 ## Dependencies ##
 
-To successfully build i1905d, the following libraries are needed:
+To successfully build ieee1905d, the following libraries are needed:
 
 | Dependency  		| Link                                       						| License        |
 | -----------------	| ----------------------------------------------------------------			| -------------- |
