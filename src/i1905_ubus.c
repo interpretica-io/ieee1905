@@ -953,6 +953,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		struct i1905_neighbor_interface *nif;
 		bool sent = false;
 
+		ret = -1;
 
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {
 			list_for_each_entry(nif, &iface->nbriflist, list) {
