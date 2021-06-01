@@ -322,6 +322,30 @@ struct cmdu_buff *cmdu_clone(struct cmdu_buff *frm)
 	return f;
 }
 
+struct cmdu_buff *cmdu_realloc(struct cmdu_buff *c, size_t size)
+{
+	struct cmdu_buff *f;
+	ptrdiff_t origsize;
+	uint8_t *n;
+
+
+	if (!c)
+		return NULL;
+
+	origsize = (c->end - (uint8_t *)c);
+	if (size < origsize)
+		return c;
+
+	n = realloc((uint8_t *)c, size);
+	if (!n)
+		return NULL;
+
+	f = (struct cmdu_buff *)n;
+	f->end = f->head + size;
+
+	return f;
+}
+
 int cmdu_copy_tlvs(struct cmdu_buff *c, struct tlv *tv[], int tv_arrsize)
 {
 	uint16_t tlvslen = 0;

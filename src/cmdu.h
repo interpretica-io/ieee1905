@@ -199,6 +199,10 @@ struct cmdu_buff *cmdu_alloc_custom(uint16_t type, uint16_t *mid,
 				    char *ifname, uint8_t *origin,
 				    uint8_t *tlvs, uint32_t tlvslen);
 
+
+struct cmdu_buff *cmdu_realloc(struct cmdu_buff *c, size_t size);
+
+
 /** Free CMDU allocated through cmdu_alloc*() functions */
 void cmdu_free(struct cmdu_buff *c);
 
