@@ -1438,10 +1438,14 @@ char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port)
 
 void i1905_teardown_interface(struct i1905_private *priv, const char *ifname)
 {
+	struct i1905_selfdevice *self = &priv->dm.self;
 	struct i1905_interface *iface;
+
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (iface) {
+		list_del(&iface->list);
+		self->num_interface--;
 		i1905_free_interface(priv, iface, i1905_free_interface_priv);
 	}
 }
@@ -1650,6 +1654,8 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 			dbg("%s: ifpriv = %p  ifindex mismatch, rebinding\n",
 			    __func__, iface->priv);
 
+			i1905_remove_interface_object(priv, ifname);
+
 			ret = i1905_rebind_interface(priv, iface);
 			if (ret) {
 				err("%s: %s failed to rebind\n", __func__, iface->ifname);
@@ -1659,6 +1665,8 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 			i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
 			iface->ifindex = ifindex;
 			i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
+
+			i1905_publish_interface_object(priv, ifname);
 		}
 
 		/*

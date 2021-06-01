@@ -402,11 +402,8 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 				if_indextoname(iface->br_ifindex, ifmaster);
 				dbg("%s removed from bridge %s\n", ifname, ifmaster);
 
-				if (!iface->invalid) {
-					fprintf(stderr, "Set interface '%s' to INVALID\n", ifname);
-					iface->invalid = true;
-					i1905_remove_interface_object(priv, ifname);
-				}
+				i1905_remove_interface_object(priv, ifname);
+				i1905_teardown_interface(priv, ifname);
 			}
 
 			return NL_OK;
