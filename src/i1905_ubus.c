@@ -251,7 +251,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 				blobmsg_add_string(bb, "genphy_url", "TODO");
 			}
 
-			tt = blobmsg_open_table(bb, "");
+			tt = blobmsg_open_table(bb, "metric");
 			blobmsg_add_u8(bb, "has_bridge",
 				       link->metric.br_present ? true : false);
 
