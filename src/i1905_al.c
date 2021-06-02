@@ -50,6 +50,22 @@
 
 #include "1905_tlvs.h"
 
+uint8_t wifi_rssi_to_rcpi(int rssi)
+{
+	if (!rssi)
+		return 255;
+
+	if (rssi < -110)
+		return 0;
+
+	if (rssi > 0)
+		return 220;
+
+	return (rssi + 110) * 2;
+}
+
+
+
 #if 0
 static struct i1905_ipv4 *alloc_ipv4(void)
 {
@@ -71,6 +87,64 @@ static struct i1905_ipv6 *alloc_ipv6(void)
 
 int i1905_get_link_info(struct i1905_interface *iface, uint8_t *peer_macaddr)
 {
+
+	return 0;
+}
+
+int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
+					  struct i1905_interface *iface)
+{
+	struct i1905_neighbor_interface *nif;
+	struct if_stats s = {0};
+	int ret;
+
+
+	if (!iface)
+		return -1;
+
+
+	if (!IS_MEDIA_WIFI(iface->media)) {
+		ret = if_getstats(iface->ifname, &s);
+		if (ret)
+			return -1;
+	}
+
+	list_for_each_entry(nif, &iface->nbriflist, list) {
+		if (!IS_MEDIA_WIFI(iface->media)) {
+			nif->metric.br_present = iface->is_brif ? true : false;
+			nif->metric.tx_errors = s.tx_errors;
+			nif->metric.rx_errors = s.rx_errors;
+			nif->metric.tx_packets = s.tx_packets;
+			nif->metric.rx_packets = s.rx_packets;
+			nif->metric.available = 100;
+			//nif->metric.max_rate;
+			//nif->metric.max_phyrate;
+			nif->metric.rssi = 255;
+		} else {
+			struct ieee80211_info *wifi =
+				(struct ieee80211_info *)iface->mediainfo;
+			struct wifi_sta sta = {0};
+
+
+			if (wifi->role == IEEE80211_ROLE_AP) {
+				ret = wifi_get_sta_info(iface->ifname, nif->macaddr, &sta);
+			} else if (wifi->role == IEEE80211_ROLE_STA) {
+				ret = wifi_sta_info(iface->ifname, &sta);
+			}
+
+			if (!ret) {
+				nif->metric.br_present = iface->is_brif ? true : false;
+				nif->metric.tx_errors = sta.stats.tx_err_pkts;
+				nif->metric.rx_errors = sta.stats.rx_fail_pkts;
+				nif->metric.tx_packets = sta.stats.tx_pkts;
+				nif->metric.rx_packets = sta.stats.rx_pkts;
+				nif->metric.available = 100;
+				nif->metric.max_rate = sta.maxrate;
+				nif->metric.max_phyrate = sta.rate.rate;
+				nif->metric.rssi = wifi_rssi_to_rcpi(sta.rssi[0]);
+			}
+		}
+	}
 
 	return 0;
 }
@@ -272,6 +346,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		iface->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
 		iface->mediainfo = NULL;
 	}
+
+	i1905_dm_update_interface_linkmetrics(p, iface);
+
 
 	return 0;
 }
