@@ -116,8 +116,10 @@ void log_message(int level, const char *fmt, ...)
 	if (syslogging && level >= 0)
 		vsyslog(syslog_level[level], fmt, args);
 
-	if (outfile)
+	if (outfile) {
+		fprintf(outfile, "[%lu]: ", getpid());
 		vfprintf(outfile, fmt, args);
+	}
 
 	if (logfile_isfifo && ffd)
 		vdprintf(ffd, fmt, args);

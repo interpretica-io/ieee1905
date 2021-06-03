@@ -479,6 +479,9 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 	return n;
 }
 
+
+extern void i1905_dm_neighbor_free(struct i1905_device *dev);
+
 static void i1905_free_interface(struct i1905_private *priv,
 				 struct i1905_interface *iface,
 				 void (*free_ifpriv)(struct i1905_private *priv,
@@ -500,12 +503,34 @@ static void i1905_free_interface(struct i1905_private *priv,
 		free(iface->ipaddrs);
 
 	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
-	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
+	//list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
+
 	//list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list); //FIXME
 
 	//i1905_free_interface_neighbors
 	//i1905_free_interface_links
 	//i1905_free_interface_vendors
+
+
+#if 0	//Testing
+	struct i1905_neighbor_interface *ifpeer = NULL;
+	struct i1905_device *rdev, *tmp;
+
+	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
+		list_for_each_entry_safe(rdev, tmp, &priv->dm.self.topology.devlist, list) {
+			if (!hwaddr_equal(ifpeer->aladdr, rdev->aladdr))
+				continue;
+
+			if (timer_pending(&rdev->agetimer))
+				timer_del(&rdev->agetimer);
+
+			list_del(&rdev->list);
+			i1905_dm_neighbor_free(rdev);
+		}
+	}
+#endif
+
+	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
 
 	free(iface);
 }

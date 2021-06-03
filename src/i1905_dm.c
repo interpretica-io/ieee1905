@@ -230,7 +230,7 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	//INIT_LIST_HEAD(&rdev->reglist);
 
 	timer_init(&rdev->agetimer, i1905_dm_neighbor_agetimer_cb);
-	timer_set(&rdev->agetimer, 70000);	/* 70s */
+	timer_set(&rdev->agetimer, 180000);	/* 180s */
 
 	return rdev;
 }
@@ -295,7 +295,7 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	//TODO: improve lookup
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
 		if (hwaddr_equal(rdev->aladdr, aladdr)) {
-			timer_set(&rdev->agetimer, 70000); /* reset ageout */
+			timer_set(&rdev->agetimer, 180000); /* reset ageout */
 			return rdev;
 		}
 	}
@@ -898,25 +898,25 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 		list_for_each_entry(rif, &rdev->iflist, list) {
 			if (hwaddr_equal(rif->macaddr, macaddr)) {
-				/* nothing to do; origin is already known */
-				fprintf(stderr, "%s: update iface to rif's if_peer\n", __func__);
+				dbg("%s: update iflink\n", __func__);
 
 				/* add this macaddr as if_peer if not already done */
 				if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
-				if (!if_peer)
+				if (!if_peer) {
 					if_peer = i1905_dm_interface_peer_create();
+					dbg("%s: *** %s created if_peer\n", __func__, iface->ifname);
+					if (if_peer) {
+						dbg("***NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
+						    MAC2STR(aladdr), MAC2STR(macaddr));
 
-				if (if_peer) {
-					dbg("***NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
-					    MAC2STR(aladdr), MAC2STR(macaddr));
-
-					memcpy(if_peer->macaddr, macaddr, 6);
-					memcpy(if_peer->aladdr, aladdr, 6);
-					/* other fields like media, genphy and metric
-					 * will be filled when available from topology
-					 * response from this peer.
-					 */
-					list_add_tail(&if_peer->list, &iface->nbriflist);
+						memcpy(if_peer->macaddr, macaddr, 6);
+						memcpy(if_peer->aladdr, aladdr, 6);
+						/* other fields like media, genphy and metric
+						 * will be filled when available from topology
+						 * response from this peer.
+						 */
+						list_add_tail(&if_peer->list, &iface->nbriflist);
+					}
 				}
 				return 0;
 			}

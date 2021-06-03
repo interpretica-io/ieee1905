@@ -163,6 +163,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	if (!iface)
 		return -1;
 
+	dbg("%s: %s\n", __func__, iface->ifname);
 
 	ifindex = if_nametoindex(iface->ifname);
 	if (!ifindex) {

@@ -206,6 +206,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_add_string(bb, "ifname", iface->ifname);
 		hwaddr_ntoa(iface->macaddr, ifmacstr);
 		blobmsg_add_string(bb, "macaddress", ifmacstr);
+		/* blobmsg_add_u32(bb, "ifindex", iface->ifindex); */
 		blobmsg_add_string(bb, "status", !!(iface->ifstatus & IFF_UP) ?
 				   "up" : "down");
 
@@ -237,7 +238,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			struct i1905_device *rdev;
 			void *t, *tt;
 
-	fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 			t = blobmsg_open_table(bb, "");
 			hwaddr_ntoa(link->macaddr, peer_macstr);
 			blobmsg_add_string(bb, "macaddress", peer_macstr);
@@ -275,7 +275,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	}
 	blobmsg_close_array(bb, aa);
 
-	fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 
 	a = blobmsg_open_table(bb, "topology");
 	blobmsg_add_u8(bb, "enabled", self->topology.enable ? true : false);
@@ -296,7 +295,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		struct i1905_net_neighbor *nbrnbr;
 		void *t, *tt;
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		t = blobmsg_open_table(bb, "");
 		hwaddr_ntoa(nbr->aladdr, nbr_almacstr);
 		blobmsg_add_string(bb, "ieee1905id", nbr_almacstr);
@@ -304,14 +302,12 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 				   "1905.1" : "1905.1a");
 
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		//TODO: registrar if any?
 
 		blobmsg_add_string(bb, "name", nbr->name);
 		blobmsg_add_string(bb, "manufacturer", nbr->manufacturer);
 		blobmsg_add_string(bb, "model", nbr->model);
 		blobmsg_add_string(bb, "url", nbr->url ? nbr->url : "");
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 
 		blobmsg_add_u32(bb, "num_vendor_properties", nbr->num_vendor);
 		blobmsg_add_u32(bb, "num_ipv4", nbr->num_ipv4);
@@ -322,7 +318,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_add_u32(bb, "num_neighbor_l2", nbr->num_neighbor_l2);
 		blobmsg_add_u32(bb, "num_bridge_tuple", nbr->num_brtuple);
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		aaa = blobmsg_open_array(bb, "ipv4_address");
 		list_for_each_entry(ipv4, &nbr->ipv4list, list) {
 			char ipv4_ifmacstr[18] = {0};
@@ -333,7 +328,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			hwaddr_ntoa(ipv4->macaddr, ipv4_ifmacstr);
 			inet_ntop(AF_INET, &ipv4->addr, ipbuf, sizeof(ipbuf));
 			inet_ntop(AF_INET, &ipv4->dhcpserver, dhcpsbuf, sizeof(dhcpsbuf));
-			fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 			blobmsg_add_string(bb, "macaddress", ipv4_ifmacstr);
 			blobmsg_add_string(bb, "ip", ipbuf);
 			blobmsg_add_string(bb, "type", ipv4_type2str(ipv4->type));
@@ -342,7 +336,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		}
 		blobmsg_close_array(bb, aaa);
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		aaa = blobmsg_open_array(bb, "ipv6_address");
 		list_for_each_entry(ipv6, &nbr->ipv6list, list) {
 			char ipv6_ifmacstr[18] = {0};
@@ -371,7 +364,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_close_array(bb, aaa);
 
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		aaa = blobmsg_open_array(bb, "interface");
 		list_for_each_entry(rif, &nbr->iflist, list) {
 			char rifmacstr[18] = {0};
@@ -379,7 +371,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			tt = blobmsg_open_table(bb, "");
 			hwaddr_ntoa(rif->macaddr, rifmacstr);
 			blobmsg_add_string(bb, "macaddress", rifmacstr);
-			fprintf(stderr, "%s() -- %d -- rif = %s\n", __func__, __LINE__, rifmacstr);
+			dbg("%s: rif = %s\n", __func__, rifmacstr);
 			blobmsg_add_string(bb, "media", media_type2str(rif->media));
 			blobmsg_add_string(bb, "power", "on");	//TODO
 			if (nbr->version == I1905_VERSION_DOT_1A) {
@@ -388,31 +380,26 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 				blobmsg_add_string(bb, "genphy_url", "TODO");
 			}
 
-			fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 			if (IS_MEDIA_WIFI(rif->media)) {
 				struct ieee80211_info *winfo;
 				char rif_bssidstr[18] = {0};
 
-				fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 				winfo = (struct ieee80211_info *)rif->mediainfo;
 				if (winfo) {
 					hwaddr_ntoa(winfo->bssid, rif_bssidstr);
-					fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 					blobmsg_add_string(bb, "bssid", rif_bssidstr);
 					blobmsg_add_string(bb, "role", role_type2str(winfo->role));
-					fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 					blobmsg_add_u32(bb, "bandwidth", winfo->ap_bandwidth);
 					blobmsg_add_u32(bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
 					blobmsg_add_u32(bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
 				} else {
-					fprintf(stderr, "%s() -- %d -- WiFi rif missing mediainfo !!!!!\n", __func__, __LINE__);
+					dbg("%s: WiFi rif missing mediainfo!\n", __func__);
 				}
 			}
 			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, aaa);
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 
 		aaa = blobmsg_open_array(bb, "non1905_neighbors");
 		list_for_each_entry(rif, &nbr->iflist, list) {
@@ -434,7 +421,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		}
 		blobmsg_close_array(bb, aaa);
 
-#if 0	//TODO
+		/*
 		aaa = blobmsg_open_array(bb, "l2_neighbors");
 		list_for_each_entry(l2, &nbr->l2_nbrlist, list) {
 
@@ -444,9 +431,8 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, aaa);
-#endif
+		*/
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 
 		aaa = blobmsg_open_array(bb, "ieee1905_neighbors");
 		list_for_each_entry(nbrnbr, &nbr->nbrlist, list) {
@@ -454,7 +440,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			char macstr[18] = {0};
 			char alstr[18] = {0};
 
-			fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 			tt = blobmsg_open_table(bb, "");
 			hwaddr_ntoa(nbrnbr->local_macaddr, macstr);
 			hwaddr_ntoa(nbrnbr->aladdr, alstr);
@@ -462,7 +447,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			blobmsg_add_string(bb, "neighbor_device_id", alstr);
 			blobmsg_add_u32(bb, "num_metrics", nbrnbr->num_metrics);
 
-			fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 
 			aaaa = blobmsg_open_array(bb, "metric");
 			list_for_each_entry(met, &nbrnbr->metriclist, list) {
@@ -470,13 +454,11 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 
 				tt = blobmsg_open_table(bb, "");
 
-				fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 				hwaddr_ntoa(met->peer_macaddr, mmacstr);
 				blobmsg_add_string(bb, "neighbor_macaddress", mmacstr);
 
 				blobmsg_add_u8(bb, "has_bridge",
 						met->m.br_present ? true : false);
-				fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 
 				blobmsg_add_u32(bb, "tx_errors", met->m.tx_errors);
 				blobmsg_add_u32(bb, "rx_errors", met->m.rx_errors);
@@ -495,7 +477,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		}
 		blobmsg_close_array(bb, aaa);
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		aaa = blobmsg_open_array(bb, "bridge_tuples");
 		list_for_each_entry(br, &nbr->brlist, list) {
 			int i;
@@ -516,7 +497,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	blobmsg_close_array(bb, aa);
 	blobmsg_close_table(bb, a);
 
-	fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 
 	a = blobmsg_open_table(bb, "network_registrars");
 	{
@@ -1497,19 +1477,15 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 	int ret = -1;
 
 
-	fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 	if (!priv)
 		return -1;
 
 	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-		fprintf(stderr, "%s() -- %d -- ifname = %s\n", __func__, __LINE__, iface->ifname);
 		if (memcmp(iface->ifname, ifname, 16))
 			continue;
 
-		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		ifpriv = (struct i1905_interface_private *)iface->priv;
 		if (ifpriv->obj.id != OBJECT_INVALID) {
-			fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 			free_iface_methods(&ifpriv->obj);
 			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
 			if (ret) {

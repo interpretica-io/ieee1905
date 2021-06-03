@@ -370,6 +370,10 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		return NL_OK;
 	}
 
+	if (!!(ifi->ifi_flags & IFF_RUNNING)) {
+		dbg("%s: %s is UP RUNNING\n", __func__, ifname);
+	}
+
 	if (!(ifi->ifi_flags & IFF_UP)) {
 		dbg("%s: %s is down. skip..\n", __func__, ifname);
 		return NL_OK;

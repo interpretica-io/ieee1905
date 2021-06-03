@@ -84,10 +84,7 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 
 
 	if (hwaddr_is_zero(macaddr_origin) || hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr,
-			"%s: Discard topo discovery from src = 0!\n",
-			__func__);
-
+		dbg("%s: Discard topo discovery from src = 0!\n", __func__);
 		return -1;
 	}
 
@@ -97,11 +94,13 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
+	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
+		__func__, ifname, MAC2STR(aladdr_origin), MAC2STR(macaddr_origin));
+
 	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, macaddr_origin);
 	if (ret) {
-		fprintf(stderr,
-			"%s: Error updating DM for discovered neighbor " MACFMT"\n",
-			__func__, MAC2STR(macaddr_origin));
+		dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
+		    __func__, MAC2STR(macaddr_origin));
 
 		return -1;
 	}
@@ -217,6 +216,8 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 	int ret;
 
+
+	trace("%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -428,12 +429,12 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	int ret = 0;
 
 
-	trace("%s -------------->\n", __func__);
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)
 		return 0;
 
+	trace("%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -503,7 +504,6 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 
 
-	trace("%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -557,6 +557,9 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	if (rxf->flags == 1)
 		return 0;
 
+
+	trace("%s -------------->\n", __func__);
+
 	/* Send WSC-M1 for each unconfigured 1905 WiFi radios */
 	list_for_each_entry(ifs, &self->iflist, list) {
 		if (!IS_MEDIA_WIFI(ifs->media)) {
@@ -605,12 +608,12 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	trace("%s -------------->\n", __func__);
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)
 		return 0;
 
+	trace("%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -776,11 +779,13 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 	struct i1905_private *p = (struct i1905_private *)priv;
 
 
-	trace("%s -------------->\n", __func__);
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)
 		return 0;
+
+
+	trace("%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -968,6 +973,9 @@ int i1905_handle_higherlayer_query(const char *ifname, uint8_t *from,
 	if (rxf->flags == 1)
 		return 0;
 
+
+	trace("%s -------------->\n", __func__);
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -996,6 +1004,8 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 	int ret;
 
+
+	trace("%s -------------->\n", __func__);
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 6);
 
