@@ -357,15 +357,17 @@ int i1905_dm_refresh_self(struct i1905_private *p)
 {
 	struct i1905_interface *iface, *tmp;
 	int ifindex;
+	int ret;
 
 
 	list_for_each_entry_safe(iface, tmp, &p->dm.self.iflist, list) {
 		ifindex = if_nametoindex(iface->ifname);
 		if (!ifindex) {
-			list_del(&iface->list);
-			err("%s: %s vanished! Removing....\n", __func__, iface->ifname);
-			i1905_remove_interface_object(p, iface->ifname);
+			err("%s: %s vanished! Removing object....\n", __func__, iface->ifname);
+			ret = i1905_remove_interface_object(p, iface->ifname);
+
 			i1905_teardown_interface(p, iface->ifname);
+			err("%s: %s\n", __func__, !ret ? "SUCCESS" : "FAILED");
 			continue;
 		}
 
