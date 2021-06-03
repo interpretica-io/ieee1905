@@ -29,6 +29,7 @@
 
 #include <easy/easy.h>
 
+#include "debug.h"
 #include "util.h"
 #include "timer.h"
 #include "worker.h"
@@ -236,6 +237,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			struct i1905_device *rdev;
 			void *t, *tt;
 
+	fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 			t = blobmsg_open_table(bb, "");
 			hwaddr_ntoa(link->macaddr, peer_macstr);
 			blobmsg_add_string(bb, "macaddress", peer_macstr);
@@ -1495,21 +1497,26 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 	int ret = -1;
 
 
+	fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 	if (!priv)
 		return -1;
 
 	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		fprintf(stderr, "%s() -- %d -- ifname = %s\n", __func__, __LINE__, iface->ifname);
 		if (memcmp(iface->ifname, ifname, 16))
 			continue;
 
+		fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 		ifpriv = (struct i1905_interface_private *)iface->priv;
 		if (ifpriv->obj.id != OBJECT_INVALID) {
+			fprintf(stderr, "%s() -- %d --\n", __func__, __LINE__);
 			free_iface_methods(&ifpriv->obj);
 			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
 			if (ret) {
 				fprintf(stderr, "Failed to delete; err = %s\n",
 					ubus_strerror(ret));
 			}
+			dbg("%s: Removed %s\n", __func__, ifpriv->obj.name);
 			ifpriv->obj.id = OBJECT_INVALID;
 			free((void *)ifpriv->obj.name);
 			break;

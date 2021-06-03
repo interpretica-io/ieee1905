@@ -899,7 +899,25 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		list_for_each_entry(rif, &rdev->iflist, list) {
 			if (hwaddr_equal(rif->macaddr, macaddr)) {
 				/* nothing to do; origin is already known */
-				//TODO: update iface to rif's if_peer
+				fprintf(stderr, "%s: update iface to rif's if_peer\n", __func__);
+
+				/* add this macaddr as if_peer if not already done */
+				if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
+				if (!if_peer)
+					if_peer = i1905_dm_interface_peer_create();
+
+				if (if_peer) {
+					dbg("***NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
+					    MAC2STR(aladdr), MAC2STR(macaddr));
+
+					memcpy(if_peer->macaddr, macaddr, 6);
+					memcpy(if_peer->aladdr, aladdr, 6);
+					/* other fields like media, genphy and metric
+					 * will be filled when available from topology
+					 * response from this peer.
+					 */
+					list_add_tail(&if_peer->list, &iface->nbriflist);
+				}
 				return 0;
 			}
 		}

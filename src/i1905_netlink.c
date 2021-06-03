@@ -327,6 +327,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	uint8_t macaddr[6] = {0};
 	char ifname[16] = {0};
 	int br_ifindex = 0;
+	int ret;
 
 
 
@@ -381,9 +382,11 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		return NL_SKIP;
 	}
 
-	dbg("%s: %s : family = %d,  ifname: %s (ifindex = %d, master = %d)  macaddr = " MACFMT "\n",
-	    __func__, add ? "NEWLINK" : "DELLINK", ifi->ifi_family, ifname, ifi->ifi_index, br_ifindex,
-	    MAC2STR(macaddr));
+	dbg("%s: %s : %s (" MACFMT ", %d), master = %d, fam = %d, flags = 0x%x\n",
+	    __func__, add ? "NEWLINK" : "DELLINK",
+	    ifname, MAC2STR(macaddr), ifi->ifi_index,
+	    br_ifindex, ifi->ifi_family,
+	    ifi->ifi_flags);
 
 
 	if (add && br_ifindex > 0 && iface && ifi->ifi_family == AF_BRIDGE) {
@@ -402,8 +405,10 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 				if_indextoname(iface->br_ifindex, ifmaster);
 				dbg("%s removed from bridge %s\n", ifname, ifmaster);
 
-				i1905_remove_interface_object(priv, ifname);
+				ret = i1905_remove_interface_object(priv, ifname);
 				i1905_teardown_interface(priv, ifname);
+				err("%s: %s cleanup %s\n", __func__, ifname,
+				    !ret ? "SUCCESS" : "FAILED");
 			}
 
 			return NL_OK;
@@ -421,8 +426,10 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		return NL_OK;
 	}
 
-	if (!add)
+	if (!add) {
+		dbg("%s: %d: %s Unhandled DELLINK!\n", __func__, __LINE__, ifname);
 		return NL_OK;
+	}
 
 
 	/* for addif bridged interface that is not known to us yet, check if
@@ -433,8 +440,12 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		    if_nametoindex(f->ifname) == br_ifindex) {
 
 			dbg("%s: Preparing  %s ...\n", __func__, ifname);
-			i1905_handle_iflink_change(priv, ifname, true,
-						   br_ifindex, !add);
+			ret = i1905_handle_iflink_change(priv, ifname, true,
+							 br_ifindex, !add);
+
+			err("%s: %s setup %s\n", __func__, ifname,
+			    !ret ? "SUCCESS" : "FAILED");
+
 			return NL_OK;
 		}
 	}

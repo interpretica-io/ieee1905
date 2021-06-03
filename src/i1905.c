@@ -244,19 +244,19 @@ static void i1905_set_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 
 	/* bypass bridge flow for 1905 unicast to interface */
 	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr));
-	dbg("%s", cmd);
+	dbg("%s\n", cmd);
 	system(cmd);
 
 	/* bypass bridge flow for CMDUs to our AL-address */
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(aladdr));
-	dbg("%s", cmd);
+	dbg("%s\n", cmd);
 	system(cmd);
 
 	/* bypass bridge flow for 1905 multicast CMDUs */
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905));
-	dbg("%s", cmd);
+	dbg("%s\n", cmd);
 	system(cmd);
 }
 
@@ -268,17 +268,17 @@ static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 
 
 	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr));
-	dbg("%s", cmd);
+	dbg("%s\n", cmd);
 	system(cmd);
 
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(aladdr));
-	dbg("%s", cmd);
+	dbg("%s\n", cmd);
 	system(cmd);
 
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905));
-	dbg("%s", cmd);
+	dbg("%s\n", cmd);
 	system(cmd);
 }
 
@@ -1611,79 +1611,76 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 			       bool is_brif, int br_ifindex, bool dellink)
 {
 	struct i1905_interface *iface;
+	uint8_t macaddr[6] = {0};
 	char cmd[512] = {0};
+	int ifindex;
 	int ret = 0;
+
 
 
 	if (!priv || !ifname)
 		return -1;
 
 
+	fprintf(stderr, "%s: -- %d --\n", __func__, __LINE__);
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		if (dellink) {
 			return 0;
 		}
 
+		fprintf(stderr, "%s: -- %d -- num_interfaces = %d\n", __func__, __LINE__, priv->dm.self.num_interface);
 		iface = i1905_setup_interface(priv, ifname);
 		if (!iface)
 			return -1;
 
-		i1905_publish_interface_object(priv, ifname);
-	} else {
-		int ifindex;
-		uint8_t macaddr[6] = {0};
+		fprintf(stderr, "%s: -- %d -- num_interfaces = %d\n", __func__, __LINE__, priv->dm.self.num_interface);
+		ret = i1905_publish_interface_object(priv, ifname);
 
-		ifindex = if_nametoindex(ifname);
-		if (!ifindex)
-			return 0;
-
-		ret = if_gethwaddr(iface->ifname, macaddr);
-		if (ret || hwaddr_is_zero(macaddr))
-			return -1;
-
-		if (!hwaddr_equal(iface->macaddr, macaddr)) {
-			dbg("%s: %s updating macaddr\n", __func__, iface->ifname);
-
-			i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
-			memcpy(iface->macaddr, macaddr, 6);
-			i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
-		}
-
-		if (ifindex != iface->ifindex) {
-			dbg("%s: ifpriv = %p  ifindex mismatch, rebinding\n",
-			    __func__, iface->priv);
-
-			i1905_remove_interface_object(priv, ifname);
-
-			ret = i1905_rebind_interface(priv, iface);
-			if (ret) {
-				err("%s: %s failed to rebind\n", __func__, iface->ifname);
-				return -1;
-			}
-
-			i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
-			iface->ifindex = ifindex;
-			i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
-
-			i1905_publish_interface_object(priv, ifname);
-		}
-
-		/*
-		//i1905_remove_interface_object(priv, ifname);
-		i1905_teardown_interface(priv, ifname);
-
-		iface = i1905_setup_interface(priv, ifname);
-		if (!iface) {
-			fprintf(stderr, "%s: %s Failed setup\n", __func__, ifname);
-			return 0;
-		}
-
-		//i1905_publish_interface_object(priv, ifname);
-		*/
+		return ret;
 	}
 
-	return 0;
+	fprintf(stderr, "%s: -- %d --\n", __func__, __LINE__);
+	ifindex = if_nametoindex(ifname);
+	if (!ifindex) {
+		err("%s: %s ifindex = 0!\n", __func__, ifname);
+		return 0;
+	}
+
+	ret = if_gethwaddr(iface->ifname, macaddr);
+	if (ret || hwaddr_is_zero(macaddr)) {
+		err("%s: %s hwaddr = 0!\n", __func__, ifname);
+		return -1;
+	}
+
+	if (!hwaddr_equal(iface->macaddr, macaddr)) {
+		dbg("%s: %s updating macaddr\n", __func__, iface->ifname);
+
+		i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
+		memcpy(iface->macaddr, macaddr, 6);
+		i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
+	}
+
+	if (ifindex != iface->ifindex) {
+		dbg("%s: ifpriv = %p  ifindex mismatch, rebinding\n",
+		    __func__, iface->priv);
+
+		i1905_remove_interface_object(priv, ifname);
+
+		ret = i1905_rebind_interface(priv, iface);
+		if (ret) {
+			err("%s: %s failed to rebind\n", __func__, iface->ifname);
+			return -1;
+		}
+
+		i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
+		iface->ifindex = ifindex;
+		i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
+
+		ret = i1905_publish_interface_object(priv, ifname);
+	}
+
+	return ret;
 }
 
 int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *iface)
