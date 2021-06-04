@@ -375,8 +375,9 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 		rdev->num_interface++;
 	}
 
-	/* XXX: quickest way is to replace old nbrlist with this one */
+	/* replace old nbrlist with this one */
 	list_flush(&rif->nbriflist, struct i1905_neighbor_interface, list);
+	rif->num_links = 0;
 
 	remlen -= 6;	/* local_macaddr */
 	j = 0;
@@ -391,6 +392,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 			//TODO: nif->macaddr ?
 			nif->has_bridge = nbr->nbr[j].has_bridge;
 			list_add_tail(&nif->list, &rif->nbriflist);
+			rif->num_links++;
 		}
 		remlen -= sizeof(struct i1905_neighbor);
 		j++;
@@ -566,8 +568,9 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		rdev->num_interface++;
 	}
 
-	/* XXX: quickest way is to replace old nbrlist with this one */
+	/* replace old nbrlist with this one */
 	list_flush(&rif->nbriflist, struct i1905_neighbor_interface, list);
+	rif->num_links = 0;
 
 
 	while (remlen >= remlen_min) {
@@ -610,6 +613,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		}
 
 		list_add_tail(&nif->list, &rif->nbriflist);
+		rif->num_links++;
 		j++;
 	}
 
@@ -917,6 +921,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 						 * response from this peer.
 						 */
 						list_add_tail(&if_peer->list, &iface->nbriflist);
+						iface->num_links++;
 					}
 				}
 				return 0;
@@ -952,6 +957,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 				 * response from this peer.
 				 */
 				list_add_tail(&if_peer->list, &iface->nbriflist);
+				iface->num_links++;
 			}
 		}
 	}

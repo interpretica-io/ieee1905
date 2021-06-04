@@ -235,7 +235,7 @@ struct i1905_interface {
 	uint32_t num_ipaddrs;
 	struct ip_address *ipaddrs;
 
-	//uint32_t num_links;
+	uint32_t num_links;		/* number of i1905_neighbor_interface */
 	//struct list_head iflinklist;	/* i1905_iflink (or i1905_neighbor_interface) */
 
 	uint32_t num_neighbor_non1905;

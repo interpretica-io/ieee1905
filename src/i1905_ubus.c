@@ -172,7 +172,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 
 	hwaddr_ntoa(self->aladdr, almacstr);
 	blobmsg_add_string(bb, "ieee1905id", almacstr);
-	blobmsg_add_string(bb, "status", "TODO");
+	blobmsg_add_string(bb, "status", "enabled");
 
 	if (cfg->registrar) {
 		blobmsg_add_u8(bb, "registrar", true);
@@ -229,7 +229,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		}
 		blobmsg_close_array(bb, a);
 
-		blobmsg_add_u32(bb, "num_links", 0);	//TODO
+		blobmsg_add_u32(bb, "num_links", iface->num_links);
 
 		a = blobmsg_open_array(bb, "links");
 		list_for_each_entry(link, &iface->nbriflist, list) {
@@ -278,7 +278,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 
 	a = blobmsg_open_table(bb, "topology");
 	blobmsg_add_u8(bb, "enabled", self->topology.enable ? true : false);
-	blobmsg_add_string(bb, "status", "available");	//FIXME
+	blobmsg_add_string(bb, "status", "available");
 	blobmsg_add_u32(bb, "max_changelog", 100);	//TODO
 	blobmsg_add_u32(bb, "num_changelog", 0);	//TODO
 	blobmsg_add_string(bb, "last_change", "TODO");
