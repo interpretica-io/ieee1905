@@ -38,8 +38,6 @@ const char *PROG_NAME = "i1905d";
 
 void do_daemonize(const char *pidfile)
 {
-	char buf[128] = {0};
-	int flags;
 	int f;
 
 	daemon(0, 0);
@@ -49,6 +47,9 @@ void do_daemonize(const char *pidfile)
 
 	f = open(pidfile, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR);
 	if (f) {
+		char buf[128] = {0};
+		int flags;
+
 		flags = fcntl(f, F_GETFD);
 		if (flags != -1) {
 			flags |= FD_CLOEXEC;

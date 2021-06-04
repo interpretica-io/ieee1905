@@ -848,7 +848,8 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 
 
-	*extlen = 0;
+	if (extlen)
+		*extlen = 0;
 
 	if (!m1 || m1_size == 0 || !key) {
 		fprintf(stderr, "Missing m1 or wsc key\n");
@@ -1142,12 +1143,13 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					} else if (id[0] == IOP_VENDOR_ID_1 &&
 						id[1] == IOP_VENDOR_ID_2 &&
 						id[2] == IOP_VENDOR_ID_3) {
-						uint16_t start = *extlen;
+						uint16_t start;
 						uint8_t *ext_ptr;
 
-						if (!ext)
+						if (!ext || !extlen)
 							break;
 
+						start = *extlen;
 						if (!*ext) {
 							*ext = calloc(1, attr_len + 4);
 							if (!*ext) {

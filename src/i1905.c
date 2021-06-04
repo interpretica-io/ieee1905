@@ -1479,7 +1479,6 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 					      const char *ifname)
 {
 	struct i1905_interface *iface;
-	char cmd[512] = {0};
 	int br_ifindex = 0;
 	int ret = 0;
 
@@ -1637,7 +1636,6 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 {
 	struct i1905_interface *iface;
 	uint8_t macaddr[6] = {0};
-	char cmd[512] = {0};
 	int ifindex;
 	int ret = 0;
 
@@ -1647,25 +1645,25 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 		return -1;
 
 
-	fprintf(stderr, "%s: -- %d --\n", __func__, __LINE__);
+	trace("%s: --->\n", __func__);
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		if (dellink) {
 			return 0;
 		}
 
-		fprintf(stderr, "%s: -- %d -- num_interfaces = %d\n", __func__, __LINE__, priv->dm.self.num_interface);
+		dbg("%s: num_interfaces = %d\n", __func__, priv->dm.self.num_interface);
 		iface = i1905_setup_interface(priv, ifname);
 		if (!iface)
 			return -1;
 
-		fprintf(stderr, "%s: -- %d -- num_interfaces = %d\n", __func__, __LINE__, priv->dm.self.num_interface);
+		dbg("%s: num_interfaces = %d\n", __func__, priv->dm.self.num_interface);
 		ret = i1905_publish_interface_object(priv, ifname);
 
 		return ret;
 	}
 
-	fprintf(stderr, "%s: -- %d --\n", __func__, __LINE__);
 	ifindex = if_nametoindex(ifname);
 	if (!ifindex) {
 		err("%s: %s ifindex = 0!\n", __func__, ifname);
@@ -1792,7 +1790,7 @@ void heartbeat_timer_cb(atimer_t *t)
 	switch (signal_pending) {
 	case SIGUSR2:
 		signal_pending = 0;
-		fprintf(stderr, "Received SIGUSR2\n");
+		err("%s", "Received SIGUSR2\n");
 		break;
 	case SIGINT:
 	case SIGTERM:
