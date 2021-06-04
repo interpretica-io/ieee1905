@@ -222,6 +222,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 				if (e->is1905)
 					continue;
 
+				if (e->is1905_slave)
+					continue;
+
 				if ((iface->brport && e->brport == iface->brport) ||
 				    !strncmp(e->ifname, iface->ifname, 16)) {
 					struct i1905_non1905_neighbor *nnbr;

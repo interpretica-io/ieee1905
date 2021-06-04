@@ -106,6 +106,7 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	}
 
 	neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
+	neigh_set_1905_slave(&((struct i1905_private *)priv)->neigh_q, macaddr_origin);
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)

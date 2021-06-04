@@ -355,6 +355,23 @@ int neigh_set_1905(void *nq, uint8_t *macaddr)
 	return 0;
 }
 
+int neigh_set_1905_slave(void *nq, uint8_t *macaddr)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+
+
+	e = neigh_lookup(nq, macaddr);
+	if (!e)
+		return -1;
+
+	pthread_mutex_lock(&q->qlock);
+	e->is1905_slave = 1;
+	pthread_mutex_unlock(&q->qlock);
+
+	return 0;
+}
+
 bool is_neigh_1905(void *nq, uint8_t *macaddr)
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;

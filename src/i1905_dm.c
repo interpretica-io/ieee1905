@@ -892,6 +892,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 	rdev->tsp = time(NULL);
 
+
 	/* record macaddr of origin interface if not already done */
 	if (macaddr /* && !hwaddr_equal(aladdr, macaddr) */) {	// FIXME
 		struct i1905_neighbor_interface *if_peer;
