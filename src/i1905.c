@@ -1661,6 +1661,9 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 		dbg("%s: num_interfaces = %d\n", __func__, priv->dm.self.num_interface);
 		ret = i1905_publish_interface_object(priv, ifname);
 
+		/* speedup discovery by neighbor nodes */
+		i1905_send_topology_discovery(iface);
+
 		return ret;
 	}
 
@@ -1701,6 +1704,9 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 		i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
 
 		ret = i1905_publish_interface_object(priv, ifname);
+
+		/* allow for quicker re-discovery by neighbors */
+		i1905_send_topology_discovery(iface);
 	}
 
 	return ret;
