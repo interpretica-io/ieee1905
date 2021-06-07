@@ -324,6 +324,7 @@ struct cmdu_buff *cmdu_clone(struct cmdu_buff *frm)
 
 struct cmdu_buff *cmdu_realloc(struct cmdu_buff *c, size_t size)
 {
+	ptrdiff_t head_off, data_off, cdata_off;
 	struct cmdu_buff *f;
 	ptrdiff_t origsize;
 	uint8_t *n;
@@ -336,11 +337,19 @@ struct cmdu_buff *cmdu_realloc(struct cmdu_buff *c, size_t size)
 	if (size < origsize)
 		return c;
 
+	head_off = c->head - (uint8_t *)c;
+	data_off = c->data - (uint8_t *)c;
+	cdata_off = c->cdata ? (uint8_t *)c->cdata - (uint8_t *)c : 0;
+
 	n = realloc((uint8_t *)c, sizeof(*f) + size + CMDU_RESERVE_HEADSPACE);
 	if (!n)
 		return NULL;
 
 	f = (struct cmdu_buff *)n;
+	f->head = n + head_off;
+	f->data = n + data_off;
+	f->tail = f->data + f->datalen;
+	f->cdata = cdata_off ? (struct cmdu_linear *)(n + cdata_off) : NULL;
 	f->end = f->head + size;
 
 	return f;
