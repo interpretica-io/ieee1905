@@ -13,5 +13,7 @@ struct map_module {
 
 
 int map_prepare_cmdu_mask(uint8_t mask[], ...);
+const char *map_cmdu_type2str(uint16_t type);
+const char *map_tlv_type2str(uint8_t type);
 
 #endif /* MAP_MODULE_H */

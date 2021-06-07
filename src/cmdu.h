@@ -144,6 +144,8 @@ uint16_t tlv_length(struct tlv *t);
 /** Get total length of a TLV including the header */
 uint16_t tlv_total_length(struct tlv *t);
 
+/** Helper function to stringify TLV type */
+const char *tlv_type2str(uint8_t type);
 
 /* Allocates cmdu_buff to hold 'size' length cmdu payload */
 struct cmdu_buff *cmdu_alloc(int size);		// XXX: internal use
