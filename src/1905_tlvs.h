@@ -18,8 +18,8 @@
 #define ETHERTYPE_1905		0x893a
 #define ETHERTYPE_LLDP		0x88cc
 
-extern uint8_t MCAST_1905[];
-extern uint8_t MCAST_LLDP[];
+#define MCAST_1905	"\x01\x80\xC2\x00\x00\x13"
+#define MCAST_LLDP	"\x01\x80\xC2\x00\x00\x0E"
 
 
 /* 1905 CMDU types */

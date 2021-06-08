@@ -47,6 +47,7 @@
 #include "config.h"
 #include "cmdu.h"
 #include "cmdu_ackq.h"
+#include "cmdufrag.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 
@@ -495,6 +496,7 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 		return -1;
 
 	cmdu_set_mid(resp, mid);
+
 
 	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {

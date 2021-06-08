@@ -31,6 +31,7 @@
 #include "config.h"
 #include "cmdu.h"
 #include "cmdu_ackq.h"
+#include "cmdufrag.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 

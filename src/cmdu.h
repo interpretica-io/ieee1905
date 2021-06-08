@@ -49,8 +49,6 @@ struct cmdu_linear {
 
 
 #define TLV_HLEN		3
-#define FRAG_DATA_SIZE_TLV	1490	//1492
-#define FRAG_DATA_SIZE		(FRAG_DATA_SIZE_TLV - TLV_HLEN)
 
 struct cmdu_frag {
 	uint8_t *data;
@@ -335,7 +333,6 @@ int cmdu_reserve(struct cmdu_buff *c, size_t s);
 int cmdu_expand(struct cmdu_buff *c, size_t newsize);
 #endif
 
-struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen);
 
 /** Helper function to stringify a CMDU type */
 const char *cmdu_type2str(uint16_t type);
@@ -347,59 +344,5 @@ const char *cmdu_type2str(uint16_t type);
 	     pos = tlv_next(pos, &rem))
 
 
-
-/** struct cmdu_queue - queue to hold CMDU buffers */
-struct cmdu_queue {
-	struct list_head q;
-	pthread_mutex_t lock;
-	pthread_cond_t empty;
-};
-
-extern int cmdu_queue_init(struct cmdu_queue *q);
-extern int cmdu_queue_destroy(struct cmdu_queue *q);
-extern void cmdu_queue_flush(struct cmdu_queue *q);
-extern void cmdu_queue_wait(struct cmdu_queue *q);
-extern void cmdu_queue_signal(struct cmdu_queue *q);
-extern void cmdu_enqueue(struct cmdu_queue *q, struct cmdu_buff *c);
-extern struct cmdu_buff *cmdu_dequeue(struct cmdu_queue *q);
-
-
-struct cmdu_frag_rx {
-	struct cmdu_buff *cmdu;
-	uint16_t type;
-	uint16_t mid;
-	uint8_t fid;
-	bool last_frag;
-	uint8_t origin[6];
-	struct cmdu_frag_rx *next, *last;
-	uint32_t tlen;
-	uint16_t numfrags;
-	struct hlist_node hlist;
-	uint32_t ageing_time;    /* in msecs */
-	struct timeval ageing_tmo;
-};
-
-#ifndef MAC_ADDR_HASH
-#define MAC_ADDR_HASH(_a)	(_a[0] ^ _a[1] ^ _a[2] ^ _a[3] ^ _a[4] ^ _a[5])
-#endif
-
-#define NUM_FRAGMENTS	128
-
-// TODO: improve func
-#define cmdu_frag_hash(t, m, o)		\
-		((MAC_ADDR_HASH(o) ^ (t) ^ (m)) & (NUM_FRAGMENTS - 1))
-
-struct cmdufrag_queue {
-	pthread_mutex_t qlock;
-	struct hlist_head table[NUM_FRAGMENTS];
-	int pending_cnt;
-	atimer_t ageing_timer;
-	struct timeval next_tmo;
-};
-
-int cmdufrag_queue_init(void *rxfq);
-void cmdufrag_queue_free(void *rxfq);
-int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *frag, uint32_t timeout);
-struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag);
 
 #endif /* CMDU_H */

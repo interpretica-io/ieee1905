@@ -16,6 +16,8 @@
 #include "bufutil.h"
 #include "cmdu.h"
 
+#include "cmduqueue.h"
+
 int cmdu_queue_init(struct cmdu_queue *q)
 {
 	INIT_LIST_HEAD(&q->q);

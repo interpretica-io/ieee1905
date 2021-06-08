@@ -45,17 +45,13 @@
 #include "config.h"
 #include "cmdu.h"
 #include "cmdu_ackq.h"
+#include "cmdufrag.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 #include "i1905_extension.h"
 
 
 #include "1905_tlvs.h"
-
-
-
-uint8_t MCAST_1905[] = "\x01\x80\xC2\x00\x00\x13";
-uint8_t MCAST_LLDP[] = "\x01\x80\xC2\x00\x00\x0E";
 
 
 
@@ -810,7 +806,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 
 	iface = i1905_interface_priv(ifpriv);
 
-#if 0	//TODO: unblock when overridding is available
+#if 1	//TODO: unblock when overridding is available
 	if (!data && is_cmdu_tlv_required(type)) {
 		err("%s: Invalid cmdu. %s requires tlv data\n", __func__,
 		    cmdu_type2str(type));

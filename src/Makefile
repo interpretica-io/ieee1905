@@ -3,8 +3,7 @@ CFLAGS+=-I. -D_GNU_SOURCE
 CFLAGS+= -g -Wall
 CFLAGS += -I/usr/include/libnl3
 
-OBJS = cmdu.o \
-	cmdu_input.o  \
+OBJS =  cmdu_input.o  \
 	cmdu_output.o \
 	config.o \
 	cryptutil.o \
@@ -21,13 +20,13 @@ OBJS = cmdu.o \
 	util.o \
 	cmdu_ackq.o \
 	cmduqueue.o \
+	cmdufrag.o \
 	neigh.o \
 	worker.o
 
 LIBOBJS = cmdu.o \
 	i1905_wsc.o \
 	cryptutil.o \
-	timer.o \
 	util.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
@@ -52,14 +51,16 @@ all: libmidgen.so ieee1905d libieee1905.so extmods tests
 %.o: %.c
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
 
-ieee1905d: $(OBJS)
-	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBS) -lmidgen
-
 libieee1905.so: $(LIBOBJS)
 	$(CC) -shared -Wl,-soname,libieee1905.so $^ -o $@ $(LIBS) -L. -lmidgen
 
 libmidgen.so: midgen.o
 	$(CC) -shared -Wl,-soname,libmidgen.so $^ -o $@ -pthread -lrt
+
+
+ieee1905d: $(OBJS)
+	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBS) -lmidgen -lieee1905
+
 
 extmods:
 	@echo "$(extmod_subdirs)"

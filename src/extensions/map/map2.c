@@ -23,6 +23,7 @@
 
 #include "config.h"
 #include "cmdu_ackq.h"
+#include "cmdufrag.h"
 #include "cmdu.h"
 #include "1905_tlvs.h"
 #include "i1905_dm.h"
@@ -46,7 +47,6 @@
 
 static int map_init(void **priv, void *cfg);
 static int map_exit(void *priv);
-
 
 int map_notify_clients(void *priv, struct cmdu_buff *frm)
 {
