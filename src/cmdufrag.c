@@ -462,6 +462,9 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	cmdu_set_type(cmdu, type);
 	cmdu_set_mid(cmdu, mid);
 	memcpy(cmdu->origin, origin, 6);
+	memcpy(cmdu->dev_macaddr, lastfrag->dev_macaddr, 6);
+	strncpy(cmdu->dev_ifname, lastfrag->dev_ifname, 15);
+	CMDU_SET_LAST_FRAGMENT(cmdu->cdata);
 
 	for (e = frag; e; e = e->next) {
 		if (ee) {
