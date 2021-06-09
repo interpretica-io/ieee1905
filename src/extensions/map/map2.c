@@ -16,18 +16,10 @@
 #include <wifi.h>
 
 
-#include "bufutil.h"
 #include "util.h"
 #include "timer.h"
-#include "worker.h"
-
-#include "config.h"
-#include "cmdu_ackq.h"
-#include "cmdufrag.h"
 #include "cmdu.h"
 #include "1905_tlvs.h"
-#include "i1905_dm.h"
-#include "i1905.h"
 #include "i1905_extension.h"
 
 #include "map2.h"
