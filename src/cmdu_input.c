@@ -432,10 +432,6 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 
 
-	//TODO: processed by extensions; use meaningful flag
-	if (rxf->flags == 1)
-		return 0;
-
 	trace("%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
@@ -457,6 +453,27 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 		return -1;
 	}
+
+	/* Allow faster discovery of a new 1905 device.
+	 * XXX: the new device may not necessarily be an immediate neighbor
+	 * to us, because the autoconfig message may have been relay received.
+	 * But in strictly star topologies, it can speed up neighbor discovery.
+	 */
+	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
+		__func__, ifname, MAC2STR(aladdr_origin), MAC2STR(rxf->origin));
+
+	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, rxf->origin);
+	if (ret) {
+		dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
+		    __func__, MAC2STR(rxf->origin));
+	} else {
+		neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
+		neigh_set_1905_slave(&((struct i1905_private *)priv)->neigh_q, rxf->origin);
+	}
+
+	/* processed by extensions; don't proceed further */
+	if (rxf->flags == 1)
+		return 0;
 
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
 		dbg("%s: Discard ap-autoconfig search for role != registrar\n",
