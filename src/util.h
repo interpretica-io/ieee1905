@@ -32,6 +32,16 @@ struct i1905_useropts {
 	bool syslogging;
 };
 
+/* default options */
+#define IEEE1905_CONFFILE             "ieee1905"
+#define IEEE1905_CONFFILE_PATH        "/etc/config"
+#define IEEE1905_OBJECT               "ieee1905"
+#define IEEE1905_OBJECT_EXT           IEEE1905_OBJECT".extension"
+#define IEEE1905_PIDFILE              "/var/run/"IEEE1905_OBJECT".pid"
+
+
+
+void do_daemonize(const char *pidfile);
 int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res);
 void get_random_bytes(int num, uint8_t *buf);
 void bufprintf(uint8_t *buf, int len, const char *label);

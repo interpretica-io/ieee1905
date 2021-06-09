@@ -19,6 +19,7 @@
 #include <signal.h>
 #include <errno.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <dirent.h>
 #include <net/if.h>
 #include <sys/types.h>
@@ -36,6 +37,37 @@
 #include <easy/easy.h>
 #include "debug.h"
 #include "util.h"
+
+
+void do_daemonize(const char *pidfile)
+{
+	int f;
+
+	daemon(0, 0);
+
+	if (!pidfile)
+		return;
+
+	f = open(pidfile, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR);
+	if (f) {
+		char buf[128] = {0};
+		int flags;
+
+		flags = fcntl(f, F_GETFD);
+		if (flags != -1) {
+			flags |= FD_CLOEXEC;
+			fcntl(f, F_SETFD, flags);
+		}
+		if (lockf(f, F_TLOCK, 0) < 0) {
+			fprintf(stderr, "File '%s' exists. Aborting...\n",
+				pidfile);
+			exit(-1);
+		}
+		ftruncate(f, 0);
+		snprintf(buf, sizeof(buf), "%ld\n", (long)getpid());
+		write(f, buf, strlen(buf));
+	}
+}
 
 /* TODO: move following three functions to separate file */
 int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res)

@@ -2108,3 +2108,30 @@ int i1905_exit(void *handle)
 	fprintf(stderr, "i1905_exit\n");
 	return 0;
 }
+
+int i1905_main(void *user_options)
+{
+	struct i1905_useropts *opts = (struct i1905_useropts *)user_options;
+	void *i1905_handle;
+	int ret;
+
+
+	if (opts->daemonize)
+		do_daemonize(opts->pidfile);
+
+	start_logging(opts);
+
+	ret = i1905_init(&i1905_handle, opts);
+	if (ret) {
+		fprintf(stderr, IEEE1905_OBJECT ": Failed to init.\n");
+		return -1;
+	}
+
+	i1905_run(i1905_handle);
+
+	i1905_exit(i1905_handle);
+
+	stop_logging();
+
+	return 0;
+}
