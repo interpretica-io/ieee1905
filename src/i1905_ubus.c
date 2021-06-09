@@ -199,6 +199,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		char ifmacstr[18] = {0};
 		struct i1905_vendor_info *v;
 		struct i1905_neighbor_interface *link;
+		char ouistring[7] = {0};
 
 		if (iface->invalid)
 			continue;
@@ -213,11 +214,20 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 
 		blobmsg_add_string(bb, "media", media_type2str(iface->media));
 
-		if (self->version == I1905_VERSION_DOT_1A) {
-			blobmsg_add_string(bb, "genphy_oui", "TODO");
-			blobmsg_add_string(bb, "genphy_variant", "TODO");
-			blobmsg_add_string(bb, "genphy_url", "TODO");
+		sprintf(ouistring, "%02x%02x%02x", iface->genphy.oui[0],
+			iface->genphy.oui[1], iface->genphy.oui[2]);
+		blobmsg_add_string(bb, "genphy_oui", ouistring);
+		if (iface->genphy.variant) {
+			char varstr[3] = {0};
+
+			sprintf(varstr, "%02x", iface->genphy.variant);
+			blobmsg_add_string(bb, "genphy_variant", varstr);
+		} else {
+			blobmsg_add_string(bb, "genphy_variant", "");
 		}
+
+		blobmsg_add_string(bb, "genphy_url", iface->genphy.url ?
+				   iface->genphy.url : "");
 
 		blobmsg_add_string(bb, "power", !!(iface->ifstatus & IFF_UP) ?
 				   "on" : "off");	//FIXME

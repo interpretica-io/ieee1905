@@ -1,6 +1,5 @@
 /*
- * i1905.h
- * IEEE-1905 core definitions and functions.
+ * i1905.h - header file for ieee1905d daemon.
  *
  * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *
