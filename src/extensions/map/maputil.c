@@ -14,6 +14,7 @@
 #include <stdarg.h>
 
 #include "1905_tlvs.h"
+#include "cmdu.h"
 #include "map2.h"
 #include "map_module.h"
 
@@ -25,9 +26,6 @@ do {									\
 		(m[(f) / 8] |= (1 << ((f) % 8)));			\
 } while(0)
 
-
-extern const char *tlv_type2str(uint8_t type);	//FIXME
-extern const char *cmdu_type2str(uint16_t type);
 
 
 int map_prepare_cmdu_mask(uint8_t mask[], ...)

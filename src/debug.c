@@ -117,7 +117,7 @@ void log_message(int level, const char *fmt, ...)
 		vsyslog(syslog_level[level], fmt, args);
 
 	if (outfile) {
-		fprintf(outfile, "[%lu]: ", getpid());
+		fprintf(outfile, "[%d]: ", getpid());
 		vfprintf(outfile, fmt, args);
 	}
 

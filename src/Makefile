@@ -46,7 +46,7 @@ LIBS += -rdynamic -ldl
 
 .PHONY: all clean tests
 
-all: libmidgen.so ieee1905d libieee1905.so extmods tests
+all: libmidgen.so libieee1905.so ieee1905d extmods tests
 
 %.o: %.c
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
