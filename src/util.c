@@ -204,25 +204,3 @@ int if_brportnum(const char *ifname)
 
 	return portnum;
 }
-
-int test_util()
-{
-	ifopstatus_t op;
-	char buf[128] = { 0 };
-	uint8_t mac[6] = { 0 };
-	char names[32][16] = {0};
-	int n = 32;
-
-	if_getoperstate("enx18d6c71f5b64", &op);
-
-	printf("operstate: %s\n", rtnl_link_operstate2str(op, buf, 128));
-
-	if_gethwaddr("enx18d6c71f5b64", mac);
-	printf("mac: %02x:%02x:%02x:%02x:%02x:%02x\n",
-			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-
-
-	br_get_iflist("br-lan", &n, names);
-
-	return 0;
-}
