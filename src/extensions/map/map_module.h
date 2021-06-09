@@ -1,3 +1,12 @@
+/*
+ * map_module.h - header file for westside interface to map client applications.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * See LICENSE file for license related information.
+ *
+ */
+
 #ifndef MAP_MODULE_H
 #define MAP_MODULE_H
 

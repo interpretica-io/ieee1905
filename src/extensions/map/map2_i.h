@@ -1,3 +1,11 @@
+/*
+ * map2_i.h - header for internal use of multi-ap plugin.
+ *
+ * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * See LICENSE file for license related information.
+ *
+ */
 
 #ifndef MAP2_I_H
 #define MAP2_I_H
