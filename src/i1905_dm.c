@@ -875,6 +875,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_interface *rif = NULL;
 	struct i1905_device *rdev = NULL;
+	bool newdev = false;
 
 
 
@@ -892,10 +893,14 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		rdev->dev = self;
 		dbg("%s: New neighbor " MACFMT " discovered\n",
 		    __func__, MAC2STR(aladdr));
+		newdev = true;
 	}
 
 	rdev->tsp = time(NULL);
 
+	/* send this extra discovery to help neighbors find us quicker */
+	if (newdev)
+		i1905_send_topology_discovery(iface);
 
 	/* record macaddr of origin interface if not already done */
 	if (macaddr && !hwaddr_is_zero(macaddr) /* && !hwaddr_equal(aladdr, macaddr) */) {
