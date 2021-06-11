@@ -235,8 +235,8 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_add_u32(bb, "num_vendor_properties", iface->num_vendor);
 		a = blobmsg_open_array(bb, "properties");
 		list_for_each_entry(v, &iface->vendorlist, list) {
-			blobmsg_add_string(bb, "oui", "TODO");
-			blobmsg_add_string(bb, "data", "TODO");
+			blobmsg_add_string(bb, "oui", "");
+			blobmsg_add_string(bb, "data", "");
 		}
 		blobmsg_close_array(bb, a);
 
@@ -259,9 +259,9 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 
 			rdev = i1905_dm_neighbor_lookup(iface, link->aladdr);
 			if (rdev && rdev->version == I1905_VERSION_DOT_1A) {
-				blobmsg_add_string(bb, "genphy_oui", "TODO");
-				blobmsg_add_string(bb, "genphy_variant", "TODO");
-				blobmsg_add_string(bb, "genphy_url", "TODO");
+				blobmsg_add_string(bb, "genphy_oui", "");
+				blobmsg_add_string(bb, "genphy_variant", "");
+				blobmsg_add_string(bb, "genphy_url", "");
 			}
 
 			tt = blobmsg_open_table(bb, "metric");
@@ -290,9 +290,9 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	a = blobmsg_open_table(bb, "topology");
 	blobmsg_add_u8(bb, "enabled", self->topology.enable ? true : false);
 	blobmsg_add_string(bb, "status", "available");
-	blobmsg_add_u32(bb, "max_changelog", 100);	//TODO
-	blobmsg_add_u32(bb, "num_changelog", 0);	//TODO
-	blobmsg_add_string(bb, "last_change", "TODO");
+	blobmsg_add_u32(bb, "max_changelog", 100);
+	blobmsg_add_u32(bb, "num_changelog", 0);
+	blobmsg_add_string(bb, "last_change", "");
 	//TODO: changelog table
 
 	blobmsg_add_u32(bb, "num_device", self->topology.num_devices);
@@ -368,8 +368,8 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		aaa = blobmsg_open_array(bb, "vendor_properties");
 		list_for_each_entry(ven, &nbr->vendorlist, list) {
 			tt = blobmsg_open_table(bb, "");
-			blobmsg_add_string(bb, "oui", "TODO");
-			blobmsg_add_string(bb, "data", "TODO");
+			blobmsg_add_string(bb, "oui", "");
+			blobmsg_add_string(bb, "data", "");
 			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, aaa);
@@ -386,9 +386,9 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			blobmsg_add_string(bb, "media", media_type2str(rif->media));
 			blobmsg_add_string(bb, "power", "on");	//TODO
 			if (nbr->version == I1905_VERSION_DOT_1A) {
-				blobmsg_add_string(bb, "genphy_oui", "TODO");
-				blobmsg_add_string(bb, "genphy_variant", "TODO");
-				blobmsg_add_string(bb, "genphy_url", "TODO");
+				blobmsg_add_string(bb, "genphy_oui", "");
+				blobmsg_add_string(bb, "genphy_variant", "");
+				blobmsg_add_string(bb, "genphy_url", "");
 			}
 
 			if (IS_MEDIA_WIFI(rif->media)) {
