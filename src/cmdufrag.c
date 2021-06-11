@@ -16,6 +16,7 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "debug.h"
 #include "timer.h"
 #include "util.h"
 #include "bufutil.h"
@@ -27,145 +28,118 @@
 
 struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 {
-	struct cmdu_frag *frag_res = NULL;
+	uint8_t *ptr = data, *pptr = NULL;
 	struct cmdu_frag *frag = NULL;
 	struct cmdu_buff *cmdu = NULL;
-	uint16_t tnextfraglen = 0;
-	uint16_t tfraglen = 0;
-	int frag_residue = 0;
-	struct tlv *p = NULL;
 	int remlen = datalen;
-	uint8_t *ptr = data;
+	struct tlv *p = NULL;
 	uint16_t plen;
-	int ppos = 0;
 	int len = 0;
 
 
-	bufprintf(data, datalen, "Data to fragment");
+	fprintf(stderr, "datalen = %d\n", datalen);
+	/* bufprintf(data, datalen, "Data for fragment"); */
 
 	cmdu_for_each_tlv(p, data, remlen) {
 		ptr = (uint8_t *)p;
 
-
 		if (len + tlv_total_length(p) <= FRAG_DATA_SIZE_TLV) {
 			len += tlv_total_length(p);
+			dbg("%s: tlv-len = %d  seen-len = %d  remlen = %d\n",
+			    __func__, tlv_total_length(p), len, remlen);
 		} else {
-
-			tfraglen = FRAG_DATA_SIZE_TLV - len;
-			tnextfraglen = len + tlv_total_length(p) - FRAG_DATA_SIZE_TLV;
-			if (tfraglen <= TLV_HLEN) {
-				tfraglen = FRAG_DATA_SIZE_TLV;
-				tnextfraglen = len + tlv_total_length(p) - tfraglen;
+			if (len == 0) {
+				err("%s: tlv-len > %d\n", FRAG_DATA_SIZE_TLV);
+				return NULL;
 			}
 
 			if (!cmdu) {
 				cmdu = cmdu_alloc_frame(FRAG_DATA_SIZE_TLV);
 				if (!cmdu) {
-					printf("-ENOMEM\n");
+					warn("%s: -ENOMEM\n", __func__);
 					return NULL;
 				}
 
-				cmdu_put(cmdu, data, FRAG_DATA_SIZE_TLV);
+				cmdu_put(cmdu, data, len);
 				cmdu->num_frags = 0;
-				buf_put_be16(&cmdu->data[FRAG_DATA_SIZE_TLV - tfraglen + 1],
-					     tfraglen - TLV_HLEN);
-
-				bufprintf(cmdu->data, cmdu->datalen, "Fragment-0");
+				dbg("%s: frag[0] len = %d\n", __func__, cmdu->datalen);
+				/* bufprintf(cmdu->data, cmdu->datalen, "Frag-0"); */
 			} else {
-				if (frag_res) {
-					frag->data[frag_res->len] = p->type;
-					buf_put_be16(&frag_res->data[frag_res->len + 1],
-						     frag_residue - TLV_HLEN);
-					memcpy(&frag_res->data[frag_res->len + TLV_HLEN],
-					       ptr + TLV_HLEN, frag_residue - TLV_HLEN);
-					frag->len += frag_residue;
-					frag_residue = 0;
-					frag_res = NULL;
-				} else {
-					frag = calloc(1, FRAG_DATA_SIZE_TLV + sizeof(*frag));
-					if (!frag)
-						return NULL;
-
-					frag->data = (uint8_t *)(frag + 1);
-					frag->data[0] = p->type;
-					buf_put_be16(&frag->data[1], tfraglen - TLV_HLEN);
-					memcpy(&frag->data[TLV_HLEN], ptr + TLV_HLEN, tfraglen - TLV_HLEN);
-					frag->len += tfraglen;
-					list_add_tail(&frag->list, &cmdu->fraglist);
-					cmdu->num_frags++;
-				}
-			}
-
-			ppos = tfraglen;
-			plen = tnextfraglen;
-
-			while (plen + TLV_HLEN > FRAG_DATA_SIZE_TLV) {
 				frag = calloc(1, FRAG_DATA_SIZE_TLV + sizeof(*frag));
-				if (!frag)
+				if (!frag) {
+					warn("%s: -ENOMEM\n", __func__);
 					return NULL;
-
-				frag->data = (uint8_t *)(frag + 1);
-				frag->data[0] = p->type;
-				buf_put_be16(&frag->data[1], FRAG_DATA_SIZE);
-				memcpy(&frag->data[TLV_HLEN], &ptr[ppos], FRAG_DATA_SIZE);
-				frag->len += FRAG_DATA_SIZE_TLV;
-				list_add_tail(&frag->list, &cmdu->fraglist);
-				cmdu->num_frags++;
-
-				plen -= FRAG_DATA_SIZE;
-				ppos += FRAG_DATA_SIZE;
-			}
-
-			len = 0;
-
-			/* residue */
-			if (plen) {
-				frag = calloc(1, FRAG_DATA_SIZE_TLV + sizeof(*frag));
-				if (!frag)
-					return NULL;
-
-				frag->data = (uint8_t *)(frag + 1);
-				frag->data[0] = p->type;
-				buf_put_be16(&frag->data[1], plen);
-				memcpy(&frag->data[TLV_HLEN], &ptr[ppos], plen);
-				frag->len += plen + TLV_HLEN;
-				list_add_tail(&frag->list, &cmdu->fraglist);
-				cmdu->num_frags++;
-				if (frag->len + TLV_HLEN < FRAG_DATA_SIZE_TLV) {
-					frag_res = frag;
-					frag_residue = FRAG_DATA_SIZE_TLV - frag->len;
-				} else {
-					frag_res = NULL;
-					frag_residue = 0;
 				}
 
-				if (FRAG_DATA_SIZE_TLV - frag->len > TLV_HLEN)
-					len = frag->len;
+				frag->data = (uint8_t *)(frag + 1);
+				memcpy(frag->data, pptr, len);
+				frag->len = len;
+				list_add_tail(&frag->list, &cmdu->fraglist);
+				cmdu->num_frags++;
+				dbg("%s: frag[%d] len = %d\n", __func__,
+				    cmdu->num_frags, frag->len);
+				/* bufprintf(frag->data, frag->len, "Frag-x"); */
 			}
+
+			len = tlv_total_length(p);
+			pptr = ptr;
 		}
 	}
 
+	/* residue */
+	if (len > 0) {
+		if (!cmdu) {
+			cmdu = cmdu_alloc_frame(FRAG_DATA_SIZE_TLV);
+			if (!cmdu) {
+				warn("%s: -ENOMEM\n", __func__);
+				return NULL;
+			}
+
+			cmdu_put(cmdu, data, len);
+			cmdu->num_frags = 0;
+			dbg("%s: frag[0] len = %d\n", __func__, cmdu->datalen);
+			/* bufprintf(cmdu->data, cmdu->datalen, "Frag-0"); */
+		} else {
+			frag = calloc(1, FRAG_DATA_SIZE_TLV + sizeof(*frag));
+			if (!frag) {
+				warn("%s: -ENOMEM\n", __func__);
+				return NULL;
+			}
+
+			frag->data = (uint8_t *)(frag + 1);
+			memcpy(frag->data, pptr, len);
+			frag->len = len;
+			list_add_tail(&frag->list, &cmdu->fraglist);
+			cmdu->num_frags++;
+			dbg("%s: frag[%d] len = %d\n", __func__, cmdu->num_frags,
+			    frag->len);
+			/* bufprintf(frag->data, frag->len, "Frag-x"); */
+		}
+	}
 
 #ifdef I1905_DEBUG
-	printf("\ncmdu fragments\n");
-	printf("CMDU: len = %d\n", cmdu->datalen + TLV_HLEN);
-	for (i = 0; i < cmdu->datalen + TLV_HLEN; i++)
-		printf("%02x ", cmdu->data[i] & 0xff);
+{
+	int i;
 
-	printf("\n\n");
+	fprintf(stderr, "\ncmdu fragments\n");
+	fprintf(stderr, "CMDU: len = %d\n", cmdu->datalen);
+	for (i = 0; i < cmdu->datalen; i++)
+		fprintf(stderr, "%02x ", cmdu->data[i] & 0xff);
+
+	fprintf(stderr, "\n\n");
 
 	list_for_each_entry(frag, &cmdu->fraglist, list) {
-		printf("FRAGMENT: fraglen = %d\n", frag->len);
+		fprintf(stderr, "FRAGMENT: fraglen = %d\n", frag->len);
 		for (i = 0; i < frag->len; i++) {
-			printf("%02x ", frag->data[i] & 0xff);
+			fprintf(stderr, "%02x ", frag->data[i] & 0xff);
 		}
-		printf("\n\n");
+		fprintf(stderr, "\n\n");
 	}
+}
 #endif
 
 	return cmdu;
 }
-
 
 static struct cmdu_frag_rx *cmdufrag_lookup(void *rxfq, uint16_t type,
 					    uint16_t mid, uint8_t fid,
