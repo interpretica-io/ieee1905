@@ -475,8 +475,11 @@ int cmdu_put_tlv(struct cmdu_buff *c, struct tlv *t)
 
 int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len)
 {
-	if (!c || !bytes)
+	if (!c)
 		return -1;
+
+	if (!bytes)
+		return 0;
 
 	if (c->end - c->tail < len) {
 		fprintf(stderr, "%s: %d: c->end = %p c->tail = %p\n",
