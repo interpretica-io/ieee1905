@@ -340,6 +340,17 @@ struct i1905_topology {
 	struct list_head devlist;	/* list of i1905_device */
 };
 
+
+struct i1905_master_interface {
+	char ifname[16];
+	uint32_t ifindex;
+	uint8_t macaddr[6];
+	uint32_t ifstatus;
+	uint32_t num_ipaddrs;
+	struct ip_address *ipaddrs;
+	struct list_head list;
+};
+
 /* represents own 1905 device */
 struct i1905_selfdevice {
 	uint32_t tsp;
@@ -355,6 +366,9 @@ struct i1905_selfdevice {
 
 	uint32_t num_interface;
 	struct list_head iflist;	/* list of i1905_interface */
+
+	uint32_t num_master_interface;
+	struct list_head miflist;
 
 	struct i1905_fwdtable fwd;
 	struct i1905_topology topology;

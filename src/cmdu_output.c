@@ -1418,6 +1418,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 {
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct tlv_device_identification *ident;
+	struct i1905_master_interface *mif;
 	struct i1905_interface *ifs;
 	struct cmdu_buff *resp;
 	uint16_t mid = 0x1111;
@@ -1527,7 +1528,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 	}
 
 
-	t = cmdu_reserve_tlv(resp, 256);
+	t = cmdu_reserve_tlv(resp, 384);
 	if (!t) {
 		cmdu_free(resp);
 		return NULL;
@@ -1570,6 +1571,41 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 		}
 		dbg("Interface: " MACFMT ", added %d ipv4 addresses\n",
 		    MAC2STR(ifs->macaddr), tif4->num_ipv4);
+		i++;
+	}
+	ip4->num_interfaces = i;
+
+	/* consider ip addresses of master interfaces, if present */
+	list_for_each_entry(mif, &self->miflist, list) {
+		struct ipv4_interface *tif4;
+
+		ptr += offset;
+		tif4 = (struct ipv4_interface *)ptr;
+
+		offset = sizeof(struct ipv4_interface);
+		t->len += offset;
+
+		memcpy(tif4->macaddr, mif->macaddr, 6);
+		tif4->num_ipv4 = 0;
+
+		for (j = 0; j < mif->num_ipaddrs; j++) {
+			struct ipv4_entry *e;
+
+			if (mif->ipaddrs[j].family != AF_INET)
+				continue;
+
+			ptr += offset;
+			e = (struct ipv4_entry *)ptr;
+			e->type = IPV4_TYPE_UNKNOWN;
+			memcpy(e->address, &mif->ipaddrs[j].addr.ip4, 4);
+			//e->dhcpserver =	//TODO
+			tif4->num_ipv4 += 1;
+
+			offset = sizeof(struct ipv4_entry);
+			t->len += offset;
+		}
+		dbg("Interface: " MACFMT ", added %d ipv4 addresses\n",
+		    MAC2STR(mif->macaddr), tif4->num_ipv4);
 		i++;
 	}
 	ip4->num_interfaces = i;

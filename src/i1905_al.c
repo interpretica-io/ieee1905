@@ -160,7 +160,6 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	int ifindex;
 
 
-
 	if (!iface)
 		return -1;
 
@@ -186,10 +185,13 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	}
 
 	ret = if_isbridge_interface(iface->ifname);
-	if (ret > 0)
+	if (ret > 0) {
 		iface->is_brif = true;
-	else
+		iface->br_ifindex = ret;
+	} else {
 		iface->is_brif = false;
+		iface->br_ifindex = 0;
+	}
 
 
 	ret = if_getaddrs(iface->ifname, ips, &num);
@@ -358,6 +360,51 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	return 0;
 }
 
+int i1905_dm_update_master_interfaces(struct i1905_private *p)
+{
+	struct i1905_master_interface *m, *tmp;
+	struct ip_address ips[32] = {0};
+	int num = 32;
+	int ifindex;
+	int ret;
+
+	list_for_each_entry_safe(m, tmp, &p->dm.self.miflist, list) {
+		ifindex = if_nametoindex(m->ifname);
+		if (!ifindex) {
+			err("%s: %s vanished!\n", __func__, m->ifname);
+			continue;
+		}
+
+		m->ifindex = ifindex;
+		if_getflags(m->ifname, &m->ifstatus);
+		if (!(m->ifstatus & IFF_UP)) {
+			dbg("%s: %s not up\n", __func__, m->ifname);
+			continue;
+		}
+
+		dbg("%s: %s\n", __func__, m->ifname);
+		ret = if_getaddrs(m->ifname, ips, &num);
+		if (!ret) {
+			if (m->num_ipaddrs > 0) {
+				free(m->ipaddrs);
+				m->num_ipaddrs = 0;
+			}
+
+			if (num > 0) {
+				m->ipaddrs = calloc(num, sizeof(struct ip_address));
+				if (m->ipaddrs) {
+					m->num_ipaddrs = num;
+					memcpy(m->ipaddrs, ips, num * sizeof(struct ip_address));
+				} else {
+					dbg("%s: -ENOMEM!\n", __func__);
+				}
+			}
+		}
+	}
+
+	return 0;
+}
+
 int i1905_dm_refresh_self(struct i1905_private *p)
 {
 	struct i1905_interface *iface, *tmp;
@@ -378,6 +425,9 @@ int i1905_dm_refresh_self(struct i1905_private *p)
 
 		i1905_dm_update_interface_self(p, iface);
 	}
+
+	i1905_dm_update_master_interfaces(p);
+
 
 	return 0;
 }

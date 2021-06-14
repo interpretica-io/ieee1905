@@ -1479,6 +1479,59 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	return iface;
 }
 
+static int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_master_interface *m;
+	int ret;
+
+
+	m = calloc(1, sizeof(*m));
+	if (m) {
+		struct ip_address ips[32] = {0};
+		int num = 32;
+
+		snprintf(m->ifname, 16, "%s", ifname);
+		m->ifindex = if_nametoindex(ifname);
+		dbg("%s: %s: ifindex = %d\n", __func__, m->ifname, m->ifindex);
+		if_gethwaddr(ifname, m->macaddr);
+		if_getflags(ifname, &m->ifstatus);
+
+		ret = if_getaddrs(ifname, ips, &num);
+		if (!ret && num > 0) {
+			m->ipaddrs = calloc(num, sizeof(struct ip_address));
+			if (m->ipaddrs) {
+				m->num_ipaddrs = num;
+				memcpy(m->ipaddrs, ips, num * sizeof(struct ip_address));
+			} else {
+				dbg("%s: -ENOMEM!\n", __func__);
+			}
+		}
+
+		list_add_tail(&m->list, &priv->dm.self.miflist);
+		priv->dm.self.num_master_interface++;
+		return 0;
+	}
+
+	return -1;
+}
+
+static void i1905_free_master_interfaces(struct i1905_private *priv)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_master_interface *m, *tmp;
+
+
+	list_for_each_entry_safe(m, tmp, &self->miflist, list) {
+		list_del(&m->list);
+		self->num_master_interface--;
+		if (m->num_ipaddrs > 0) {
+			free(m->ipaddrs);
+			m->num_ipaddrs = 0;
+		}
+		free(m);
+	}
+}
+
 static int i1905_init_interfaces(struct i1905_private *p)
 {
 	struct i1905_config *cfg = &p->cfg;
@@ -1499,6 +1552,8 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			int i;
 
 			dbg("%s: %s is bridge\n", __func__, f->ifname);
+			i1905_add_master_interface(p, f->ifname);
+
 			br_ifindex = if_nametoindex(f->ifname);
 			ret = br_get_iflist(f->ifname, &n, ifnames);
 			if (ret)
@@ -1741,6 +1796,7 @@ static void i1905_exit_al(struct i1905_private *p)
 		return;
 
 	i1905_free_interfaces(p);
+	i1905_free_master_interfaces(p);
 
 #ifdef I1905_RXQ_CMDU
 	worker_exit(&p->rxwork);
