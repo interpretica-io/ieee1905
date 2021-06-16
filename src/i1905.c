@@ -229,7 +229,7 @@ static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 {
 	char cmd[512] = {0};
 	const char *fmt =
-		"ebtables -t broute -D BROUTING " MACFMT " -p 0x893a -j DROP";
+		"ebtables -t broute -D BROUTING -d " MACFMT " -p 0x893a -j DROP";
 
 
 	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr));
@@ -243,6 +243,25 @@ static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905));
+	dbg("%s\n", cmd);
+	system(cmd);
+}
+
+static void i1905_bypass_bridge_flow(uint8_t *macaddr)
+{
+	char cmd[512] = {0};
+	const char *clr =
+		"ebtables -t broute -D BROUTING -d " MACFMT " -p 0x893a -j DROP";
+	const char *set =
+		"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP";
+
+
+	snprintf(cmd, 511, clr, MAC2STR(macaddr));
+	dbg("%s\n", cmd);
+	system(cmd);
+
+	memset(cmd, 0, sizeof(cmd));
+	snprintf(cmd, 511, set, MAC2STR(macaddr));
 	dbg("%s\n", cmd);
 	system(cmd);
 }
@@ -1544,10 +1563,9 @@ static int i1905_init_interfaces(struct i1905_private *p)
 		dbg("%s: ifname = %s\n", __func__, f->ifname);
 
 		if (f->is_bridge && if_isbridge(f->ifname)) {
-			char cmd[512] = {0};
 			char ifnames[32][16] = {0};
-			int n = 32;
 			uint32_t br_ifindex = 0;
+			int n = 32;
 			int ret;
 			int i;
 
@@ -1570,30 +1588,14 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				/* fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr)); */
 
-
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
 
-				loud("bypass bridge flow for unicast CMDUs to " MACFMT "\n",
-				     MAC2STR(iface->macaddr));
-				snprintf(cmd, 511,
-					"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
-					MAC2STR(iface->macaddr));
-				system(cmd);
+				i1905_bypass_bridge_flow(iface->macaddr);
 			}
 
-			loud("bypass bridge flow for CMDUs to our AL-address\n");
-			snprintf(cmd, 511,
-				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
-				MAC2STR(cfg->macaddr));
-			system(cmd);
-
-
-			loud("bypass bridge flow for multicast CMDUs\n");
-			snprintf(cmd, 511,
-				"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP",
-				MAC2STR(MCAST_1905));
-			system(cmd);
+			i1905_bypass_bridge_flow(cfg->macaddr);
+			i1905_bypass_bridge_flow(MCAST_1905);
 
 			i1905_get_known_neighbors(p, f->ifname);
 		} else {
@@ -1647,6 +1649,7 @@ void i1905_free_interfaces(struct i1905_private *priv)
 
 	list_for_each_entry_safe(iface, tmp, &priv->dm.self.iflist, list) {
 		list_del(&iface->list);
+		i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
 		i1905_free_interface(priv, iface, i1905_free_interface_priv);
 	}
 }
