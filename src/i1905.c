@@ -724,7 +724,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			//dev_macaddr = zero
 			//dev_ifname = ""
 			memcpy(frmdup->aladdr, iface->aladdr, 6);
-			err("TX CLONE\n");
+			dbg("TX CLONE\n");
 #ifdef I1905_RXQ_CMDU
 			cmdu_enqueue(&priv->rxqueue, frmdup);
 #endif
@@ -885,7 +885,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 			//dev_macaddr = zero
 			//dev_ifname = ""
 			memcpy(frmdup->aladdr, iface->aladdr, 6);
-			err("TX CLONE\n");
+			dbg("TX CLONE\n");
 #ifdef I1905_RXQ_CMDU
 			cmdu_enqueue(&priv->rxqueue, frmdup);
 #endif
@@ -900,7 +900,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	}
 
 //out_enqueue:
-	err("TX CMDU %s (%d)\n", iface->ifname, iface->ifindex);
+	dbg("TX CMDU %s (%d)\n", iface->ifname, iface->ifindex);
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
