@@ -29,7 +29,7 @@ struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 
 	e = calloc(1, sizeof(*e));
 	if (!e) {
-		fprintf(stderr, "calloc failed. err = NOMEM\n");
+		err("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -58,6 +58,8 @@ struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 static void neigh_entry_delete(struct neigh_entry *e)
 {
 	if (e) {
+		dbg("Removing entry " MACFMT"\n", MAC2STR(e->macaddr));
+
 		if (e->cookie)
 			free(e->cookie);
 
@@ -69,10 +71,22 @@ static void neigh_entry_delete(struct neigh_entry *e)
 static void neigh_probing_timer_run(atimer_t *t)
 {
 	struct neigh_entry *e = container_of(t, struct neigh_entry, probing_timer);
+	struct ip_address_entry *x;
 
-	dbg("===== TODO: Probe " MACFMT " ===>\n", MAC2STR(e->macaddr));
 
-	//TODO: arping
+	dbg("Probe " MACFMT " ===>\n", MAC2STR(e->macaddr));
+
+	list_for_each_entry(x, &e->iplist, list) {
+		char cmd[256] = {0};
+		char ipbuf[46] = {0};
+
+		if (x->ip.family != AF_INET)
+			continue;
+
+		inet_ntop(x->ip.family, &x->ip.addr, ipbuf, sizeof(ipbuf));
+		snprintf(cmd, 255, "arping -c 2 -w 1 %s &", ipbuf);
+		system(cmd);
+	}
 }
 
 static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
@@ -98,13 +112,13 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 			 * If no response within 5s, then delete it from this
 			 * active list.
 			 */
-			if (!e->probing == 0) {
+			if (!e->probing) {
 				timer_init(&e->probing_timer, neigh_probing_timer_run);
 				timer_set(&e->probing_timer, 1000);
 				e->probing = 1;
 
-				/* give (1+5)s for probing the entry to complete */
-				e->ageing_time = 6000;
+				/* give 1+15s for probing the entry to complete */
+				e->ageing_time = 16000;
 				timeradd_msecs(&now, e->ageing_time, &e->ageing_tmo);
 			} else {
 				st->pending_cnt--;
@@ -404,9 +418,8 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		struct ip_address_entry *ipaddr;
 		bool ipknown = false;
 
-		/* fprintf(stderr,
-			"Update: macaddr = " MACFMT " state = 0x%04x\n",
-			MAC2STR(macaddr), state); */
+		dbg7("Update: macaddr = " MACFMT " state = 0x%04x\n",
+		     MAC2STR(macaddr), state);
 
 		pthread_mutex_lock(&q->qlock);
 		e->state = state;
@@ -415,8 +428,8 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 
 		/* reset probing if state becomes reachable */
 		if (e->probing && timer_pending(&e->probing_timer)) {
-			/* fprintf(stderr, "**** Resetting PROBING timer for " MACFMT "\n",
-				MAC2STR(e->macaddr)); */
+			dbg7("Resetting PROBING timer for " MACFMT "\n",
+			     MAC2STR(e->macaddr));
 			timer_del(&e->probing_timer);
 			e->probing = 0;
 		}
