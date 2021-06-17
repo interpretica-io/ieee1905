@@ -152,6 +152,35 @@ static int i1905_ubus_dump_neighbors(struct i1905_private *priv, struct blob_buf
 	return 0;
 }
 
+static int i1905_ubus_dump_non1905neighbors(struct i1905_private *priv,
+					    struct blob_buf *bb)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_interface *lif;
+	void *a, *aa, *aaa;
+
+
+	a = blobmsg_open_array(bb, "non1905_neighbors");
+	list_for_each_entry(lif, &self->iflist, list) {
+		struct i1905_non1905_neighbor *nnbr;
+		char xnbr[18] = {0};
+
+		aa = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "ifname", lif->ifname);
+
+		aaa = blobmsg_open_array(bb, lif->ifname);
+		list_for_each_entry(nnbr, &lif->non1905_nbrlist, list) {
+			hwaddr_ntoa(nnbr->macaddr, xnbr);
+			blobmsg_add_string(bb, "", xnbr);
+		}
+		blobmsg_close_array(bb, aaa);
+		blobmsg_close_table(bb, aa);
+	}
+	blobmsg_close_array(bb, a);
+
+	return 0;
+}
+
 static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
@@ -556,6 +585,24 @@ int i1905_ubus_neighbors(struct ubus_context *ctx, struct ubus_object *obj,
 	blob_buf_init(&bb, 0);
 
 	i1905_ubus_dump_neighbors(p, &bb);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return 0;
+}
+
+int i1905_ubus_non1905neighbors(struct ubus_context *ctx, struct ubus_object *obj,
+				struct ubus_request_data *req, const char *method,
+				struct blob_attr *msg)
+{
+	struct blob_buf bb;
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	i1905_ubus_dump_non1905neighbors(p, &bb);
 
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
@@ -1379,12 +1426,13 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[9] = {
+	struct ubus_method m[10] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
 		UBUS_METHOD_NOARG("info", i1905_ubus_info),
 		UBUS_METHOD_NOARG("neighbors", i1905_ubus_neighbors),
+		UBUS_METHOD_NOARG("others", i1905_ubus_non1905neighbors),
 		UBUS_METHOD("apconfig", i1905_ubus_apconfig, apconfig_policy),
 		UBUS_METHOD_NOARG("refresh", i1905_ubus_refresh),
 		UBUS_METHOD("cmdu", i1905_ubus_cmdu_tx, cmdu_tx_policy),
