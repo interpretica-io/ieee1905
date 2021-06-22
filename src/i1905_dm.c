@@ -64,6 +64,26 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 	fprintf(stderr, "TODO: FREE device " MACFMT "\n", MAC2STR(rdev->aladdr));
 }
 
+static void i1905_dm_interface_peer_staletimer_cb(atimer_t *t)
+{
+	struct i1905_neighbor_interface *ifpeer =
+		container_of(t, struct i1905_neighbor_interface, staletimer);
+	struct i1905_interface *iface = ifpeer->iface;
+
+
+	if (!iface) {
+		err("link ageout: iface = NULL!\n");
+		return;
+	}
+
+	warn("Deleting link " MACFMT " <---> " MACFMT"\n",
+	     MAC2STR(iface->macaddr), MAC2STR(ifpeer->macaddr));
+
+	list_del(&ifpeer->list);
+	iface->num_links--;
+	free(ifpeer);
+}
+
 struct i1905_bridge_tuple *i1905_dm_neighbor_brtuple_create(int num_macaddr)
 {
 	struct i1905_bridge_tuple *br;
@@ -108,7 +128,7 @@ struct i1905_net_neighbor *i1905_dm_neighbor_nbr_create(void)
 	return rnbr;
 }
 
-struct i1905_neighbor_interface *i1905_dm_interface_peer_create(void)
+struct i1905_neighbor_interface *i1905_dm_interface_peer_create(struct i1905_interface *iface)
 {
 	struct i1905_neighbor_interface *ifpeer;
 
@@ -117,6 +137,11 @@ struct i1905_neighbor_interface *i1905_dm_interface_peer_create(void)
 		fprintf(stderr, "-ENOMEM\n");
 		return NULL;
 	}
+
+	ifpeer->iface = iface;
+	ifpeer->tsp = time(NULL);
+	timer_init(&ifpeer->staletimer, i1905_dm_interface_peer_staletimer_cb);
+	timer_set(&ifpeer->staletimer, 75000);
 
 	return ifpeer;
 }
@@ -153,8 +178,11 @@ struct i1905_neighbor_interface *i1905_dm_interface_peer_lookup(struct i1905_int
 	struct i1905_neighbor_interface *ifpeer = NULL;
 
 	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
-		if (hwaddr_equal(ifpeer->macaddr, ifpeer_macaddr))
+		if (hwaddr_equal(ifpeer->macaddr, ifpeer_macaddr)) {
+			ifpeer->tsp = time(NULL);
+			timer_set(&ifpeer->staletimer, 75000);
 			return ifpeer;
+		}
 	}
 
 	return NULL;
@@ -169,6 +197,8 @@ struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *if
 		if (hwaddr_equal(ifpeer->macaddr, macaddr) ||
 		    hwaddr_equal(ifpeer->aladdr, macaddr)) {
 
+			ifpeer->tsp = time(NULL);
+			timer_set(&ifpeer->staletimer, 75000);
 			return ifpeer;
 		}
 	}
@@ -194,16 +224,35 @@ struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 	return rif;
 }
 
+void i1905_free_interface_links(struct i1905_interface *iface)
+{
+	struct i1905_neighbor_interface *ifpeer, *tmp;
+
+
+	/* stop link timers and free links */
+	list_for_each_entry_safe(ifpeer, tmp, &iface->nbriflist, list) {
+		if (timer_pending(&ifpeer->staletimer))
+			timer_del(&ifpeer->staletimer);
+
+		list_del(&ifpeer->list);
+		free(ifpeer);
+	}
+
+	iface->num_links = 0;
+}
+
 void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 {
+	struct i1905_neighbor_interface *ifpeer, *tmp;
+
 	if (!iface)
 		return;
 
 	if (iface->mediainfo)
 		free(iface->mediainfo);
 
+	i1905_free_interface_links(iface);
 	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
-	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
 	list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
 
 	free(iface);
@@ -376,8 +425,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 	}
 
 	/* replace old nbrlist with this one */
-	list_flush(&rif->nbriflist, struct i1905_neighbor_interface, list);
-	rif->num_links = 0;
+	i1905_free_interface_links(rif);
 
 	remlen -= 6;	/* local_macaddr */
 	j = 0;
@@ -386,7 +434,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 		//struct i1905_net_neighbor *rdev_nbr = NULL;
 		struct i1905_neighbor_interface *nif;
 
-		nif = i1905_dm_interface_peer_create();
+		nif = i1905_dm_interface_peer_create(rif);
 		if (nif) {
 			memcpy(nif->aladdr, nbr->nbr[j].aladdr, 6);
 			//TODO: nif->macaddr ?
@@ -569,14 +617,13 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 	}
 
 	/* replace old nbrlist with this one */
-	list_flush(&rif->nbriflist, struct i1905_neighbor_interface, list);
-	rif->num_links = 0;
+	i1905_free_interface_links(rif);
 
 
 	while (remlen >= remlen_min) {
 		struct i1905_neighbor_interface *nif;
 
-		nif = i1905_dm_interface_peer_create();
+		nif = i1905_dm_interface_peer_create(rif);
 		if (!nif) {
 			fprintf(stderr, "-ENOMEM\n");
 			return -1;
@@ -913,7 +960,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 				/* add this macaddr as if_peer if not already done */
 				if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
 				if (!if_peer) {
-					if_peer = i1905_dm_interface_peer_create();
+					if_peer = i1905_dm_interface_peer_create(iface);
 					dbg("%s: *** %s created if_peer\n", __func__, iface->ifname);
 					if (if_peer) {
 						dbg("***NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
@@ -950,7 +997,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		/* add this macaddr as if_peer if not already done */
 		if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
 		if (!if_peer) {
-			if_peer = i1905_dm_interface_peer_create();
+			if_peer = i1905_dm_interface_peer_create(iface);
 			if (if_peer) {
 				dbg("+++ NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
 				    MAC2STR(aladdr), MAC2STR(macaddr));

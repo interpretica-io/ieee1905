@@ -196,6 +196,9 @@ struct i1905_neighbor_interface {
 	struct i1905_genphy genphy;
 	struct i1905_metric metric;
 	struct list_head list;
+	time_t tsp;
+	atimer_t staletimer;
+	struct i1905_interface *iface;
 };
 
 struct i1905_non1905_neighbor {

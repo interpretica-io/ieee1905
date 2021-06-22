@@ -463,9 +463,6 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 	return n;
 }
 
-
-extern void i1905_dm_neighbor_free(struct i1905_device *dev);
-
 static void i1905_free_interface(struct i1905_private *priv,
 				 struct i1905_interface *iface,
 				 void (*free_ifpriv)(struct i1905_private *priv,
@@ -487,8 +484,6 @@ static void i1905_free_interface(struct i1905_private *priv,
 		free(iface->ipaddrs);
 
 	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
-	//list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
-
 	//list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list); //FIXME
 
 	//i1905_free_interface_neighbors
@@ -514,7 +509,7 @@ static void i1905_free_interface(struct i1905_private *priv,
 	}
 #endif
 
-	list_flush(&iface->nbriflist, struct i1905_neighbor_interface, list);
+	i1905_free_interface_links(iface);
 
 	free(iface);
 }

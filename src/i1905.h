@@ -260,4 +260,6 @@ struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *
 struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *iface,
 						      uint8_t *macaddr);
 
+void i1905_free_interface_links(struct i1905_interface *iface);
+
 #endif /* I1905_H */
