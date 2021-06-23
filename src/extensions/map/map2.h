@@ -883,8 +883,7 @@ struct tlv_tunnel_msg_type {
 
 /** TLV: Tunneled message */
 struct tlv_tunneled {
-	uint16_t len;
-	uint8_t frame[];
+	uint8_t frame[0];
 } __attribute__((packed));
 
 
