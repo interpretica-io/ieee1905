@@ -139,6 +139,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		{ .name = "extmodule", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_I1905_ATTRS];
+	bool auto_macaddr = false;
 
 
 	uci_parse_section(s, opts, NUM_I1905_ATTRS, tb);
@@ -153,12 +154,24 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 	if (tb[I1905_MACADDRESS]) {
 		const char *val = tb[I1905_MACADDRESS]->v.string;
 
-		hwaddr_aton(val, cfg->macaddr);
+		if (!strncmp(val, "auto", 4)) {
+			auto_macaddr = true;
+		} else {
+			if (strlen(val) != 17)
+				return -1;
+
+			hwaddr_aton(val, cfg->macaddr);
+		}
 	} else {
+		auto_macaddr = true;
+	}
+
+	if (auto_macaddr) {
 		/* generate random al-addr */
 		get_random_bytes(6, cfg->macaddr);
 		cfg->macaddr[0] &= 0xfe;
 		cfg->macaddr[0] |= 0x02;
+		cfg->update_config = true;
 
 		fprintf(stderr, "%s: random al-addr = " MACFMT "\n",
 			__func__, MAC2STR(cfg->macaddr));
@@ -464,6 +477,8 @@ int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
 	struct uci_context *ctx;
 	struct uci_package *pkg;
 	struct uci_element *e;
+	int ret = 0;
+
 
 	ctx = uci_alloc_context();
 	if (!ctx)
@@ -483,15 +498,27 @@ int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
 		struct uci_section *s = uci_to_section(e);
 
 		if (!strcmp(s->type, "ieee1905"))
-			i1905_config_get_base(cfg, s);
+			ret |= i1905_config_get_base(cfg, s);
 		else if (!strcmp(s->type, "al-iface"))
-			i1905_config_get_aliface(cfg, s);
+			ret |= i1905_config_get_aliface(cfg, s);
 		else if (!strcmp(s->type, "ap"))
-			i1905_config_get_ap(cfg, s);
+			ret |= i1905_config_get_ap(cfg, s);
+	}
+
+	if (cfg->update_config) {
+		struct uci_section *s;
+		char aladdr[18] = {0};
+
+		s = uci_lookup_section(ctx, pkg, "ieee1905");
+		if (s) {
+			hwaddr_ntoa(cfg->macaddr, aladdr);
+			uci_add_option(ctx, pkg, s, "macaddress", aladdr, false);
+			uci_commit(ctx, &pkg, false);
+		}
 	}
 
 	uci_free_context(ctx);
-	return 0;
+	return ret;
 }
 
 int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)

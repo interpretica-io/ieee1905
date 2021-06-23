@@ -58,7 +58,6 @@ struct i1905_apconfig {
 };
 
 struct i1905_config {
-	//struct ubus_context *uctx;
 	const char *objname;
 	bool enabled;
 	uint32_t registrar;		/* bitmap of I1905_CONFIG_REGISTRAR_* */
@@ -67,6 +66,7 @@ struct i1905_config {
 	uint8_t macaddr[6];		/* AL macaddress */
 	struct list_head iflist;	/* list of i1905_iface_config */
 	struct list_head reglist;	/* list of i1905_apconfig */
+	bool update_config;
 };
 
 

@@ -2082,7 +2082,12 @@ int i1905_init(void **priv, void *opts)
 
 	/* read from config */
 	i1905_config_defaults(&p->cfg);
-	i1905_reconfig(&p->cfg, uopts->confpath, uopts->conffile);
+	ret = i1905_reconfig(&p->cfg, uopts->confpath, uopts->conffile);
+	if (ret) {
+		err("Invalid config\n");
+		goto out_err;
+	}
+
 	i1905_dump_config(&p->cfg);
 
 	dbg("%s:  priv = %p  registrar (2G = %d, 5G = %d))\n", __func__, p,
