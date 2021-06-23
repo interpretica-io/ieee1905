@@ -54,6 +54,7 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 	int i;
 
 	list_del(&rdev->list);
+	dev->topology.num_devices--;
 
 	/* clear netregistrar */
 	for (i = 0; i < IEEE80211_FREQUENCY_BAND_NUM; i++) {
@@ -61,7 +62,8 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 			memset(dev->netregistrar[i], 0, 6);
 	}
 
-	fprintf(stderr, "TODO: FREE device " MACFMT "\n", MAC2STR(rdev->aladdr));
+	dbg("free neighbor device " MACFMT "\n", MAC2STR(rdev->aladdr));
+	i1905_dm_neighbor_free(rdev);
 }
 
 static void i1905_dm_interface_peer_staletimer_cb(atimer_t *t)
@@ -279,7 +281,7 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	//INIT_LIST_HEAD(&rdev->reglist);
 
 	timer_init(&rdev->agetimer, i1905_dm_neighbor_agetimer_cb);
-	timer_set(&rdev->agetimer, 180000);	/* 180s */
+	timer_set(&rdev->agetimer, 125000);	/* 125s */
 
 	return rdev;
 }
@@ -344,7 +346,7 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	//TODO: improve lookup
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
 		if (hwaddr_equal(rdev->aladdr, aladdr)) {
-			timer_set(&rdev->agetimer, 180000); /* reset ageout */
+			timer_set(&rdev->agetimer, 125000); /* reset ageout */
 			return rdev;
 		}
 	}
