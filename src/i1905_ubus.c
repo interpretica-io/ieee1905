@@ -1087,6 +1087,9 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 		iface = list_first_entry(&p->dm.self.iflist, struct i1905_interface, list);
 	}
 
+	if (!iface)
+		return UBUS_STATUS_INVALID_ARGUMENT;
+
 	if (tb[CMDU_PREP_ARGS]) {
 		blobmsg_for_each_attr(attr, tb[CMDU_PREP_ARGS], rem) {
 			int len = blobmsg_data_len(attr);
