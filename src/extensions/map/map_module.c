@@ -342,5 +342,8 @@ void map_remove_object(void *priv)
 			free((void *)p->obj.methods);
 			free((void *)p->obj.name);
 		}
+
+		if (p->obj_notify.id != -1)
+			ubus_remove_object(p->ctx, &p->obj_notify);
 	}
 }
