@@ -620,6 +620,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 		[2] = { .type = TLV_TYPE_SUPPORTED_FREQ_BAND, .present = TLV_PRESENT_ONE },
 	};
 	struct tlv_supported_band *freq;
+	uint8_t aladdr_origin[6] = {0};
 	struct i1905_interface *iface;
 	struct i1905_selfdevice *self;
 	struct i1905_interface *ifs;
@@ -627,10 +628,6 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 	int ret;
 
 
-
-	//TODO: processed by extensions; use meaningful flag
-	if (rxf->flags == 1)
-		return 0;
 
 	trace("%s -------------->\n", __func__);
 
@@ -647,6 +644,26 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 		return -1;
 
 	//TODO: ignore this renew if not from the already established registrar
+
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	if (hwaddr_is_zero(aladdr_origin)) {
+		dbg("%s: Discard ap-autoconfig renew from aladdr = 0!\n",
+		    __func__);
+
+		return -1;
+	}
+
+	/* relay mcast the received cmdu */
+	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, rxf->origin,
+					  ETHERTYPE_1905, rxf);
+	if (ret)
+		fprintf(stderr, "Error relaying AP_AUTOCONFIG_RENEW\n");
+
+
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
 		fprintf(stderr,
