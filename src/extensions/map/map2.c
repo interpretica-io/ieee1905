@@ -248,13 +248,15 @@ int map_init(void **priv, void *cfg)
 
 static int map_exit(void *priv)
 {
-	if (priv) {
-		timer_del(&priv->t);
-		map_unregister_modules(priv);
-		map_remove_object(priv);
+	struct map_private *p = (struct map_private *)priv;
+
+	if (p) {
+		timer_del(&p->t);
+		map_unregister_modules(p);
+		map_remove_object(p);
 
 		fprintf(stderr, "%s() free priv data\n", __func__);
-		free(priv);
+		free(p);
 	}
 
 	return 0;
