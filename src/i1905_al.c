@@ -196,16 +196,22 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 	ret = if_getaddrs(iface->ifname, ips, &num);
 	if (!ret) {
-		free(iface->ipaddrs);
-		iface->num_ipaddrs = 0;
-		iface->ipaddrs = calloc(num, sizeof(struct ip_address));
-		if (!iface->ipaddrs) {
-			fprintf(stderr, "-ENOMEM!\n");
-			return -1;
+		if (iface->ipaddrs) {
+			free(iface->ipaddrs);
+			iface->ipaddrs = NULL;
+			iface->num_ipaddrs = 0;
 		}
 
-		iface->num_ipaddrs = num;
-		memcpy(iface->ipaddrs, ips, num * sizeof(struct ip_address));
+		if (num > 0) {
+			iface->ipaddrs = calloc(num, sizeof(struct ip_address));
+			if (!iface->ipaddrs) {
+				fprintf(stderr, "-ENOMEM!\n");
+				return -1;
+			}
+
+			iface->num_ipaddrs = num;
+			memcpy(iface->ipaddrs, ips, num * sizeof(struct ip_address));
+		}
 	}
 
 	//TODO: improve
