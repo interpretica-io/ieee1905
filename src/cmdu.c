@@ -270,6 +270,10 @@ struct cmdu_buff *cmdu_alloc_simple(uint16_t type, uint16_t *mid)
 		*mid = cmdu_get_next_mid();
 
 	cmdu_set_mid(f, *mid);
+
+	if (cmdu_should_relay(type))
+		CMDU_SET_RELAY_MCAST(f->cdata);
+
 	CMDU_SET_LAST_FRAGMENT(f->cdata);
 
 	return f;
