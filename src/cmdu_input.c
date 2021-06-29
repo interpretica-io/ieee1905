@@ -471,6 +471,12 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 		neigh_set_1905_slave(&((struct i1905_private *)priv)->neigh_q, rxf->origin);
 	}
 
+	/* relay mcast the received cmdu */
+	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, rxf->origin,
+					  ETHERTYPE_1905, rxf);
+	if (ret)
+		fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
+
 	/* processed by extensions; don't proceed further */
 	if (rxf->flags == 1)
 		return 0;
@@ -497,11 +503,6 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 		return ret;
 	}
 
-	/* relay mcast the received cmdu */
-	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, iface->aladdr,
-					  ETHERTYPE_1905, rxf);
-	if (ret)
-		fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
 
 	return ret;
 }

@@ -615,7 +615,7 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 
 
 	/* copy ethhdr + vlan tag? */
-	frm->head += 4;		// TODO: vlan
+	//frm->head += 4;		// TODO: vlan
 
 	eh = (struct ether_header *)frm->head;
 	frm->len = frm->datalen + sizeof(struct ether_header) +
