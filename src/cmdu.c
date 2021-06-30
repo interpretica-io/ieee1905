@@ -335,6 +335,10 @@ struct cmdu_buff *cmdu_alloc_custom(uint16_t type, uint16_t *mid, char *ifname,
 	}
 
 	cmdu_set_type(f, type);
+
+	if (*mid == 0)
+		*mid = cmdu_get_next_mid();
+
 	cmdu_set_mid(f, *mid);
 
 	ret = cmdu_copy_tlvs_linear(f, tlvs, tlvslen);
