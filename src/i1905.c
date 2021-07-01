@@ -945,9 +945,10 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_1905, rxf->head, 1518,
 			       0, NULL, NULL);
 		if (res == -1) {
-			cmdu_free(rxf);
-			if (errno == EAGAIN || errno == EWOULDBLOCK)
+			if (errno == EAGAIN || errno == EWOULDBLOCK) {
+				cmdu_free(rxf);
 				return;
+			}
 
 			break;
 		}
@@ -1126,9 +1127,10 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
-			cmdu_free(rxf);
-			if (errno == EAGAIN || errno == EWOULDBLOCK)
+			if (errno == EAGAIN || errno == EWOULDBLOCK) {
+				cmdu_free(rxf);
 				return;
+			}
 
 			break;
 		}
