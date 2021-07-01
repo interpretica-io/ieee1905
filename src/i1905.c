@@ -730,6 +730,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 
 	frm = cmdu_fragment(data, datalen);
 	if (!frm) {
+		//TODO: free frm and frmdup?
 		err("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
@@ -944,6 +945,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_1905, rxf->head, 1518,
 			       0, NULL, NULL);
 		if (res == -1) {
+			cmdu_free(rxf);
 			if (errno == EAGAIN || errno == EWOULDBLOCK)
 				return;
 
@@ -1124,6 +1126,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
+			cmdu_free(rxf);
 			if (errno == EAGAIN || errno == EWOULDBLOCK)
 				return;
 
