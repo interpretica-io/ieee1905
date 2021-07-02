@@ -947,6 +947,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		if (res == -1) {
 			if (errno == EAGAIN || errno == EWOULDBLOCK) {
 				cmdu_free(rxf);
+				ifpriv->rxcmdu = NULL;
 				return;
 			}
 
@@ -1129,6 +1130,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		if (res == -1) {
 			if (errno == EAGAIN || errno == EWOULDBLOCK) {
 				cmdu_free(rxf);
+				ifpriv->rxlldp = NULL;
 				return;
 			}
 
