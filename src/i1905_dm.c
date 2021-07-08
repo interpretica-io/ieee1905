@@ -46,6 +46,9 @@
 
 #include "1905_tlvs.h"
 
+#define I1905_IFLINK_AGEOUT	65000	/* msecs */
+#define I1905_NEIGHBOR_AGEOUT	70000	/* msecs */
+
 
 static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 {
@@ -143,7 +146,7 @@ struct i1905_neighbor_interface *i1905_dm_interface_peer_create(struct i1905_int
 	ifpeer->iface = iface;
 	ifpeer->tsp = time(NULL);
 	timer_init(&ifpeer->staletimer, i1905_dm_interface_peer_staletimer_cb);
-	timer_set(&ifpeer->staletimer, 75000);
+	timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 
 	return ifpeer;
 }
@@ -182,7 +185,7 @@ struct i1905_neighbor_interface *i1905_dm_interface_peer_lookup(struct i1905_int
 	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
 		if (hwaddr_equal(ifpeer->macaddr, ifpeer_macaddr)) {
 			ifpeer->tsp = time(NULL);
-			timer_set(&ifpeer->staletimer, 75000);
+			timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 			return ifpeer;
 		}
 	}
@@ -200,7 +203,7 @@ struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *if
 		    hwaddr_equal(ifpeer->aladdr, macaddr)) {
 
 			ifpeer->tsp = time(NULL);
-			timer_set(&ifpeer->staletimer, 75000);
+			timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 			return ifpeer;
 		}
 	}
@@ -281,7 +284,7 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	//INIT_LIST_HEAD(&rdev->reglist);
 
 	timer_init(&rdev->agetimer, i1905_dm_neighbor_agetimer_cb);
-	timer_set(&rdev->agetimer, 125000);	/* 125s */
+	timer_set(&rdev->agetimer, I1905_NEIGHBOR_AGEOUT);
 
 	return rdev;
 }
@@ -346,7 +349,8 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	//TODO: improve lookup
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
 		if (hwaddr_equal(rdev->aladdr, aladdr)) {
-			timer_set(&rdev->agetimer, 125000); /* reset ageout */
+			/* reset ageout */
+			timer_set(&rdev->agetimer, I1905_NEIGHBOR_AGEOUT);
 			return rdev;
 		}
 	}
