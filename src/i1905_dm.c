@@ -41,8 +41,11 @@
 #include "util.h"
 #include "bufutil.h"
 #include "cmdu.h"
+#include "cmdu_ackq.h"
+#include "cmdufrag.h"
 #include "config.h"
 #include "i1905_dm.h"
+#include "i1905.h"
 
 #include "1905_tlvs.h"
 
@@ -50,24 +53,6 @@
 #define I1905_NEIGHBOR_AGEOUT	70000	/* msecs */
 
 
-static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
-{
-	struct i1905_device *rdev = container_of(t, struct i1905_device, agetimer);
-	struct i1905_selfdevice *dev = rdev->dev;
-	int i;
-
-	list_del(&rdev->list);
-	dev->topology.num_devices--;
-
-	/* clear netregistrar */
-	for (i = 0; i < IEEE80211_FREQUENCY_BAND_NUM; i++) {
-		if (hwaddr_equal(dev->netregistrar[i], rdev->aladdr))
-			memset(dev->netregistrar[i], 0, 6);
-	}
-
-	dbg("free neighbor device " MACFMT "\n", MAC2STR(rdev->aladdr));
-	i1905_dm_neighbor_free(rdev);
-}
 
 static void i1905_dm_interface_peer_staletimer_cb(atimer_t *t)
 {
@@ -263,6 +248,47 @@ void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 	free(iface);
 }
 
+void i1905_dm_neighbor_free(struct i1905_device *dev)
+{
+	struct i1905_interface *iface, *tmp;
+
+	if (!dev)
+		return;
+
+	list_flush(&dev->ipv4list, struct i1905_ipv4, list);
+	list_flush(&dev->ipv6list, struct i1905_ipv6, list);
+	list_flush(&dev->vendorlist, struct i1905_vendor_info, list);
+	list_flush(&dev->nbrlist, struct i1905_net_neighbor, list);
+	//list_flush(&dev->l2_nbrlist, struct i1905_l2_neighbor, list);
+	list_flush(&dev->brlist, struct i1905_bridge_tuple, list);
+
+	list_for_each_entry_safe(iface, tmp, &dev->iflist, list) {
+		list_del(&iface->list);
+		i1905_dm_neighbor_interface_free(iface);
+	}
+
+	free(dev);
+}
+
+static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
+{
+	struct i1905_device *rdev = container_of(t, struct i1905_device, agetimer);
+	struct i1905_selfdevice *dev = rdev->dev;
+	int i;
+
+	list_del(&rdev->list);
+	dev->topology.num_devices--;
+
+	/* clear netregistrar */
+	for (i = 0; i < IEEE80211_FREQUENCY_BAND_NUM; i++) {
+		if (hwaddr_equal(dev->netregistrar[i], rdev->aladdr))
+			memset(dev->netregistrar[i], 0, 6);
+	}
+
+	dbg("free neighbor device " MACFMT "\n", MAC2STR(rdev->aladdr));
+	i1905_dm_neighbor_free(rdev);
+}
+
 struct i1905_device *i1905_dm_neighbor_create(void)
 {
 	struct i1905_device *rdev;
@@ -287,28 +313,6 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	timer_set(&rdev->agetimer, I1905_NEIGHBOR_AGEOUT);
 
 	return rdev;
-}
-
-void i1905_dm_neighbor_free(struct i1905_device *dev)
-{
-	struct i1905_interface *iface, *tmp;
-
-	if (!dev)
-		return;
-
-	list_flush(&dev->ipv4list, struct i1905_ipv4, list);
-	list_flush(&dev->ipv6list, struct i1905_ipv6, list);
-	list_flush(&dev->vendorlist, struct i1905_vendor_info, list);
-	list_flush(&dev->nbrlist, struct i1905_net_neighbor, list);
-	//list_flush(&dev->l2_nbrlist, struct i1905_l2_neighbor, list);
-	list_flush(&dev->brlist, struct i1905_bridge_tuple, list);
-
-	list_for_each_entry_safe(iface, tmp, &dev->iflist, list) {
-		list_del(&iface->list);
-		i1905_dm_neighbor_interface_free(iface);
-	}
-
-	free(dev);
 }
 
 struct i1905_neighbor_interface *i1905_dm_neighbor_nbr_lookup(struct i1905_interface *rif,
@@ -952,8 +956,13 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	rdev->tsp = time(NULL);
 
 	/* send this extra discovery to help neighbors find us quicker */
-	if (newdev)
+	if (newdev) {
+		struct i1905_interface_private *ifpriv = iface->priv;
+		struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
+
+		i1905_send_topology_notification(priv, iface->ifname);
 		i1905_send_topology_discovery(iface);
+	}
 
 	/* record macaddr of origin interface if not already done */
 	if (macaddr && !hwaddr_is_zero(macaddr) /* && !hwaddr_equal(aladdr, macaddr) */) {

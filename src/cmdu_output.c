@@ -841,7 +841,7 @@ struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *ifac
 	return frm;
 }
 
-int i1905_send_topology_notification(struct i1905_private *priv)
+int i1905_send_topology_notification(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_selfdevice *self;
 	struct i1905_interface *iface;
@@ -871,7 +871,7 @@ int i1905_send_topology_notification(struct i1905_private *priv)
 
 	CMDU_SET_RELAY_MCAST(frm->cdata);
 
-	ret = i1905_send_cmdu_relay_mcast(priv, NULL, MCAST_1905, self->aladdr,
+	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, self->aladdr,
 					  ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending TOPOLOGY_NOTIFICATION\n");

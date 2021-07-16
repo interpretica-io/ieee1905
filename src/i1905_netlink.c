@@ -250,7 +250,8 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 	ret = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
 			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
 
-	UNUSED(ret);
+	if (ret > 0)
+		i1905_send_topology_notification(priv, ifname);
 
 	/* update bridge port_nos on which the hosts are last seen */
 	if (if_isbridge(ifname)) {

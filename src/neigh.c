@@ -13,10 +13,19 @@
 
 #include <easy/easy.h>
 
+#include <libubus.h>
+
 #include "debug.h"
 #include "util.h"
 #include "timer.h"
 #include "neigh.h"
+
+#include "cmdu.h"
+#include "cmdu_ackq.h"
+#include "cmdufrag.h"
+#include "config.h"
+#include "i1905_dm.h"
+#include "i1905.h"
 
 
 struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
@@ -95,6 +104,7 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 	struct neigh_entry *e;
 	struct hlist_node *tmp;
 	struct timeval now = { 0 };
+	struct i1905_private *priv = container_of(st, struct i1905_private, neigh_q);
 
 
 	gettimeofday(&now, NULL);
@@ -125,6 +135,7 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 				hlist_del(&e->hlist, head);
 				/* fprintf(stderr, MACFMT " state = 0x%04x aged out!\n",
 					MAC2STR(e->macaddr), e->state); */
+				i1905_send_topology_notification(priv, e->ifname);
 				neigh_entry_delete(e);
 			}
 		} else {

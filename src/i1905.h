@@ -179,7 +179,7 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 
 int i1905_send_topology_discovery(struct i1905_interface *iface);
 
-int i1905_send_topology_notification(struct i1905_private *priv);
+int i1905_send_topology_notification(struct i1905_private *priv, const char *ifname);
 
 int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest);
 
