@@ -109,6 +109,10 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 	uci_add_option(ctx, pkg, sec, "key", ap->key, false);
 	if (ap->auth_type == 0x0020) /* WPS_AUTH_WPA2PSK */
 		uci_add_option(ctx, pkg, sec, "encryption", "psk2", false);
+	else if (ap->auth_type == 0x0040) /* WPS_AUTH_SAE */
+		uci_add_option(ctx, pkg, sec, "encryption", "sae", false);
+	else if (ap->auth_type == 0x0060)
+		uci_add_option(ctx, pkg, sec, "encryption", "sae-mixed", false);
 
 	uci_commit(ctx, &pkg, false);
 	uci_free_context(ctx);
@@ -299,6 +303,12 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 
 		if (strstr(val, "psk2")) {
 			ap->auth_type = 0x0020;  /* WPS_AUTH_WPA2PSK */
+			ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
+		} else if (strstr(val, "sae-mixed")) {
+			ap->auth_type = 0x0060;  /* WPS_AUTH_SAE | WPS_AUTH_WPA2PSK */
+			ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
+		} else if (strstr(val, "sae")) {
+			ap->auth_type = 0x0040;  /* WPS_AUTH_SAE */
 			ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
 		} else {
 			free(ap);

@@ -30,11 +30,14 @@
 #define ATTR_PUBLIC_KEY        (0x1032)
 #define ATTR_AUTH_TYPE_FLAGS   (0x1004)
 #define WPS_AUTH_OPEN          (0x0001)
-#define WPS_AUTH_WPAPSK        (0x0002)
+#define WPS_AUTH_WPAPSK        (0x0002)	/* deprecated */
 #define WPS_AUTH_SHARED        (0x0004)	/* deprecated */
-#define WPS_AUTH_WPA           (0x0008)
+#define WPS_AUTH_WPA           (0x0008)	/* deprecated */
 #define WPS_AUTH_WPA2          (0x0010)
 #define WPS_AUTH_WPA2PSK       (0x0020)
+#define WPS_AUTH_SAE           (0x0040)
+#define WPS_AUTH_WPA3_T        (WPS_AUTH_WPA2PSK | WPS_AUTH_SAE)
+
 #define ATTR_ENCR_TYPE_FLAGS   (0x1010)
 #define WPS_ENCR_NONE          (0x0001)
 #define WPS_ENCR_WEP           (0x0002)	/* deprecated */
