@@ -170,8 +170,8 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
 
 	/* relay mcast the change notification */
-	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, iface->aladdr,
-					  ETHERTYPE_1905, rxf);
+	ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, iface->aladdr,
+			       ETHERTYPE_1905, rxf);
 	if (ret)
 		fprintf(stderr, "Error sending relaying TOPOLOGY_CHANGE\n");
 
@@ -472,8 +472,8 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	}
 
 	/* relay mcast the received cmdu */
-	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, rxf->origin,
-					  ETHERTYPE_1905, rxf);
+	ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, rxf->origin,
+			       ETHERTYPE_1905, rxf);
 	if (ret)
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
 
@@ -655,8 +655,8 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 	}
 
 	/* relay mcast the received cmdu */
-	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, rxf->origin,
-					  ETHERTYPE_1905, rxf);
+	ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, rxf->origin,
+			       ETHERTYPE_1905, rxf);
 	if (ret)
 		fprintf(stderr, "Error relaying AP_AUTOCONFIG_RENEW\n");
 

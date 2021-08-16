@@ -631,6 +631,47 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 	return 0;
 }
 
+int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
+		     uint8_t *dst, uint8_t *src, uint16_t ethtype,
+		     struct cmdu_buff *frm)
+{
+	struct i1905_selfdevice *self;
+	struct i1905_interface *ifs;
+	uint16_t mid = 0;
+	uint16_t type;
+	int ret;
+
+
+	if (!priv || !frm || !frm->cdata)
+		return -1;
+
+	if (!IS_CMDU_RELAY_MCAST(frm->cdata))
+		return -1;
+
+	self = &priv->dm.self;
+	type = cmdu_get_type(frm);
+	mid = cmdu_get_mid(frm);
+
+	UNUSED(ethtype);
+
+	list_for_each_entry(ifs, &self->iflist, list) {
+		struct i1905_interface_private *ifpriv = ifs->priv;
+
+		/* skip sending out through the receiving interface */
+		if (ifname && !strncmp(ifname, ifs->ifname, 16))
+			continue;
+
+		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
+				     frm->data, frm->datalen, false);
+		if (ret < 0) {
+			dbg("Error relay mcast through '%s' (err = %d, %s)\n",
+			    ifs->ifname, errno, strerror(errno));
+		}
+	}
+
+	return 0;
+}
+
 int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			       uint8_t *dst, uint8_t *src, uint16_t type,
 			       uint16_t *mid, uint8_t *data, int datalen,
