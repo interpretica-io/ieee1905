@@ -104,6 +104,7 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 	struct neigh_entry *e;
 	struct hlist_node *tmp;
 	struct timeval now = { 0 };
+	struct timeval new_next_tmo = { 0 };
 	struct i1905_private *priv = container_of(st, struct i1905_private, neigh_q);
 
 
@@ -122,24 +123,36 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 			 * If no response within 5s, then delete it from this
 			 * active list.
 			 */
-			if (!e->probing) {
-				timer_init(&e->probing_timer, neigh_probing_timer_run);
-				timer_set(&e->probing_timer, 1000);
-				e->probing = 1;
+			if (e->state != NEIGH_STATE_REACHABLE) {
+				if (!e->probing) {
+					dbg7("probing timer started for " MACFMT "\n",
+							MAC2STR(e->macaddr));
+					timer_init(&e->probing_timer, neigh_probing_timer_run);
+					timer_set(&e->probing_timer, 1000);
+					e->probing = 1;
 
-				/* give 1+15s for probing the entry to complete */
-				e->ageing_time = 16000;
-				timeradd_msecs(&now, e->ageing_time, &e->ageing_tmo);
-			} else {
-				st->pending_cnt--;
-				hlist_del(&e->hlist, head);
-				/* fprintf(stderr, MACFMT " state = 0x%04x aged out!\n",
-					MAC2STR(e->macaddr), e->state); */
-				i1905_send_topology_notification(priv, e->ifname);
-				neigh_entry_delete(e);
+					/* give 1+15s for probing the entry to complete */
+					e->ageing_time = 16000;
+					timeradd_msecs(&now, e->ageing_time, &e->ageing_tmo);
+
+					timersub(&e->ageing_tmo, &now, &new_next_tmo);
+					if (!timercmp(min_next_tmo, &new_next_tmo, <)) {
+						min_next_tmo->tv_sec = new_next_tmo.tv_sec;
+						min_next_tmo->tv_usec = new_next_tmo.tv_usec;
+					}
+
+				} else {
+					dbg7("probing done!, remove entry for " MACFMT "\n",
+							MAC2STR(e->macaddr));
+					st->pending_cnt--;
+					hlist_del(&e->hlist, head);
+					/* fprintf(stderr, MACFMT " state = 0x%04x aged out!\n",
+					   MAC2STR(e->macaddr), e->state); */
+					i1905_send_topology_notification(priv, e->ifname);
+					neigh_entry_delete(e);
+				}
 			}
 		} else {
-			struct timeval new_next_tmo = { 0 };
 
 			timersub(&e->ageing_tmo, &now, &new_next_tmo);
 			if (!timercmp(min_next_tmo, &new_next_tmo, <)) {
@@ -421,6 +434,7 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
+	struct timeval new_next_tmo = { 0 };
 
 
 	e = neigh_lookup(nq, macaddr);
@@ -438,7 +452,8 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			e->type = type;
 
 		/* reset probing if state becomes reachable */
-		if (e->probing && timer_pending(&e->probing_timer)) {
+		if ((e->state == NEIGH_STATE_REACHABLE) &&
+				(e->probing || timer_pending(&e->probing_timer))) {
 			dbg7("Resetting PROBING timer for " MACFMT "\n",
 			     MAC2STR(e->macaddr));
 			timer_del(&e->probing_timer);
@@ -469,9 +484,11 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		}
 
 		if (timer_pending(&q->ageing_timer)) {
-			if (timercmp(&q->next_tmo, &e->ageing_tmo, >)) {
-				q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
-				q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
+			timersub(&e->ageing_tmo, &tsp, &new_next_tmo);
+
+			if (timercmp(&q->next_tmo, &new_next_tmo, >)) {
+				q->next_tmo.tv_sec = new_next_tmo.tv_sec;
+				q->next_tmo.tv_usec = new_next_tmo.tv_usec;
 
 				timer_set(&q->ageing_timer, e->ageing_time);
 				//fprintf(stderr, "Update ageout timer for " MACFMT "========>\n",
