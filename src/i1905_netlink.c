@@ -272,7 +272,9 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 			neigh_set_type(&priv->neigh_q, macaddr, NEIGH_TYPE_WIFI);
 	}
 
+#ifdef NEIGH_DEBUG
 	neigh_queue_print(&priv->neigh_q);
+#endif
 
 	return 0;
 }
