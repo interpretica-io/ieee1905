@@ -439,7 +439,7 @@ struct tlv_unassoc_sta_link_metrics_query {
 struct tlv_unassoc_sta_link_metrics_resp {
 	uint8_t opclass;
 	uint8_t num_sta;
-	struct {
+	struct unassoc_sta_link_metrics_sta {
 		uint8_t macaddr[6];
 		uint8_t channel;
 		uint32_t time_delta;
