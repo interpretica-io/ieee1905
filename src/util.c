@@ -163,11 +163,6 @@ void bufprintf(uint8_t *buf, int len, const char *label)
 	//_bufprintf(buf, len, label);
 }
 
-int hwaddr_is_mcast(const uint8_t *a)
-{
-	return !!(a[0] & 0x01);
-}
-
 /* This function checks only if interface is of 802.11 type.
  * By default an interface is otherwise assumed to be 802.3 ethernet.
  * TODO: for PLD, MOCA etc.
