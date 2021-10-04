@@ -14,7 +14,7 @@
 #define CMDU_ACKQ_H
 
 
-#include "hlist.h"
+#include <easy/easy.h>
 
 #define CMDU_BACKLOG_MAX	128
 

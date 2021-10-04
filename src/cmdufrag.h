@@ -19,8 +19,9 @@
 #include <sys/time.h>
 #include <libubox/list.h>
 
+#include <easy/easy.h>
+
 #include "bufutil.h"
-#include "hlist.h"
 #include "cmdu.h"
 
 

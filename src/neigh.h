@@ -12,7 +12,6 @@
 
 #include <easy/easy.h>
 
-#include "hlist.h"
 
 #define NEIGH_ENTRIES_MAX		128
 #define NEIGH_AGEOUT_DEFAULT		60000	/* msecs */
