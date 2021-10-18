@@ -189,7 +189,7 @@ struct wps_credential {
 	size_t keylen;
 	uint8_t macaddr[6];
 	uint8_t band;
-	uint8_t mapie;		// TODO: extra attr handling
+	uint8_t mapie;
 
 	/* per radio wsc attributes */
 	uint8_t uuid[16];

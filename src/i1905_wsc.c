@@ -168,7 +168,7 @@ int wsc_put(uint8_t **p, size_t *remain, uint16_t attr, void *data, uint16_t len
 #define WPS_KEYWRAPKEY_LEN	16
 #define WPS_EMSK_LEN		32
 
-void wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
+int wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
 	     size_t label_prefix_len, const char *label, uint8_t *res,
 	     size_t res_len)
 {
@@ -179,6 +179,7 @@ void wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
 	int i, iter;
 	uint8_t hash[SHA256_MAC_LEN], *opos;
 	size_t left;
+	int ret = 0;
 
 	buf_put_be32(key_bits, res_len * 8);
 
@@ -197,7 +198,10 @@ void wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
 
 	for (i = 1; i <= iter; i++) {
 		buf_put_be32(i_buf, i);
-		PLATFORM_HMAC_SHA256(key, SHA256_MAC_LEN, 4, addr, len, hash);
+		ret = PLATFORM_HMAC_SHA256(key, SHA256_MAC_LEN, 4, addr, len, hash);
+		if (ret)
+			return -1;
+
 		if (i < iter) {
 			memcpy(opos, hash, SHA256_MAC_LEN);
 			opos += SHA256_MAC_LEN;
@@ -205,6 +209,8 @@ void wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
 		} else
 			memcpy(opos, hash, left);
 	}
+
+	return 0;
 }
 
 uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size)
@@ -473,6 +479,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	uint8_t *p;
 	size_t rem;
 	int i;
+	int ret = 0;
 
 
 
@@ -536,7 +543,10 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	get_random_bytes(16, nonce_r);
 
 	/* key-pair */
-	PLATFORM_GENERATE_DH_KEY_PAIR(&priv, &priv_len, &pub, &pub_len);
+	ret = PLATFORM_GENERATE_DH_KEY_PAIR(&priv, &priv_len, &pub, &pub_len);
+	if (ret)
+		return -1;
+
 	fprintf(stderr, "plen|%d|, publen|%d|\n", priv_len, pub_len);
 	local_privkey = priv;
 	local_privkey_len = priv_len;
@@ -556,18 +566,23 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		 * The enrollee after receiving M2, will obtain the same DH shared
 		 * secret using its private key and our public key (sent in M2).
 		 */
-		PLATFORM_COMPUTE_DH_SHARED_SECRET(&shared_secret,
-						  &shared_secret_len,
-						  m1_pubkey,
-						  m1_pubkey_len,
-						  local_privkey,
-						  local_privkey_len);
+		ret = PLATFORM_COMPUTE_DH_SHARED_SECRET(&shared_secret,
+							&shared_secret_len,
+							m1_pubkey,
+							m1_pubkey_len,
+							local_privkey,
+							local_privkey_len);
+
+		if (ret)
+			goto out;
 
 		/* dhkey = SHA-256 digest of the DH shared secret. */
 		addr[0] = shared_secret;
 		len[0] = shared_secret_len;
 
-		PLATFORM_SHA256(1, addr, len, dhkey);
+		ret = PLATFORM_SHA256(1, addr, len, dhkey);
+		if (ret)
+			goto out;
 
 		/* Derive KDK -
 		 *
@@ -589,10 +604,14 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		len[1] = 6;
 		len[2] = 16;
 
-		PLATFORM_HMAC_SHA256(dhkey, SHA256_MAC_LEN, 3, addr, len, kdk);
+		ret = PLATFORM_HMAC_SHA256(dhkey, SHA256_MAC_LEN, 3, addr, len, kdk);
+		if (ret)
+			goto out;
 
-		wps_kdf(kdk, NULL, 0, "Wi-Fi Easy and Secure Key Derivation",
-			keys, sizeof(keys));
+		ret = wps_kdf(kdk, NULL, 0, "Wi-Fi Easy and Secure Key Derivation",
+			      keys, sizeof(keys));
+		if (ret)
+			goto out;
 
 		memcpy(authkey, keys, WPS_AUTHKEY_LEN);
 		memcpy(keywrapkey, keys + WPS_AUTHKEY_LEN, WPS_KEYWRAPKEY_LEN);
@@ -617,7 +636,8 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	buffer = calloc(1000, sizeof(uint8_t));
 	if (!buffer) {
 		fprintf(stderr, "-ENOMEM\n");
-		return -ENOMEM;
+		ret = -1;
+		goto out;
 	}
 
 	p = buffer;
@@ -657,7 +677,6 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		uint8_t ext[9] = { WFA_VENDOR_ID_1, WFA_VENDOR_ID_2, WFA_VENDOR_ID_3,
 				  WFA_ELEM_VERSION2, 0x1, WPS_VERSION,
 				  WFA_ELEM_MAP, 0x1, cred->mapie };
-		//TODO: revist mapie in ext
 
 		uint8_t plain[512];
 		uint8_t hash[SHA256_MAC_LEN];
@@ -699,7 +718,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		/* user passed vendor extension buffer starting with oui */
 		if (ven && venlen > 0 && venlen < rlen) {
 
-			/* TODO: remove this note from here.
+			/* XXX
 			 * E.g: 'ven' buffer should be prepared as following -
 			 *
 			 * uint8_t oui[] = "\x00\x10\x20";
@@ -724,7 +743,11 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		/* compute HMAC of the settings buffer using "authkey" */
 		addr[0] = plain;
 		len[0] = abs(r - plain);
-		PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
+		ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
+		if (ret) {
+			free(buffer);
+			goto out;
+		}
 
 		/* append first 8 bytes of hash to settings buffer */
 		wsc_put(&r, &rlen, ATTR_KEY_WRAP_AUTH, hash, 8);
@@ -764,7 +787,11 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		bufprintf(data_start, setting_len, "Cleartext AP settings");
 		bufprintf(iv_start, AES_BLOCK_SIZE, "IV");
 
-		PLATFORM_AES_ENCRYPT(keywrapkey, iv_start, data_start, setting_len);
+		ret = PLATFORM_AES_ENCRYPT(keywrapkey, iv_start, data_start, setting_len);
+		if (ret) {
+			free(buffer);
+			goto out;
+		}
 
 		bufprintf(data_start, setting_len, "Encrypted AP settings");
 	}
@@ -784,7 +811,11 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		len[0] = m1_size;
 		len[1] = abs(p - buffer);
 
-		PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 2, addr, len, hash);
+		ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 2, addr, len, hash);
+		if (ret) {
+			free(buffer);
+			goto out;
+		}
 
 		wsc_put(&p, &rem, ATTR_AUTHENTICATOR, hash, 8);
 	}
@@ -792,10 +823,11 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	*m2 = buffer;
 	*m2_size = abs(p - buffer);
 
+out:
 	free(local_privkey);
 	free(pub);
 
-	return 0;
+	return ret;
 }
 
 int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
@@ -845,6 +877,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 	uint8_t *m2_end;
 	uint8_t *p;
+	int ret = 0;
 
 
 
@@ -949,17 +982,23 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		uint8_t keys[WPS_AUTHKEY_LEN + WPS_KEYWRAPKEY_LEN + WPS_EMSK_LEN];
 
 
-		PLATFORM_COMPUTE_DH_SHARED_SECRET(&shared_secret,
-						  &shared_secret_len,
-						  m2_pubkey,
-						  m2_pubkey_len,
-						  m1_privkey,
-						  m1_privkey_len);
+		ret = PLATFORM_COMPUTE_DH_SHARED_SECRET(&shared_secret,
+							&shared_secret_len,
+							m2_pubkey,
+							m2_pubkey_len,
+							m1_privkey,
+							m1_privkey_len);
+		if (ret)
+			return -1;
 
 		addr[0] = shared_secret;
 		len[0] = shared_secret_len;
 
-		PLATFORM_SHA256(1, addr, len, dhkey);
+		ret = PLATFORM_SHA256(1, addr, len, dhkey);
+		if (ret) {
+			free(shared_secret);
+			return -1;
+		}
 
 		addr[0] = m1_nonce;
 		addr[1] = m1_macaddr;
@@ -968,10 +1007,19 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		len[1] = 6;
 		len[2] = 16;
 
-		PLATFORM_HMAC_SHA256(dhkey, SHA256_MAC_LEN, 3, addr, len, kdk);
+		ret = PLATFORM_HMAC_SHA256(dhkey, SHA256_MAC_LEN, 3, addr, len, kdk);
+		if (ret) {
+			free(shared_secret);
+			return -1;
+		}
 
-		wps_kdf(kdk, NULL, 0, "Wi-Fi Easy and Secure Key Derivation",
-			keys, sizeof(keys));
+		ret = wps_kdf(kdk, NULL, 0, "Wi-Fi Easy and Secure Key Derivation",
+			      keys, sizeof(keys));
+
+		if (ret) {
+			free(shared_secret);
+			return -1;
+		}
 
 		memcpy(authkey, keys, WPS_AUTHKEY_LEN);
 		memcpy(keywrapkey, keys + WPS_AUTHKEY_LEN, WPS_KEYWRAPKEY_LEN);
@@ -1009,7 +1057,9 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		len[0] = m1_size;
 		len[1] = m2_size - 12;
 
-		PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 2, addr, len, hash);
+		ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 2, addr, len, hash);
+		if (ret)
+			return -1;
 
 		if (memcmp(m2_authenticator, hash, 8)) {
 			fprintf(stderr, "Message M2 authentication failed\n");
@@ -1019,7 +1069,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 	/* Decrypt the message and check the keywrap */
 	{
-		uint8_t *plain;
+		uint8_t *plain, *plain_end;
 		uint32_t plain_len;
 		uint8_t m2_keywrap_present;
 
@@ -1029,10 +1079,16 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		bufprintf(plain, plain_len, "Encrypted AP settings");
 		bufprintf(m2_encrypted_settings, AES_BLOCK_SIZE, "IV");
 
-		PLATFORM_AES_DECRYPT(keywrapkey, m2_encrypted_settings, plain, plain_len);
+		ret = PLATFORM_AES_DECRYPT(keywrapkey, m2_encrypted_settings, plain, plain_len);
+		if (ret)
+			return -1;
 
 		bufprintf(plain, plain_len, "Cleartext AP settings");
 		plain_len -= plain[plain_len - 1];	/* remove padding */
+		if (plain_len < 4) {
+			fprintf(stderr, "Invalid AP settings!\n");
+			return -1;
+		}
 
 		/* Parse contents of AP settings */
 		ssid_present = 0;
@@ -1043,6 +1099,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		m2_keywrap_present = 0;
 		p = plain;
 
+		plain_end = plain + plain_len;
 		while ((uint32_t)(abs(p - plain)) < plain_len - 4) {
 			uint16_t attr_type;
 			uint16_t attr_len;
@@ -1051,6 +1108,11 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 			p += 2;
 			attr_len = buf_get_be16(p);
 			p += 2;
+
+			if (p + attr_len > plain_end) {
+				fprintf(stderr, "Malformed AP setting attrs!\n");
+				return -1;
+			}
 
 			switch (attr_type) {
 			case ATTR_SSID:
@@ -1091,11 +1153,17 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					const uint8_t *addr[1];
 					size_t len[1];
 
+
+					if (attr_len != 8)
+						break;
+
 					end_of_hmac = p - 4;
 					addr[0] = plain;
 					len[0] = abs(end_of_hmac - plain);
 
-					PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
+					ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
+					if (ret)
+						return -1;
 
 					if (memcmp(p, hash, 8)) {
 						fprintf(stderr, "M2 keywrap check failed\n");

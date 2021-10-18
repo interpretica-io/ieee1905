@@ -100,7 +100,7 @@ int PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*priv = (uint8_t *) malloc(sizeof(uint8_t) * (*priv_len + 1));
 	if (*priv == NULL) {
 		fprintf(stderr, "Out of memory!");
-		exit(ENOMEM);
+		return -1;
 	}
 	BN_bn2bin(pv, *priv);
 
@@ -109,7 +109,7 @@ int PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*pub = (uint8_t *) malloc(sizeof(uint8_t) * (*pub_len + 1));
 	if (*pub == NULL) {
 		fprintf(stderr, "Out of memory!");
-		exit(ENOMEM);
+		return -1;
 	}
 
 	BN_bn2bin(pu, *pub);
@@ -118,7 +118,7 @@ int PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*priv = (uint8_t *) malloc(*priv_len);
 	if (*priv == NULL) {
 		fprintf(stderr, "Out of memory!");
-		exit(ENOMEM);
+		return -1;
 	}
 
 	BN_bn2bin(dh->priv_key, *priv);
@@ -127,7 +127,7 @@ int PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*pub = (uint8_t *) malloc(*pub_len);
 	if (*pub == NULL) {
 		fprintf(stderr, "Out of memory!");
-		exit(ENOMEM);
+		return -1;
 	}
 
 	BN_bn2bin(dh->pub_key, *pub);
@@ -155,13 +155,13 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 
 	if (NULL == shared_secret || NULL == shared_secret_len || NULL == remote_pub || NULL == local_priv) {
 		fprintf(stderr, "#### problem detected");
-		return 0;
+		return -1;
 	}
 
 	dh = DH_new();
 	if (dh == NULL) {
 		fprintf(stderr, "#### problem detected");
-		return 0;
+		return -1;
 	}
 	// Convert binary to BIGNUM format
 	//
@@ -215,7 +215,7 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 	if (dh->priv_key == NULL) {
 		DH_free(dh);
 		fprintf(stderr, "#### problem detected");
-		return 0;
+		return -1;
 	}
 #endif
 	// Allocate output buffer
@@ -224,7 +224,7 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 	*shared_secret = (uint8_t *) malloc(rlen);
 	if (*shared_secret == NULL) {
 		fprintf(stderr, "Out of memory!");
-		exit(ENOMEM);
+		return -1;
 	}
 
 
@@ -261,7 +261,7 @@ int PLATFORM_SHA256(size_t num_elem, const uint8_t *addr[], const size_t *len, u
 	ctx = EVP_MD_CTX_new();
 	if (!ctx) {
 		fprintf(stderr, "#### problem detected");
-		return 0;
+		return -1;
 	}
 #else
 	EVP_MD_CTX ctx_aux;
