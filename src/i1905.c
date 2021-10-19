@@ -558,7 +558,7 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 
 	eh = (struct ether_header *)frm->head;
 	frm->len = frm->datalen + sizeof(struct ether_header) + sizeof(struct cmdu_header);
-	if (hwaddr_is_zero(src) || IS_MEDIA_WIFI(iface->media))
+	if (hwaddr_is_zero(src)/* || IS_MEDIA_WIFI(iface->media)*/)
 		memcpy(eh->ether_shost, iface->macaddr, 6);
 	else
 		memcpy(eh->ether_shost, src, 6);
