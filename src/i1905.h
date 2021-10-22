@@ -44,6 +44,7 @@ struct i1905_private {
 
 	struct ubus_context *ctx;
 	struct ubus_object obj;
+	struct ubus_event_handler evh;
 	struct ubus_object objext;
 };
 
@@ -98,6 +99,9 @@ int i1905_start();
 int i1905_stop(struct i1905_private *p);
 
 int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname);
+
+int i1905_register_misc_events(struct i1905_private *priv);
+int i1905_unregister_misc_events(struct i1905_private *priv);
 
 int i1905_register_nlevents(struct i1905_private *priv);
 void i1905_unregister_nlevents(struct i1905_private *priv);

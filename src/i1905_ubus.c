@@ -1586,3 +1586,138 @@ int i1905_remove_object(struct i1905_private *p)
 
 	return 0;
 }
+
+static void i1905_wifi_sta_event_handler(struct i1905_private *p,
+					 struct blob_attr *msg)
+{
+	char ifname[16] = {0}, event[16] = {0};
+	struct blob_attr *tb[3];
+	static const struct blobmsg_policy ev_attr[3] = {
+		[0] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+		[1] = { .name = "event", .type = BLOBMSG_TYPE_STRING },
+		[2] = { .name = "data", .type = BLOBMSG_TYPE_TABLE },
+	};
+	bool add = false, del = false;
+
+
+	blobmsg_parse(ev_attr, 3, tb, blob_data(msg), blob_len(msg));
+
+	if (!tb[0] || !tb[1] || !tb[2])
+		return;
+
+	strncpy(ifname,	blobmsg_data(tb[0]), sizeof(ifname) - 1);
+	strncpy(event, blobmsg_data(tb[1]), sizeof(event) - 1);
+
+	add = !strcmp(event, "connected");
+	del = !strcmp(event, "disconnected");
+
+	if (add || del) {
+		struct blob_attr *data[1];
+		static const struct blobmsg_policy data_attr[1] = {
+			[0] = { .name = "macaddr", .type = BLOBMSG_TYPE_STRING },
+		};
+		char mac_str[18] = {0};
+		uint8_t mac[6] = {0};
+
+		blobmsg_parse(data_attr, 1, data, blobmsg_data(tb[2]),
+			      blobmsg_data_len(tb[2]));
+
+		if (!data[0])
+			return;
+
+		strncpy(mac_str, blobmsg_data(data[0]), sizeof(mac_str) - 1);
+		if (!hwaddr_aton(mac_str, mac))
+			return;
+
+		if (add) {
+			neigh_enqueue(&p->neigh_q, mac,
+				      NEIGH_STATE_REACHABLE,
+				      ifname,
+				      NEIGH_TYPE_WIFI,
+				      NULL,
+				      NEIGH_AGEOUT_DEFAULT,
+				      NULL);
+		} else if (del) {
+			neigh_dequeue(&p->neigh_q, mac, NULL);
+		}
+
+		i1905_send_topology_notification(p, ifname);
+	}
+}
+
+static void i1905_ethport_event_handler(struct i1905_private *p,
+					struct blob_attr *msg)
+{
+	static const struct blobmsg_policy ev_attr[4] = {
+		[0] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+		[1] = { .name = "link", .type = BLOBMSG_TYPE_STRING },
+		[2] = { .name = "speed", .type = BLOBMSG_TYPE_TABLE },
+		[3] = { .name = "duplex", .type = BLOBMSG_TYPE_TABLE },
+	};
+	char ifname[16] = {0}, link[8] = {0};
+	struct blob_attr *tb[4];
+	bool up, down;
+
+
+	blobmsg_parse(ev_attr, 4, tb, blob_data(msg), blob_len(msg));
+	if (!tb[0] || !tb[1])
+		return;
+
+	strncpy(ifname,	blobmsg_data(tb[0]), sizeof(ifname) - 1);
+	strncpy(link, blobmsg_data(tb[1]), sizeof(link) - 1);
+
+	up = !strcmp(link, "up");
+	down = !strcmp(link, "down");
+
+	//TODO
+
+	return;
+}
+
+static void i1905_wifi_event_handler(struct ubus_context *ctx,
+				     struct ubus_event_handler *e,
+				     const char *type, struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(e, struct i1905_private, evh);
+	struct wifi_ev_handler {
+		const char *type;
+		void (*handler)(struct i1905_private *, struct blob_attr *);
+	} evs[] = {
+		{ "wifi.sta", i1905_wifi_sta_event_handler },
+		{ "ethport", i1905_ethport_event_handler },
+	};
+	char *str;
+	int i;
+
+
+	str = blobmsg_format_json(msg, true);
+	if (!str)
+		return;
+
+	info("Received event: [%s] event = '%s'\n", type, str);
+	free(str);
+
+	for (i = 0; i < ARRAY_SIZE(evs); i++) {
+		if (!strcmp(type, evs[i].type)) {
+			evs[i].handler(p, msg);
+			break;
+		}
+	}
+}
+
+int i1905_register_misc_events(struct i1905_private *p)
+{
+	if (!p || !p->ctx)
+		return -1;
+
+	p->evh.cb = i1905_wifi_event_handler;
+	return ubus_register_event_handler(p->ctx, &p->evh, "wifi.*");
+}
+
+int i1905_unregister_misc_events(struct i1905_private *p)
+{
+	if (p)
+		ubus_unregister_event_handler(p->ctx, &p->evh);
+
+	return 0;
+}

@@ -2127,6 +2127,10 @@ int i1905_init(void **priv, void *opts)
 	if (ret)
 		goto out_err;
 
+	ret = i1905_register_misc_events(p);
+	if (ret)
+		goto out_err;
+
 	ret = i1905_register_nlevents(p);
 	if (ret)
 		goto out_err;
@@ -2171,6 +2175,7 @@ int i1905_exit(void *handle)
 	timer_del(&priv->hbtimer);
 	timer_del(&priv->refreshtimer);
 
+	i1905_unregister_misc_events(priv);
 	i1905_unregister_nlevents(priv);
 
 	i1905_remove_object(priv);

@@ -563,7 +563,9 @@ int neigh_dequeue(void *nq, uint8_t *macaddr, void **cookie)
 
 
 	/* After returning cookie back to user, we can safely delete the e */
-	*cookie = e->cookie;
+	if (cookie && *cookie)
+		*cookie = e->cookie;
+
 	e->cookie = NULL;
 
 	neigh_entry_delete(e);
