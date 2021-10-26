@@ -1694,7 +1694,7 @@ static void i1905_wifi_event_handler(struct ubus_context *ctx,
 	if (!str)
 		return;
 
-	info("Received event: [%s] event = '%s'\n", type, str);
+	//info("Received event: [%s] event = '%s'\n", type, str);
 	free(str);
 
 	for (i = 0; i < ARRAY_SIZE(evs); i++) {
