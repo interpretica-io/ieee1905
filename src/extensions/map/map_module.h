@@ -11,12 +11,12 @@
 #define MAP_MODULE_H
 
 
-
 typedef uint32_t mapmodule_object_t;
+typedef uint8_t mapmodule_cmdu_mask_t[16];
 
 struct map_module {
 	mapmodule_object_t id;
-	uint8_t cmdu_mask[16];
+	mapmodule_cmdu_mask_t cmdu_mask;
 	char process_cmdu_funcname[64];
 };
 
@@ -24,5 +24,11 @@ struct map_module {
 int map_prepare_cmdu_mask(uint8_t mask[], ...);
 const char *map_cmdu_type2str(uint16_t type);
 const char *map_tlv_type2str(uint8_t type);
+
+#define map_cmdu_mask_isset(m, f) \
+({ \
+	(!!(m[(f >= 0x8000 ? 4 : 0) + (f >= 0x8000 ? f - 0x8000 : f) / 8] & \
+	(1 << ((f >= 0x8000 ? f - 0x8000 : f) % 8)))); \
+})
 
 #endif /* MAP_MODULE_H */

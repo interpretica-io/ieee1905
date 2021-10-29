@@ -16,15 +16,15 @@ OBJS =  cmdu_input.o  \
 	i1905_netlink.o \
 	main.o \
 	debug.o \
-	timer.o \
 	util.o \
-	cmdu_ackq.o \
 	cmduqueue.o \
 	cmdufrag.o \
 	neigh.o \
 	worker.o
 
 LIBOBJS = cmdu.o \
+	cmdu_ackq.o \
+	timer.o \
 	i1905_wsc.o \
 	cryptutil.o \
 	util.o

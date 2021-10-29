@@ -262,7 +262,7 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 		resp_type = cmdu_expect_response(CMDU_TYPE_TOPOLOGY_QUERY);
 		if (resp_type != CMDU_TYPE_NONE) {
 			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
-					  2 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));
+					  2 * CMDU_DEFAULT_TIMEOUT, 0, strdup(iface->ifname));
 		}
 	}
 
@@ -589,7 +589,7 @@ int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest)
 		resp_type = cmdu_expect_response(CMDU_TYPE_LINK_METRIC_QUERY);
 		if (resp_type != CMDU_TYPE_NONE) {
 			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
-					  2 * CMDU_DEFAULT_TIMEOUT,
+					  2 * CMDU_DEFAULT_TIMEOUT, 0,
 					  strdup(iface->ifname));
 		}
 	}
@@ -1301,7 +1301,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 	resp_type = cmdu_expect_response(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
 	if (resp_type != CMDU_TYPE_NONE) {
 		cmdu_ackq_enqueue(&p->txack_q, resp_type, mid, dest,
-				  5 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));	//FIXME: timeout
+				  5 * CMDU_DEFAULT_TIMEOUT, 0, strdup(iface->ifname));	//FIXME: timeout
 	}
 
 	return ret;
@@ -1407,7 +1407,7 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 		resp_type = cmdu_expect_response(CMDU_TYPE_HIGHER_LAYER_QUERY);
 		if (resp_type != CMDU_TYPE_NONE) {
 			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
-					  2 * CMDU_DEFAULT_TIMEOUT, strdup(iface->ifname));
+					  2 * CMDU_DEFAULT_TIMEOUT, 0, strdup(iface->ifname));
 		}
 	}
 
