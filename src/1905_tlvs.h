@@ -126,6 +126,7 @@
 #define IEEE80211_ROLE_UNKNOWN                     (0xff)
 
 
+
 typedef uint8_t macaddr_t[6];
 
 
