@@ -1141,6 +1141,7 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 	memcpy(rxf->dev_macaddr, iface->macaddr, 6);
 	strncpy(rxf->dev_ifname, ifname, 15);
 	memcpy(rxf->origin, src, 6);
+	memcpy(rxf->cdata, data, data_len);
 
 	i1905_process_cmdu(p, rxf);
 	cmdu_free(rxf);
