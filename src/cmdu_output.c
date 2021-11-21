@@ -1899,7 +1899,6 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 	int ret = 0;
 	uint16_t mid = 0x1111;	/* dummy */
 	struct tlv_vendor_specific *vs;
-	size_t data_strlen = 0;
 	size_t datalen = 0;
 
 
@@ -1916,10 +1915,8 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 		return NULL;
 	}
 
-	if (argv[1]) {
-		data_strlen = strlen(argv[1]);
-		datalen = data_strlen / 2;
-	}
+	if (argv[1])
+		datalen = strlen(argv[1]) / 2;
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_VENDOR_SPECIFIC, &mid);
 	if (!frm) {

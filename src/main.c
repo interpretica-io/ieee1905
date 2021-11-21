@@ -86,9 +86,6 @@ int main(int argc, char **argv)
 		}
 	}
 
-	argc -= optind;
-	argv += optind;
-
 	i1905_main(&opts);
 
 	return 0;

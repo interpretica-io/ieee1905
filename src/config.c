@@ -95,7 +95,7 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 		}
 
 		if (found) {
-			fprintf(stderr, "section 'ap' for band %u present\n",
+			fprintf(stderr, "section 'ap' for band %d present\n",
 				ap->band);
 			break;
 		}
@@ -494,10 +494,10 @@ int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
 	if (!ctx)
 		return -1;
 
-	fprintf(stderr, "config path: %s  file: %s\n", path, file);
-
-	if (path)
+	if (path) {
 		uci_set_confdir(ctx, path);
+		fprintf(stderr, "config path: %s  file: %s\n", path, file);
+	}
 
 	if (uci_load(ctx, file, &pkg)) {
 		uci_free_context(ctx);

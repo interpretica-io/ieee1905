@@ -353,10 +353,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		if (iface->mediainfo) {
 			free(iface->mediainfo);
 			iface->mediainfo = NULL;
-			iface->media = I1905_MEDIA_UNKNOWN;
 		}
 
-		iface->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
+		iface->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET; //FIXME
 		iface->mediainfo = NULL;
 	}
 

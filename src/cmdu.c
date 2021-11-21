@@ -161,7 +161,7 @@ static size_t tlv_minsize(uint8_t type)
 		[TLV_TYPE_L2_NEIGHBOR_DEVICE] =                  sizeof(struct tlv_l2_neighbor),
 	};
 
-	if (type >= TLV_TYPE_END_OF_MESSAGE && type <= TLV_TYPE_L2_NEIGHBOR_DEVICE)
+	if (type <= TLV_TYPE_L2_NEIGHBOR_DEVICE)
 		return sizeof_tlv[type];
 
 	return 0;
@@ -169,8 +169,7 @@ static size_t tlv_minsize(uint8_t type)
 
 int is_cmdu_type_valid(uint16_t type)
 {
-	return (type >= CMDU_TYPE_TOPOLOGY_DISCOVERY &&
-		type <= CMDU_TYPE_MAX);
+	return type <= CMDU_TYPE_MAX;
 }
 
 int is_cmdu_tlv_required(uint16_t type)

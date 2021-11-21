@@ -241,7 +241,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		}
 
 		memcpy(aladdr_origin, devinfo->aladdr, 6);
-		ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
+		i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
 	}
 
 	if (tv[1][0]) {
@@ -552,24 +552,20 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
-	if (freq->band >= IEEE80211_FREQUENCY_BAND_2_4_GHZ &&
-	    freq->band <= IEEE80211_FREQUENCY_BAND_60_GHZ) {
-
-		if (!hwaddr_is_zero(self->netregistrar[freq->band]) &&
-		    !hwaddr_equal(self->netregistrar[freq->band], from)) {
-			//TODO: notify another registrar or duplicate found
-			fprintf(stderr, "WARN! Multiple registrars for band = %d detected!\n",
-				freq->band);
-		} else {
-			memcpy(self->netregistrar[freq->band], from, 6);
-			//TODO: ubus notify discovered registrar
-			fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
-				freq->band);
-		}
+	if (!hwaddr_is_zero(self->netregistrar[freq->band]) &&
+	    !hwaddr_equal(self->netregistrar[freq->band], from)) {
+		//TODO: notify another registrar or duplicate found
+		fprintf(stderr, "WARN! Multiple registrars for band = %d detected!\n",
+			freq->band);
+	} else {
+		memcpy(self->netregistrar[freq->band], from, 6);
+		//TODO: ubus notify discovered registrar
+		fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
+			freq->band);
 	}
 
 	/* return from here if apconfig is not requested */
-	if (priv && ((struct i1905_private *)priv)->start_apconfig != 1)
+	if (((struct i1905_private *)priv)->start_apconfig != 1)
 		return 0;
 
 
@@ -778,7 +774,7 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	fprintf(stderr, "####################################################\n");
 	fprintf(stderr, "Ssid : %s   (len = %zu)\n", out.ssid, out.ssidlen);
 	fprintf(stderr, "Key  : %s   (len = %zu)\n", out.key, out.keylen);
-	fprintf(stderr, "Band : %u\n", wsc->cred.band == WPS_RF_24GHZ ? 2 : 5);
+	fprintf(stderr, "Band : %d\n", wsc->cred.band == WPS_RF_24GHZ ? 2 : 5);
 	fprintf(stderr, "####################################################\n");
 #endif
 

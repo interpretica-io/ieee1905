@@ -233,8 +233,6 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 
 void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 {
-	struct i1905_neighbor_interface *ifpeer, *tmp;
-
 	if (!iface)
 		return;
 

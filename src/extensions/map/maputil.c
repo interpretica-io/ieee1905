@@ -36,7 +36,7 @@ int map_prepare_cmdu_mask(uint8_t mask[], ...)
 	va_start(args, mask);
 	do {
 		v = (uint16_t)va_arg(args, int);
-		if (v < 0 || v > MAP_CMDU_TYPE_MAX )
+		if (v > MAP_CMDU_TYPE_MAX )
 			break;
 
 		cmdu_mask_setbit(mask, v);

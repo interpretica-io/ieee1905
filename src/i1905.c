@@ -1121,7 +1121,9 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 	struct i1905_interface_private *ifpriv =
 		container_of(fd, struct i1905_interface_private, uloop_lldp);
 	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
+#ifdef I1905_RXQ_CMDU
 	struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
+#endif
 
 
 
@@ -1171,7 +1173,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		cmdu_enqueue(&priv->rxqueue, rxf);
 		cmdu_queue_signal(&priv->rxqueue);
 #else
-		//i1905_process_cmdu(priv, rxf);	//TODO
+		/* nothing to do with lldp frames */
 		cmdu_free(rxf);
 		ifpriv->rxlldp = NULL;
 #endif

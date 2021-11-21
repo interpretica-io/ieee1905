@@ -1055,7 +1055,6 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
 	struct blob_attr *tb[NUM_CMDU_RX_POLICY];
-	struct i1905_interface_private *ifpriv;
 	struct i1905_interface *iface;
 	struct cmdu_buff *rxf = NULL;
 	char src_macstr[18] = {0};
@@ -1201,7 +1200,7 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 
 
 	type = blobmsg_get_u32(tb[CMDU_PREP_TYPE]);
-	if (type < CMDU_TYPE_1905_START && type > CMDU_TYPE_1905_END)
+	if (type > CMDU_TYPE_1905_END)
 		return UBUS_STATUS_INVALID_ARGUMENT;
 
 	if (tb[CMDU_PREP_IFNAME]) {
