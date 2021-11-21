@@ -479,23 +479,18 @@ uint8_t PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	DH *dh;
 
 
-	if (!priv || !priv_len || !pub || !pub_len) {
-		fprintf(stderr, stderr, "invalid args\n");
+	if (!priv || !priv_len || !pub || !pub_len)
 		return -1;
-	}
 
 	dh = DH_new();
-	if (!dh) {
-		fprintf(stderr, stderr, "-ENOMEM\n");
+	if (!dh)
 		return -1;
-	}
 
 #if OPENSSL_VERSION_NUMBER >= 0x1010000fL
 	dhp_bn = BN_bin2bn(dh1536_p, sizeof(dh1536_p), NULL);
 	dhg_bn = BN_bin2bn(dh1536_g, sizeof(dh1536_g), NULL);
 
 	if (!dhp_bn || !dhg_bn || !DH_set0_pqg(dh, dhp_bn, NULL, dhg_bn)) {
-		fprintf(stderr, stderr, "error!\n");
 		DH_free(dh);
 		BN_free(dhp_bn);
 		BN_free(dhg_bn);
@@ -505,21 +500,18 @@ uint8_t PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	dh->p = BN_bin2bn(dh1536_p, sizeof(dh1536_p), NULL);
 	if (dh->p == NULL) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 
 	dh->g = BN_bin2bn(dh1536_g, sizeof(dh1536_g), NULL);
 	if (dh->g == NULL) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 #endif
 
 	if (DH_generate_key(dh) == 0) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 
@@ -528,7 +520,6 @@ uint8_t PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*priv_len = BN_num_bytes(pv);
 	*priv = calloc(*priv_len + 1, sizeof(uint8_t));
 	if (!*priv) {
-		fprintf(stderr, stderr, "-ENOMEM\n");
 		return -1;
 	}
 
@@ -538,7 +529,6 @@ uint8_t PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*pub_len = BN_num_bytes(pu);
 	*pub = calloc(*pub_len + 1, sizeof(uint8_t));
 	if (!*pub) {
-		fprintf(stderr, stderr, "-ENOMEM\n");
 		return -1;
 	}
 
@@ -547,7 +537,6 @@ uint8_t PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*priv_len = BN_num_bytes(dh->priv_key);
 	*priv = malloc(*priv_len);
 	if (!*priv) {
-		fprintf(stderr, stderr, "-ENOMEM\n");
 		return -1;
 	}
 
@@ -556,7 +545,6 @@ uint8_t PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
 	*pub_len = BN_num_bytes(dh->pub_key);
 	*pub = malloc(*pub_len);
 	if (!*pub) {
-		fprintf(stderr, stderr, "-ENOMEM\n");
 		return -1;
 	}
 
@@ -586,13 +574,11 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 
 
 	if (!shared_secret || !shared_secret_len || !remote_pub || !local_priv) {
-		fprintf(stderr, stderr, "invalid args\n");
 		return -EINVAL;
 	}
 
 	dh = DH_new();
 	if (!dh) {
-		fprintf(stderr, stderr, "-ENOMEM\n");
 		return -1;
 	}
 
@@ -601,7 +587,6 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 	dhg_bn = BN_bin2bn(dh1536_g, sizeof(dh1536_g), NULL);
 
 	if (!dhp_bn || !dhg_bn || !DH_set0_pqg(dh, dhp_bn, NULL, dhg_bn)) {
-		fprintf(stderr, stderr, "error!\n");
 		DH_free(dh);
 		BN_free(dhp_bn);
 		BN_free(dhg_bn);
@@ -611,7 +596,6 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 	pub_key = BN_bin2bn(remote_pub, remote_pub_len, NULL);
 	if (pub_key == NULL) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 
@@ -619,7 +603,6 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 	if (priv_key == NULL) {
 		BN_clear_free(priv_key);
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 
@@ -628,26 +611,22 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 	dh->p = BN_bin2bn(dh1536_p, sizeof(dh1536_p), NULL);
 	if (dh->p == NULL) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 
 	dh->g = BN_bin2bn(dh1536_g, sizeof(dh1536_g), NULL);
 	if (dh->g == NULL) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 	pub_key = BN_bin2bn(remote_pub, remote_pub_len, NULL);
 	if (pub_key == NULL) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 	dh->priv_key = BN_bin2bn(local_priv, local_priv_len, NULL);
 	if (dh->priv_key == NULL) {
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	}
 #endif
@@ -655,7 +634,6 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 
 	*shared_secret = calloc(rlen, sizeof(uint8_t));
 	if (!*shared_secret) {
-		fprintf(stderr, stderr, "-ENOMEM\n");
 		return -1;
 	}
 
@@ -666,7 +644,6 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
 		*shared_secret = NULL;
 		BN_clear_free(pub_key);
 		DH_free(dh);
-		fprintf(stderr, stderr, "error!\n");
 		return -1;
 	} else {
 		*shared_secret_len = (uint16_t)keylen;
@@ -694,21 +671,21 @@ static int openssl_digest_vector(const EVP_MD *type, size_t num_elem,
 	if (!ctx)
 		return -1;
 	if (!EVP_DigestInit_ex(ctx, type, NULL)) {
-		fprintf(stderr, stderr, "OpenSSL: EVP_DigestInit_ex failed: %s",
+		fprintf(stderr, "OpenSSL: EVP_DigestInit_ex failed: %s",
 			ERR_error_string(ERR_get_error(), NULL));
 		EVP_MD_CTX_free(ctx);
 		return -1;
 	}
 	for (i = 0; i < num_elem; i++) {
 		if (!EVP_DigestUpdate(ctx, addr[i], len[i])) {
-			fprintf(stderr, stderr, "OpenSSL: EVP_DigestUpdate failed: %s",
+			fprintf(stderr, "OpenSSL: EVP_DigestUpdate failed: %s",
 				ERR_error_string(ERR_get_error(), NULL));
 			EVP_MD_CTX_free(ctx);
 			return -1;
 		}
 	}
 	if (!EVP_DigestFinal(ctx, mac, &mac_len)) {
-		fprintf(stderr, stderr, "OpenSSL: EVP_DigestFinal failed: %s",
+		fprintf(stderr, "OpenSSL: EVP_DigestFinal failed: %s",
 			ERR_error_string(ERR_get_error(), NULL));
 		EVP_MD_CTX_free(ctx);
 		return -1;

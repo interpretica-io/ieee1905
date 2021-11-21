@@ -126,7 +126,7 @@ uint16_t tlv_total_length(struct tlv *t)
 	return tlv_length(t) + 3;
 }
 
-static size_t tlv_minsize(uint8_t type)
+static size_t tlv_minsize(struct tlv *t)
 {
 	size_t sizeof_tlv[] = {
 		[TLV_TYPE_END_OF_MESSAGE] =                      sizeof(struct tlv_eom),
@@ -161,8 +161,8 @@ static size_t tlv_minsize(uint8_t type)
 		[TLV_TYPE_L2_NEIGHBOR_DEVICE] =                  sizeof(struct tlv_l2_neighbor),
 	};
 
-	if (type <= TLV_TYPE_L2_NEIGHBOR_DEVICE)
-		return sizeof_tlv[type];
+	if (t->type <= TLV_TYPE_L2_NEIGHBOR_DEVICE)
+		return sizeof_tlv[t->type];
 
 	return 0;
 }

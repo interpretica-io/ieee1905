@@ -64,50 +64,6 @@ do {					\
 	b += s;				\
 } while(0)
 
-/** Print ssid to stderr
- *
- * @param[in] fmt desired output format.
- * @param[in] len length of desired format (not including SSID).
- * @param[in] ssid pointer to SSID data.
- * @return 0 on Success, -1 or any other value on error.
- */
-int print_ssid(char *fmt, uint32_t len, uint8_t *ssid)
-{
-	char ssid_buf[33] = {0};
-	char fmt_buf[256] = {0};
-
-	if (len > (255 - 32))
-		return -1;
-
-	memcpy(ssid_buf, ssid, 32);
-	snprintf(fmt_buf, 256, fmt, ssid);
-	fprintf(stderr, "%s", fmt_buf);
-
-	return 0;
-}
-
-/** Print network key to stderr
- *
- * @param[in] fmt desired output format.
- * @param[in] len length of desired format (not including network key).
- * @param[in] key pointer to network key data.
- * @return 0 on Success, -1 or any other value on error.
- */
-int print_key(char *fmt, uint32_t len, uint8_t *key)
-{
-	char key_buf[65] = {0};
-	char fmt_buf[256] = {0};
-
-	if (len > (255 - 64))
-		return -1;
-
-	memcpy(key_buf, key, 32);
-	snprintf(fmt_buf, 256, fmt, key);
-	fprintf(stderr, "%s", fmt_buf);
-
-	return 0;
-}
-
 
 int wsc_put_u8(uint8_t **p, size_t *remain, uint16_t attr, uint8_t data)
 {
@@ -706,14 +662,15 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 			return -1;
 		}
 
+#if 0
 		fprintf(stderr, "AP configuration settings --->\n");
-		fprintf(stderr, "\tssid           : %s\n", cred->ssid);	// print_ssid()
+		fprintf(stderr, "\tssid           : %s\n", cred->ssid);
 		fprintf(stderr, "\tbssid          : " MACFMT "\n", MAC2STR(cred->macaddr));
 		fprintf(stderr, "\tauth_type      : 0x%04x\n", cred->auth_type);
 		fprintf(stderr, "\tenc_type       : 0x%04x\n", cred->enc_type);
-		fprintf(stderr, "\tkey            : %s\n", cred->key);	// print_key()
+		fprintf(stderr, "\tkey            : %s\n", cred->key);
 		fprintf(stderr, "\tmap_extension  : 0x%02x\n", cred->mapie);
-
+#endif
 
 		/* user passed vendor extension buffer starting with oui */
 		if (ven && venlen > 0 && venlen < rlen) {

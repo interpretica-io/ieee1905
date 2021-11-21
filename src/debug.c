@@ -118,7 +118,7 @@ void log_message(int level, const char *fmt, ...)
 
 	if (outfile) {
 		fprintf(outfile, "[%d]: ", getpid());
-		vfprintf(outfile, fmt, args);
+		vfprintf(outfile, fmt, args); /* Flawfinder: ignore */
 	}
 
 	if (logfile_isfifo && ffd)

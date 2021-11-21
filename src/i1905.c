@@ -208,21 +208,21 @@ static void i1905_set_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 
 
 	/* bypass bridge flow for 1905 unicast to interface */
-	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr));
+	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 
 	/* bypass bridge flow for CMDUs to our AL-address */
 	memset(cmd, 0, sizeof(cmd));
-	snprintf(cmd, 511, fmt, MAC2STR(aladdr));
+	snprintf(cmd, 511, fmt, MAC2STR(aladdr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 
 	/* bypass bridge flow for 1905 multicast CMDUs */
 	memset(cmd, 0, sizeof(cmd));
-	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905));
+	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 }
 
 static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
@@ -232,19 +232,19 @@ static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 		"ebtables -t broute -D BROUTING -d " MACFMT " -p 0x893a -j DROP";
 
 
-	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr));
+	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 
 	memset(cmd, 0, sizeof(cmd));
-	snprintf(cmd, 511, fmt, MAC2STR(aladdr));
+	snprintf(cmd, 511, fmt, MAC2STR(aladdr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 
 	memset(cmd, 0, sizeof(cmd));
-	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905));
+	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 }
 
 static void i1905_bypass_bridge_flow(uint8_t *macaddr)
@@ -256,14 +256,14 @@ static void i1905_bypass_bridge_flow(uint8_t *macaddr)
 		"ebtables -t broute -I BROUTING 1 -d " MACFMT " -p 0x893a -j DROP";
 
 
-	snprintf(cmd, 511, clr, MAC2STR(macaddr));
+	snprintf(cmd, 511, clr, MAC2STR(macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 
 	memset(cmd, 0, sizeof(cmd));
-	snprintf(cmd, 511, set, MAC2STR(macaddr));
+	snprintf(cmd, 511, set, MAC2STR(macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd);
+	system(cmd); /* Flawfinder: ignore */
 }
 
 static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
@@ -2095,7 +2095,7 @@ int i1905_init(void **priv, void *opts)
 
 
 	INIT_LIST_HEAD(&p->extlist);
-	sprintf(p->al_ifname, "%s", "i1905");	//TODO:
+	snprintf(p->al_ifname, 16, "%s", "i1905");	//TODO:
 
 	uloop_init();
 	p->ctx = ubus_connect(uopts->ubus_sockpath);
@@ -2212,7 +2212,7 @@ int i1905_main(void *user_options)
 
 	ret = i1905_init(&i1905_handle, opts);
 	if (ret) {
-		fprintf(stderr, IEEE1905_OBJECT ": Failed to init.\n");
+		fprintf(stderr, "%s : Failed to init.\n", IEEE1905_OBJECT);
 		return -1;
 	}
 

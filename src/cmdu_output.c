@@ -423,7 +423,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 			if (rem >= sizeof(*non)) {
 				t->len += sizeof(*non);
 				memcpy(non->macaddr, nnbr->macaddr, 6);
-				fprintf(stderr, MACFMT"\n", MAC2STR(non->macaddr));
+				dbg7(MACFMT"\n", MAC2STR(non->macaddr));
 				rem -= sizeof(*non);
 			}
 		}
@@ -463,7 +463,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 				t->len += sizeof(*nbr);
 				memcpy(nbr->aladdr, nif->aladdr, 6);
 				nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
-				fprintf(stderr, MACFMT"\n", MAC2STR(nbr->aladdr));
+				dbg7(MACFMT"\n", MAC2STR(nbr->aladdr));
 				rem -= sizeof(*nbr);
 			}
 		}
