@@ -91,8 +91,13 @@ int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res)
 
 void get_random_bytes(int num, uint8_t *buf)
 {
-	unsigned int seed = (unsigned int)time(NULL);
+	unsigned int seed;
+	struct timespec res = {0};
 	int i;
+
+	clock_gettime(CLOCK_REALTIME, &res);
+
+	seed = res.tv_nsec;
 
 	srand(seed);
 	for (i = 0; i < num; i++)
