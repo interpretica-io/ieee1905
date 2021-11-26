@@ -241,7 +241,20 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		}
 
 		memcpy(aladdr_origin, devinfo->aladdr, 6);
-		i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
+		ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
+		if (ret == -1) {
+			/* topology response from unknown neighbor; add new */
+			ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, from);
+			if (ret) {
+				dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
+				    __func__, MAC2STR(from));
+
+				return -1;
+			}
+
+			neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
+			neigh_set_1905_slave(&((struct i1905_private *)priv)->neigh_q, from);
+		}
 	}
 
 	if (tv[1][0]) {
