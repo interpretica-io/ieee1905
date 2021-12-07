@@ -1058,15 +1058,13 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 	struct i1905_interface *iface;
 	struct cmdu_buff *rxf = NULL;
 	char src_macstr[18] = {0};
-	struct blob_buf bb = {};
+	char ifname[16] = {0};
 	uint8_t src[6] = {0};
 	char *data_str = NULL;
 	uint8_t *data = NULL;
 	uint16_t type = 0;
 	uint16_t mid = 0;
 	int data_len = 0;
-	char ifname[16] = {0};
-	int ret = 0;
 
 
 
@@ -1316,6 +1314,76 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+/* add/del interface policy */
+enum {
+	I1905_INTERFACE_IFNAME,		/* interface name */
+	NUM_I1905_INTERFACE_POLICY,
+};
+
+static const struct blobmsg_policy interface_policy[NUM_I1905_INTERFACE_POLICY] = {
+	[I1905_INTERFACE_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+};
+
+int i1905_ubus_interface_add(struct ubus_context *ctx, struct ubus_object *obj,
+			     struct ubus_request_data *req, const char *method,
+			     struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
+	struct i1905_interface *iface;
+	char ifname[16] = {0};
+	int ret;
+
+
+	blobmsg_parse(interface_policy, NUM_I1905_INTERFACE_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (!tb[I1905_INTERFACE_IFNAME])
+		return UBUS_STATUS_INVALID_ARGUMENT;
+
+	strncpy(ifname, blobmsg_data(tb[I1905_INTERFACE_IFNAME]), 16);
+	ifname[15] = '\0';
+
+	iface = i1905_ifname_to_interface(p, ifname);
+	if (iface) {
+		dbg("%s: %s is already a 1905 interface\n", __func__, ifname);
+		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	iface = i1905_setup_interface(p, ifname);
+	if (!iface) {
+		dbg("%s: %s: error setup interface\n", __func__, ifname);
+		return -1;
+	}
+
+	ret = i1905_publish_interface_object(p, ifname);
+
+	return ret;
+}
+
+int i1905_ubus_interface_del(struct ubus_context *ctx, struct ubus_object *obj,
+			     struct ubus_request_data *req, const char *method,
+			     struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
+	char ifname[16] = {0};
+	int ret;
+
+
+	blobmsg_parse(interface_policy, NUM_I1905_INTERFACE_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (!tb[I1905_INTERFACE_IFNAME])
+		return UBUS_STATUS_INVALID_ARGUMENT;
+
+	strncpy(ifname, blobmsg_data(tb[I1905_INTERFACE_IFNAME]), 16);
+	ifname[15] = '\0';
+
+	ret = i1905_remove_interface_object(p, ifname);
+	i1905_teardown_interface(p, ifname);
+	return ret;
+}
 
 #define MAX_IFACE_METHODS	8
 static int add_iface_methods(struct ubus_object *iface_obj)
@@ -1555,7 +1623,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[11] = {
+	struct ubus_method m[13] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
@@ -1567,6 +1635,8 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		UBUS_METHOD("cmdu", i1905_ubus_cmdu_tx, cmdu_tx_policy),
 		UBUS_METHOD("buildcmdu", i1905_ubus_cmdu_prepare, cmdu_prep_policy),
 		UBUS_METHOD("rxcmdu", i1905_ubus_cmdu_rx, cmdu_rx_policy),
+		UBUS_METHOD("add_interface", i1905_ubus_interface_add, interface_policy),
+		UBUS_METHOD("del_interface", i1905_ubus_interface_del, interface_policy),
 	};
 	int num_methods = ARRAY_SIZE(m);
 
