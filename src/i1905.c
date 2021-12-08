@@ -491,7 +491,7 @@ static void i1905_free_interface(struct i1905_private *priv,
 	//i1905_free_interface_vendors
 
 
-#if 0	//Testing
+#if 1	//Testing
 	struct i1905_neighbor_interface *ifpeer = NULL;
 	struct i1905_device *rdev, *tmp;
 
