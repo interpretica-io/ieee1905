@@ -640,6 +640,8 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 	uint16_t mid = 0;
 	uint16_t type;
 	int ret;
+	bool dup;
+	int i;
 
 
 	if (!priv || !frm || !frm->cdata)
@@ -660,6 +662,22 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 		/* skip sending out through the receiving interface */
 		if (ifname && !strncmp(ifname, ifs->ifname, 16))
 			continue;
+
+#if 1	//TODO: improve
+		dup = false;
+		for (i = 0; i < I1905_MID_LOOKBACK_MAX; i++) {
+			if (ifpriv->lastmid[i] == mid) {
+				dup = true;
+				break;
+			}
+		}
+
+		if (dup)
+			continue;
+
+		ifpriv->lastmid[ifpriv->lastmid_idx] = mid;
+		ifpriv->lastmid_idx = (ifpriv->lastmid_idx + 1) % 4;
+#endif
 
 		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
 				     frm->data, frm->datalen, false);

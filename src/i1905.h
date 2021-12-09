@@ -67,6 +67,10 @@ struct i1905_interface_private {
 #endif
 	bool registrar;
 	bool configured;
+
+#define I1905_MID_LOOKBACK_MAX	4
+	uint16_t lastmid[I1905_MID_LOOKBACK_MAX];
+	int lastmid_idx;
 	struct i1905_interface_private_wsc *wsc;
 
 	void *iface;	/* points to i1905_interface */
