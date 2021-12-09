@@ -157,7 +157,7 @@ struct tlv_ap_oper_bss {
 		struct ap_oper_bss_bss {
 			uint8_t bssid[6];
 			uint8_t ssidlen;
-			char ssid[32];
+			char ssid[];
 		} bss[];
 	} radiolist[];
 } __attribute__((packed));
