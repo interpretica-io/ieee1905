@@ -39,7 +39,7 @@ struct cmdu_header {
 #define CMDU_SET_LAST_FRAGMENT(c)	(c)->hdr.flag |= 0x80
 #define CMDU_SET_RELAY_MCAST(c)		(c)->hdr.flag |= 0x40
 
-#define CMDU_DEFAULT_TIMEOUT		3000
+#define CMDU_DEFAULT_TIMEOUT		1000
 
 /** struct cmdu_linear - represents a CMDU frame with header and TLVs */
 struct cmdu_linear {

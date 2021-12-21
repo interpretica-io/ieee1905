@@ -425,9 +425,6 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	}
 	pthread_mutex_unlock(&q->qlock);
 
-	if (!frag)
-		return NULL;
-
 	/* alloc unfragmented cmdu */
 	cmdu = cmdu_alloc_frame(frag->tlen + 3);	/* including EOM */
 	if (!cmdu) {
