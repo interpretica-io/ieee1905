@@ -22,49 +22,6 @@
 #include "cryptutil.h"
 #include "i1905_wsc.h"
 
-struct wsc_key {
-	uint8_t *key;
-	uint32_t keylen;
-	uint8_t nonce[16];
-	uint8_t macaddr[6];
-};
-
-
-#define bufptr_put_u8(b, v)		\
-do {					\
-	*b = (uint8_t)v;		\
-	b += 1;				\
-} while(0)
-
-
-#define bufptr_put_be16(_b, v)		\
-do {					\
-	buf_put_be16(_b, v);		\
-	_b += 2;			\
-} while(0)
-
-
-#define bufptr_put_be32(_b, v)		\
-do {					\
-	buf_put_be32(_b, v);		\
-	_b += 4;			\
-} while(0)
-
-
-#define bufptr_put(b, v, s)		\
-do {					\
-	memcpy(b, v, s);		\
-	b += s;				\
-} while(0)
-
-
-#define bufptr_get(b, v, s)		\
-do {					\
-	memcpy(v, b, s);		\
-	b += s;				\
-} while(0)
-
-
 int wsc_put_u8(uint8_t **p, size_t *remain, uint16_t attr, uint8_t data)
 {
 	if (*remain < 5)
@@ -116,13 +73,6 @@ int wsc_put(uint8_t **p, size_t *remain, uint16_t attr, void *data, uint16_t len
 	*remain -= (4 + len);
 	return 0;
 }
-
-#define AES_BLOCK_SIZE		16
-#define SHA256_MAC_LEN		32
-
-#define WPS_AUTHKEY_LEN		32
-#define WPS_KEYWRAPKEY_LEN	16
-#define WPS_EMSK_LEN		32
 
 int wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
 	     size_t label_prefix_len, const char *label, uint8_t *res,

@@ -248,5 +248,28 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		   uint8_t *m2, uint16_t m2_size, struct wps_credential *out,
 		   uint8_t **ext, uint16_t *extlen);
 
+int wsc_put_u8(uint8_t **p, size_t *remain, uint16_t attr, uint8_t data);
+int wsc_put_u16(uint8_t **p, size_t *remain, uint16_t attr, uint16_t data);
+int wsc_put_u32(uint8_t **p, size_t *remain, uint16_t attr, uint32_t data);
+int wsc_put(uint8_t **p, size_t *remain, uint16_t attr, void *data, uint16_t len);
+
+#define AES_BLOCK_SIZE		16
+#define SHA256_MAC_LEN		32
+
+#define WPS_AUTHKEY_LEN		32
+#define WPS_KEYWRAPKEY_LEN	16
+#define WPS_EMSK_LEN		32
+
+struct wsc_key {
+	uint8_t *key;
+	uint32_t keylen;
+	uint8_t nonce[16];
+	uint8_t macaddr[6];
+};
+
+int wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
+	     size_t label_prefix_len, const char *label, uint8_t *res,
+	     size_t res_len);
+
 
 #endif /* I1905_WSC_H */

@@ -106,6 +106,39 @@ static inline void buf_put_le32(uint8_t *buf, uint32_t val)
 }
 
 
+#define bufptr_put_u8(b, v)		\
+do {					\
+	*b = (uint8_t)v;		\
+	b += 1;				\
+} while(0)
+
+
+#define bufptr_put_be16(_b, v)		\
+do {					\
+	buf_put_be16(_b, v);		\
+	_b += 2;			\
+} while(0)
+
+
+#define bufptr_put_be32(_b, v)		\
+do {					\
+	buf_put_be32(_b, v);		\
+	_b += 4;			\
+} while(0)
+
+
+#define bufptr_put(b, v, s)		\
+do {					\
+	memcpy(b, v, s);		\
+	b += s;				\
+} while(0)
+
+
+#define bufptr_get(b, v, s)		\
+do {					\
+	memcpy(v, b, s);		\
+	b += s;				\
+} while(0)
 
 
 #if 0
