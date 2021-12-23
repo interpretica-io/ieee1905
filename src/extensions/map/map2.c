@@ -120,8 +120,8 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 
 	type = cmdu_get_type(frm);
 
-	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s\n", __func__,
-		cmdu_type2str(type));
+	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s (0x%04x)\n", __func__,
+		cmdu_type2str(type), type);
 
 	map_notify_clients(p, frm);
 
