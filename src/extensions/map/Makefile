@@ -8,7 +8,7 @@ OBJS = map2.o \
 all: $(I1905_EXTMODULE) libmaputil.so
 
 
-libmaputil.so: maputil.o
+libmaputil.so: maputil.o cntlrsync.o
 	$(CC) -shared -Wl,-soname,libmaputil.so $^ -o $@
 
 %.o: %.c
