@@ -37,8 +37,12 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 	int len = 0;
 
 
+	fprintf(stderr, "%s: >>>>>>>>\n", __func__);
 	fprintf(stderr, "datalen = %d\n", datalen);
 	/* bufprintf(data, datalen, "Data for fragment"); */
+
+	if (datalen < FRAG_DATA_SIZE_TLV)
+		return NULL;
 
 	cmdu_for_each_tlv(p, data, remlen) {
 		ptr = (uint8_t *)p;
@@ -49,8 +53,81 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 			    __func__, tlv_total_length(p), len, remlen);
 		} else {
 			if (len == 0) {
-				err("%s: tlv-len > %d\n", FRAG_DATA_SIZE_TLV);
-				return NULL;
+				int idatalen = datalen;
+
+				len = tlv_length(p);
+				fprintf(stderr, "%s: tlv-len %d > %d\n", __func__, len, FRAG_DATA_SIZE);
+
+				if (!cmdu) {
+					cmdu = cmdu_alloc_frame(FRAG_DATA_SIZE_TLV);
+					if (!cmdu) {
+						fprintf(stderr, "%s: -ENOMEM\n", __func__);
+						return NULL;
+					}
+
+					buf_put_be16(&data[1], FRAG_DATA_SIZE);	//update tlv length
+
+					cmdu_put(cmdu, data, FRAG_DATA_SIZE_TLV);
+					cmdu->num_frags = 0;
+					fprintf(stderr, "%s: frag[0] len = %d\n", __func__, cmdu->datalen);
+					//bufprintf(cmdu->data, cmdu->datalen, "Frag-0");
+				}
+
+				len -= FRAG_DATA_SIZE;
+				ptr = data + FRAG_DATA_SIZE_TLV;
+				idatalen -= FRAG_DATA_SIZE_TLV;
+				fprintf(stderr, "%s: remain len = %d\n", __func__, len);
+
+				while (len >= FRAG_DATA_SIZE) {
+					frag = calloc(1, FRAG_DATA_SIZE_TLV + sizeof(*frag));
+					if (!frag) {
+						fprintf(stderr, "%s: -ENOMEM\n", __func__);
+						return NULL;
+					}
+
+					frag->data = (uint8_t *)(frag + 1);
+					frag->data[0] = p->type;
+					buf_put_be16(&frag->data[1], FRAG_DATA_SIZE);
+
+					memcpy(&frag->data[3], ptr, FRAG_DATA_SIZE);
+					frag->len = FRAG_DATA_SIZE;
+					list_add_tail(&frag->list, &cmdu->fraglist);
+					cmdu->num_frags++;
+					fprintf(stderr, "%s: frag[%d] len = %d\n", __func__,
+						cmdu->num_frags, frag->len);
+					//bufprintf(frag->data, frag->len, "Frag-x");
+
+					len -= FRAG_DATA_SIZE;
+					ptr += FRAG_DATA_SIZE;
+					idatalen -= FRAG_DATA_SIZE;
+				}
+
+				/* handle residue */
+				frag = calloc(1, FRAG_DATA_SIZE_TLV + sizeof(*frag));
+				if (!frag) {
+					fprintf(stderr, "%s: -ENOMEM\n", __func__);
+					return NULL;
+				}
+
+				frag->data = (uint8_t *)(frag + 1);
+				frag->data[0] = p->type;
+				buf_put_be16(&frag->data[1], len);
+
+				memcpy(&frag->data[3], ptr, len);
+				frag->len = len + TLV_HLEN;
+
+				idatalen -= len;
+				fprintf(stderr, "Still left = %d\n", idatalen);
+				memcpy(frag->data + frag->len, ptr + len, idatalen);
+				frag->len += idatalen;
+
+				list_add_tail(&frag->list, &cmdu->fraglist);
+				cmdu->num_frags++;
+				fprintf(stderr, "%s: frag[%d] len = %d\n", __func__,
+					cmdu->num_frags, frag->len);
+				//bufprintf(frag->data, frag->len, "Frag-x");
+
+				goto print_frags;
 			}
 
 			if (!cmdu) {
@@ -73,7 +150,7 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 
 				frag->data = (uint8_t *)(frag + 1);
 				memcpy(frag->data, pptr, len);
-				frag->len = len;
+				frag->len = len + TLV_HLEN;
 				list_add_tail(&frag->list, &cmdu->fraglist);
 				cmdu->num_frags++;
 				dbg("%s: frag[%d] len = %d\n", __func__,
@@ -117,23 +194,18 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 		}
 	}
 
+print_frags:
 #ifdef I1905_DEBUG
 {
 	int i;
 
 	fprintf(stderr, "\ncmdu fragments\n");
 	fprintf(stderr, "CMDU: len = %d\n", cmdu->datalen);
-	for (i = 0; i < cmdu->datalen; i++)
-		fprintf(stderr, "%02x ", cmdu->data[i] & 0xff);
-
-	fprintf(stderr, "\n\n");
+	bufprintf(cmdu->data, cmdu->datalen, "Fragment-0");
 
 	list_for_each_entry(frag, &cmdu->fraglist, list) {
 		fprintf(stderr, "FRAGMENT: fraglen = %d\n", frag->len);
-		for (i = 0; i < frag->len; i++) {
-			fprintf(stderr, "%02x ", frag->data[i] & 0xff);
-		}
-		fprintf(stderr, "\n\n");
+		bufprintf(frag->data, frag->len, "Fragment-i");
 	}
 }
 #endif
@@ -250,7 +322,7 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 	frag = cmdufrag_lookup(rxfq, type, mid, fid, origin);
 	if (frag) {
 		fprintf(stderr,
-			"Duplicate: type = 0x%04x mid = %hu fid = %d origin = " MACFMT "\n",
+			"DROP duplicate: type = 0x%04x mid = %hu fid = %d origin = " MACFMT "\n",
 			type, mid, fid, MAC2STR(origin));
 
 		return -1;
@@ -284,7 +356,8 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 			firstfrag->last = frag;
 			firstfrag->tlen += frag->cmdu->datalen;
 			firstfrag->numfrags++;
-			fprintf(stderr, "%s: tlen = %d   numfrags = %d\n", __func__, firstfrag->tlen, firstfrag->numfrags);
+			fprintf(stderr, "%s: tlen = %d   numfrags = %d\n", __func__,
+				firstfrag->tlen, firstfrag->numfrags);
 
 			/* do not ageout fragments other than the first.
 			 * If the first one ages-out, then all the related
@@ -396,6 +469,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	int idx;
 
 
+	fprintf(stderr, "%s() >>>>>>>>\n", __func__);
 	if (!lastfrag || !lastfrag->cdata)
 		return NULL;
 
@@ -415,7 +489,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		if (frag->type == type && frag->mid == mid &&
 		    !memcmp(frag->origin, origin, 6)) {
 
-			fprintf(stderr, "DEFRAG: type: %hu mid = %hu  fid = %d\n",
+			fprintf(stderr, "DEFRAG: type: 0x%04x mid = %hu  fid = %d\n",
 				frag->type, frag->mid, frag->fid);
 
 			hlist_del(&frag->hlist, &q->table[idx]);
@@ -429,13 +503,13 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		return NULL;
 
 	/* alloc unfragmented cmdu */
-	cmdu = cmdu_alloc_frame(frag->tlen + 3);	/* including EOM */
+	cmdu = cmdu_alloc_frame(frag->tlen + 3);  /* including EOM if missing */
 	if (!cmdu) {
-		printf("-ENOMEM\n");
+		fprintf(stderr, "-ENOMEM\n");
 		return NULL;
 	}
 
-	fprintf(stderr, "%s: reassembled CMDU datalen = %d\n", __func__, frag->tlen + 3);
+	fprintf(stderr, "%s: reassembled CMDU datalen = %d\n", __func__, frag->tlen);
 	cmdu_set_type(cmdu, type);
 	cmdu_set_mid(cmdu, mid);
 	memcpy(cmdu->origin, origin, 6);
@@ -454,6 +528,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		cmdu->tail += e->cmdu->datalen;
 		ee = e;
 	}
+	fprintf(stderr, "%s: reassembled CMDU datalen (%d), expected len (%d)\n", __func__, cmdu->datalen, frag->tlen);
 
 	if (ee) {
 		fprintf(stderr, "freeing fid = %d\n", ee->fid);
@@ -467,8 +542,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		return NULL;
 	}
 
-
-	bufprintf(cmdu->data, cmdu->datalen, "=== DEFRAG CMDU ===");
+	bufprintfx(cmdu->data, cmdu->datalen, "=== DEFRAG CMDU ===");
 
 	return cmdu;
 }

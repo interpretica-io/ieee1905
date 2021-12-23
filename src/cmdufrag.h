@@ -25,7 +25,7 @@
 #include "cmdu.h"
 
 
-#define FRAG_DATA_SIZE_TLV	1490	//1492
+#define FRAG_DATA_SIZE_TLV	1460	/* max is 1492 including eom */
 #define FRAG_DATA_SIZE		(FRAG_DATA_SIZE_TLV - TLV_HLEN)
 
 
