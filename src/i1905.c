@@ -1006,7 +1006,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 
 		if (!IS_CMDU_LAST_FRAGMENT(rxf->cdata)) {
 			cmdufrag_queue_enqueue(&ifpriv->rxfrag_queue, rxf,
-						CMDU_DEFAULT_TIMEOUT);
+						3 * CMDU_DEFAULT_TIMEOUT);
 		} else {
 			if (rxf->cdata->hdr.fid == 0) {
 #ifdef I1905_RXQ_CMDU
@@ -1020,7 +1020,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 				struct cmdu_buff *rxff;
 
 				cmdufrag_queue_enqueue(&ifpriv->rxfrag_queue,
-						       rxf, CMDU_DEFAULT_TIMEOUT);
+						       rxf, 3 * CMDU_DEFAULT_TIMEOUT);
 				rxff = cmdu_defrag(&ifpriv->rxfrag_queue, rxf);
 				if (rxff) {
 #ifdef I1905_RXQ_CMDU
