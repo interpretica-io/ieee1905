@@ -22,6 +22,7 @@
 
 #include "cryptutil.h"
 #include "i1905_wsc.h"
+#include "cntlrsync.h"
 
 
 int build_sync_config_request(uint8_t *aladdr, uint8_t **m1, uint16_t *m1_size,

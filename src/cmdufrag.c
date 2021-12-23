@@ -542,7 +542,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		return NULL;
 	}
 
-	bufprintfx(cmdu->data, cmdu->datalen, "=== DEFRAG CMDU ===");
+	bufprintf(cmdu->data, cmdu->datalen, "=== DEFRAG CMDU ===");
 
 	return cmdu;
 }

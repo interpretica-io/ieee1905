@@ -1,5 +1,6 @@
 #CC = gcc
 CFLAGS += -I. -I../.. -O2 -Wall -g
+CFLAGS += -DDYNAMIC_CNTLR_SYNC_CONFIG
 
 I1905_EXTMODULE = map.so
 OBJS = map2.o \
