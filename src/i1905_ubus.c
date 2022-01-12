@@ -1189,6 +1189,9 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 
 
 
+	if (list_empty(&p->dm.self.iflist))
+		return UBUS_STATUS_INVALID_ARGUMENT;
+
 	blobmsg_parse(cmdu_prep_policy, NUM_CMDU_PREP_POLICY, tb,
 		      blob_data(msg), blob_len(msg));
 
