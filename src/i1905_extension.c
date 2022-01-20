@@ -191,7 +191,7 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions,
 		//if (!e->active)
 		//	continue;
 
-		if (e->from_newtype <= type && type <= e->to_newtype
+		if ((e->num_ext == -1 || (e->from_newtype <= type && type <= e->to_newtype))
 		    && e->process_cmdu) {
 			ret = e->process_cmdu(e->priv, frm);
 			if (ret == CMDU_OK)
