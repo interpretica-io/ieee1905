@@ -860,6 +860,9 @@ int i1905_send_topology_notification(struct i1905_private *priv, const char *ifn
 	self = &priv->dm.self;
 
 	/* any interface to get aladdr from will work, so getting first interface */
+	if (list_empty(&self->iflist))
+		return -1;
+
 	iface = list_first_entry(&self->iflist, struct i1905_interface, list);
 
 	frm = i1905_build_topology_notification(iface);

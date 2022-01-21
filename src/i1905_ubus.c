@@ -982,9 +982,14 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 			/* if any ret = 0, return success */
 		}
 	} else if (hwaddr_equal(dst, p->dm.self.aladdr)) {
+
+		if (list_empty(&p->dm.self.iflist))
+			return UBUS_STATUS_INVALID_ARGUMENT;
+
 		iface = list_first_entry(&p->dm.self.iflist,
 					 struct i1905_interface,
 					 list);
+
 		ifpriv = iface->priv;
 
 		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
@@ -1210,6 +1215,9 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 
 		iface = i1905_ifname_to_interface(p, ifname);
 	} else {
+		if (list_empty(&p->dm.self.iflist))
+			return -1;
+
 		/* assume first interface in the iflist */
 		iface = list_first_entry(&p->dm.self.iflist, struct i1905_interface, list);
 	}
