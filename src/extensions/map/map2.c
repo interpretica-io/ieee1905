@@ -24,8 +24,6 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
-#include <wifi.h>
-
 
 #include "util.h"
 #include "timer.h"

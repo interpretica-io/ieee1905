@@ -42,10 +42,8 @@
 
 
 #include <easy/easy.h>
-#include <wifi.h>
 
 #include "debug.h"
-
 #include "worker.h"
 #include "bufutil.h"
 #include "util.h"
@@ -56,8 +54,8 @@
 #include "cmdufrag.h"
 #include "i1905_dm.h"
 #include "i1905.h"
-
 #include "1905_tlvs.h"
+#include "i1905_wifi.h"
 
 struct i1905_nlevent {
 	struct uloop_fd uloop;
@@ -221,8 +219,7 @@ static int i1905_neigh_is_wifi_type(struct i1905_private *priv, char *ifname,
 	if (wifi->role != IEEE80211_ROLE_AP)
 		return 0;
 
-
-	ret = wifi_get_assoclist(ifname, stas, &num);
+	ret = platform_wifi_get_assoclist(ifname, stas, &num);
 	if (ret)
 		return 0;
 

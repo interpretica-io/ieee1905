@@ -35,7 +35,6 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
-#include <wifi.h>
 
 #include "debug.h"
 #include "worker.h"
@@ -53,6 +52,7 @@
 
 #include "1905_tlvs.h"
 
+#include "i1905_wifi.h"
 
 
 static int signal_pending;
@@ -285,12 +285,13 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 	if_getmediatype(ifname, &mtype);		//TODO: move to init
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
-		enum wifi_mode mode;
-		enum wifi_bw bw;
-		enum wps_status wpsstatus = WPS_STATUS_IDLE;
+		uint32_t role = IEEE80211_ROLE_UNKNOWN;
+		enum i1905_mediatype std = I1905_MEDIA_UNKNOWN;
+		enum I1905_WPS_STATUS wpsstatus = I1905_WPS_STATUS_IDLE;
+		uint32_t seg0_idx, seg1_idx;
+		uint32_t bandwidth;
 		uint32_t channel;
 		uint8_t band = 5;
-		uint8_t s = 0;
 		int ret;
 
 		info("%s: is WiFi ", ifname);
@@ -305,10 +306,14 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 		wifi = (struct ieee80211_info *)n->mediainfo;
 
-
-		ret = wifi_get_channel(ifname, &channel, &bw);
+		/* get channel and bandwidth */
+		ret = platform_wifi_get_channel(ifname, &channel, &bandwidth,
+						&seg0_idx, &seg1_idx);
 		if (!ret) {
-			wifi->ap_channel_seg0_idx = channel;
+			wifi->ap_channel_seg0_idx = seg0_idx;
+			wifi->ap_channel_seg1_idx = seg1_idx;
+			wifi->ap_bandwidth = bandwidth;
+
 			if (channel > 0 && channel <= 14)
 				band = 2;
 			else if (channel >= 36 && channel < 200)
@@ -316,50 +321,27 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		}
 
 		/* get standard */
-		ret = wifi_get_oper_stds(ifname, &s);
-		if (!ret) {
-			if (!!(s & WIFI_AX)) {
-				n->media = band == 2 ?
-						I1905_802_11AX_2_4_GHZ :
-						I1905_802_11AX_5_GHZ;
-				info("802.11ax\n");
-			} else if (!!(s & WIFI_AC)) {
-				n->media = I1905_802_11AC_5_GHZ;
-				info("802.11ac\n");
-			} else if (!!(s & WIFI_N)) {
-				n->media = band == 2 ?
-						I1905_802_11N_2_4_GHZ :
-						I1905_802_11N_5_GHZ;
-				info("802.11n\n");
-			} else if (!!(s & WIFI_A)) {
-				n->media = I1905_802_11AC_5_GHZ;
-				info("802.11a\n");
-			} else if (!!(s & WIFI_G)) {
-				n->media = I1905_802_11G_2_4_GHZ;
-				info("802.11g\n");
-			} else {
-				n->media = I1905_802_11B_2_4_GHZ;
-				info("802.11b\n");
-			}
+		ret = platform_wifi_get_standard(ifname, &std);
+		if (!ret)
+			n->media = std;
+
+		/* if cannot determine media, assume based on band */
+		if (n->media == I1905_MEDIA_UNKNOWN) {
+			n->media = band == 2 ?
+				I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
 		}
 
-		/* get role/mode */
-		ret = wifi_get_mode(ifname, &mode);
-		if (!ret) {
-			if (mode == WIFI_MODE_AP || mode == WIFI_MODE_AP_VLAN)
-				wifi->role = IEEE80211_ROLE_AP;
-			else if (mode == WIFI_MODE_STA)
-				wifi->role = IEEE80211_ROLE_STA;
-			else
-				wifi->role = IEEE80211_ROLE_UNKNOWN;
-		}
+		/* get role */
+		ret = platform_wifi_get_role(ifname, &role);
+		if (!ret)
+			wifi->role = role;
 
 		/* get associated STAs */
 		if (wifi->role == IEEE80211_ROLE_AP) {
 			uint8_t stas[768] = {0};
 			int num = 128;
 
-			ret = wifi_get_assoclist(ifname, stas, &num);
+			ret = platform_wifi_get_assoclist(ifname, stas, &num);
 			if (!ret) {
 				int i;
 
@@ -377,43 +359,9 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		}
 
 		/* get bssid */
-		ret = wifi_get_bssid(ifname, wifi->bssid);
+		ret = platform_wifi_get_bssid(ifname, wifi->bssid);
 		if (ret)
-			warn("error wifi_get_bssid()\n");
-
-
-		/* get ap bandwidth */
-		ret = wifi_get_bandwidth(ifname, &bw);
-		if (!ret) {
-			switch (bw) {
-			case BW20:
-				wifi->ap_bandwidth = 20;
-				break;
-			case BW40:
-				wifi->ap_bandwidth = 40;
-				break;
-			case BW80:
-				wifi->ap_bandwidth = 80;
-				break;
-			case BW160:
-			case BW8080:
-				wifi->ap_bandwidth = 160;
-				break;
-			default:
-				break;
-			}
-		}
-
-		/* get channel seg0, seg1 */
-		if (bw == BW8080) {
-			//TODO
-		}
-
-		/* if cannot determine media, assume based on band */
-		if (n->media == I1905_MEDIA_UNKNOWN) {
-			n->media = band == 2 ?
-				I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
-		}
+			warn("error platform_wifi_get_bssid()\n");
 
 		if (wifi->role == IEEE80211_ROLE_AP ||
 		    (wifi->role == IEEE80211_ROLE_STA && !hwaddr_is_zero(wifi->bssid)))
@@ -434,10 +382,9 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 		n->pbc_supported = true;
 		n->pbc_ongoing = false;
-		wifi_get_wps_status(ifname, &wpsstatus);
-		if (wpsstatus == WPS_STATUS_PROCESSING)
+		platform_wifi_get_wps_status(ifname, &wpsstatus);
+		if (wpsstatus == I1905_WPS_STATUS_PROCESSING)
 			n->pbc_ongoing = true;
-
 	} else {
 		info("%s: is Ethernet\n", ifname);
 		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
@@ -1936,7 +1883,7 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 	ap->ssidlen = 0;
 	ap->keylen = 0;
 	ap->auth_type = WPS_AUTH_WPA2PSK;
-	ap->enc_type = WPS_ENCR_AES,
+	ap->enc_type = WPS_ENCR_AES;
 	strcpy(ap->manufacturer, "IOPSYS");
 	strcpy(ap->model_name, "generic");
 	strcpy(ap->device_name, "random");

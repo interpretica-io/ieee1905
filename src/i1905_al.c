@@ -34,7 +34,6 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
-#include <wifi.h>
 
 #include "debug.h"
 #include "worker.h"
@@ -47,23 +46,8 @@
 #include "cmdufrag.h"
 #include "i1905_dm.h"
 #include "i1905.h"
-
-
 #include "1905_tlvs.h"
-
-uint8_t wifi_rssi_to_rcpi(int rssi)
-{
-	if (!rssi)
-		return 255;
-
-	if (rssi < -110)
-		return 0;
-
-	if (rssi > 0)
-		return 220;
-
-	return (rssi + 110) * 2;
-}
+#include "i1905_wifi.h"
 
 
 
@@ -124,25 +108,18 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 		} else {
 			struct ieee80211_info *wifi =
 				(struct ieee80211_info *)iface->mediainfo;
-			struct wifi_sta sta = {0};
+			struct i1905_metric metric = {0};
+			int res = -1;
 
+			memset(&metric, 0, sizeof(struct i1905_metric));
+			if (wifi->role == IEEE80211_ROLE_AP)
+				res = platform_wifi_get_assoc_sta_metric(iface->ifname, nif->macaddr, &metric);
+			else if (wifi->role == IEEE80211_ROLE_STA)
+				res = platform_wifi_get_interface_metric(iface->ifname, &metric);
 
-			if (wifi->role == IEEE80211_ROLE_AP) {
-				ret = wifi_get_sta_info(iface->ifname, nif->macaddr, &sta);
-			} else if (wifi->role == IEEE80211_ROLE_STA) {
-				ret = wifi_sta_info(iface->ifname, &sta);
-			}
-
-			if (!ret) {
+			if (!res) {
+				memcpy(&nif->metric, &metric, sizeof(struct i1905_metric));
 				nif->metric.br_present = iface->is_brif ? true : false;
-				nif->metric.tx_errors = sta.stats.tx_err_pkts;
-				nif->metric.rx_errors = sta.stats.rx_fail_pkts;
-				nif->metric.tx_packets = sta.stats.tx_pkts;
-				nif->metric.rx_packets = sta.stats.rx_pkts;
-				nif->metric.available = 100;
-				nif->metric.max_rate = sta.maxrate;
-				nif->metric.max_phyrate = sta.rate.rate;
-				nif->metric.rssi = wifi_rssi_to_rcpi(sta.rssi[0]);
 			}
 		}
 	}
@@ -254,11 +231,12 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	if_getmediatype(iface->ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
-		enum wifi_mode mode;
+		enum i1905_mediatype std = I1905_MEDIA_UNKNOWN;
+		uint32_t role = IEEE80211_ROLE_UNKNOWN;
+		uint32_t seg0_idx, seg1_idx;
+		uint32_t bandwidth;
 		uint32_t channel;
 		uint8_t band = 5;
-		enum wifi_bw bw;
-		uint8_t s = 0;
 
 
 		if (iface->mediainfo) {
@@ -275,9 +253,16 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 		wifi = (struct ieee80211_info *)iface->mediainfo;
 
-		ret = wifi_get_channel(iface->ifname, &channel, &bw);
+		/* get channel and bandwidth */
+		ret = platform_wifi_get_channel(iface->ifname, &channel,
+						&bandwidth,
+						&seg0_idx,
+						&seg1_idx);
 		if (!ret) {
-			wifi->ap_channel_seg0_idx = channel;
+			wifi->ap_channel_seg0_idx = seg0_idx;
+			wifi->ap_channel_seg1_idx = seg1_idx;
+			wifi->ap_bandwidth = bandwidth;
+
 			if (channel > 0 && channel <= 14)
 				band = 2;
 			else if (channel >= 36 && channel < 200)
@@ -285,69 +270,26 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		}
 
 		/* get standard */
-		ret = wifi_get_oper_stds(iface->ifname, &s);
-		if (!ret) {
-			if (!!(s & WIFI_AX)) {
-				iface->media = band == 2 ?
-						I1905_802_11AX_2_4_GHZ :
-						I1905_802_11AX_5_GHZ;
-			} else if (!!(s & WIFI_AC)) {
-				iface->media = I1905_802_11AC_5_GHZ;
-			} else if (!!(s & WIFI_N)) {
-				iface->media = band == 2 ?
-						I1905_802_11N_2_4_GHZ :
-						I1905_802_11N_5_GHZ;
-			} else if (!!(s & WIFI_A)) {
-				iface->media = I1905_802_11AC_5_GHZ;
-			} else if (!!(s & WIFI_G)) {
-				iface->media = I1905_802_11G_2_4_GHZ;
-			} else {
-				iface->media = I1905_802_11B_2_4_GHZ;
-			}
+		ret = platform_wifi_get_standard(iface->ifname, &std);
+		if (!ret)
+			iface->media = std;
+
+		/* if cannot determine media, assume based on band */
+		if (iface->media == I1905_MEDIA_UNKNOWN) {
+			iface->media = band == 2 ?
+				I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
 		}
 
 		/* get bssid */
-		ret = wifi_get_bssid(iface->ifname, wifi->bssid);
+		ret = platform_wifi_get_bssid(iface->ifname, wifi->bssid);
 		if (ret)
-			fprintf(stderr, "error wifi_get_bssid()\n");
+			warn("error platform_wifi_get_bssid()\n");
 
-		/* get role/mode */
-		ret = wifi_get_mode(iface->ifname, &mode);
-		if (!ret) {
-			if (mode == WIFI_MODE_AP || mode == WIFI_MODE_AP_VLAN)
-				wifi->role = IEEE80211_ROLE_AP;
-			else if (mode == WIFI_MODE_STA)
-				wifi->role = IEEE80211_ROLE_STA;
-			else
-				wifi->role = IEEE80211_ROLE_UNKNOWN;
-		}
+		/* get role */
+		ret = platform_wifi_get_role(iface->ifname, &role);
+		if (!ret)
+			wifi->role = role;
 
-		/* get ap bandwidth */
-		ret = wifi_get_bandwidth(iface->ifname, &bw);
-		if (!ret) {
-			switch (bw) {
-			case BW20:
-				wifi->ap_bandwidth = 20;
-				break;
-			case BW40:
-				wifi->ap_bandwidth = 40;
-				break;
-			case BW80:
-				wifi->ap_bandwidth = 80;
-				break;
-			case BW160:
-			case BW8080:
-				wifi->ap_bandwidth = 160;
-				break;
-			default:
-				break;
-			}
-		}
-
-		/* get channel seg0, seg1 */
-		if (bw == BW8080) {
-			//TODO
-		}
 	} else {
 
 		if (iface->mediainfo) {

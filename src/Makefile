@@ -22,6 +22,10 @@ OBJS =  cmdu_input.o  \
 	neigh.o \
 	worker.o
 
+ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
+OBJS += i1905_wifi.o
+endif
+
 LIBOBJS = cmdu.o \
 	cmdu_ackq.o \
 	timer.o \
@@ -31,16 +35,19 @@ LIBOBJS = cmdu.o \
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -leasy
-LIBS += -lwifi-6
 LIBS += -rdynamic -ldl
 LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
 LIBS += -lssl -lcrypto
+
+ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
+LIBSX += $(LIBS) -lwifi-6
+endif
 
 
 extmod_subdirs ?= $(wildcard extensions/*)
 extmod_sofile = $(wildcard $(d)/*.so)
 extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
-LIBS += -rdynamic -ldl
+#LIBS += -rdynamic -ldl
 
 
 
@@ -59,7 +66,7 @@ libmidgen.so: midgen.o
 
 
 ieee1905d: $(OBJS)
-	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBS) -lmidgen -lieee1905
+	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBSX) -lmidgen -lieee1905
 
 
 extmods:
