@@ -422,16 +422,18 @@ struct tlv_sta_mac {
 
 
 /** TLV: Associated STA Link Metrics */
+struct assoc_sta_link_metrics_bss {
+	uint8_t bssid[6];
+	uint32_t time_delta;
+	uint32_t dl_thput;
+	uint32_t ul_thput;
+	uint8_t ul_rcpi;
+} __attribute__((packed));
+
 struct tlv_assoc_sta_link_metrics {
 	uint8_t macaddr[6];
 	uint8_t num_bss;
-	struct assoc_sta_link_metrics_bss {
-		uint8_t bssid[6];
-		uint32_t time_delta;
-		uint32_t dl_thput;
-		uint32_t ul_thput;
-		uint8_t ul_rcpi;
-	} bss[];
+	struct assoc_sta_link_metrics_bss bss[];
 } __attribute__((packed));
 
 /** TLV: Unssociated STA Link Metrics Query */
@@ -448,15 +450,17 @@ struct tlv_unassoc_sta_link_metrics_query {
 } __attribute__((packed));
 
 /** TLV: Unssociated STA Link Metrics Response */
+struct unassoc_sta_link_metrics_sta {
+	uint8_t macaddr[6];
+	uint8_t channel;
+	uint32_t time_delta;
+	uint8_t ul_rcpi;
+} __attribute__((packed));
+
 struct tlv_unassoc_sta_link_metrics_resp {
 	uint8_t opclass;
 	uint8_t num_sta;
-	struct unassoc_sta_link_metrics_sta {
-		uint8_t macaddr[6];
-		uint8_t channel;
-		uint32_t time_delta;
-		uint8_t ul_rcpi;
-	} sta[];
+	struct unassoc_sta_link_metrics_sta sta[];
 } __attribute__((packed));
 
 
@@ -529,7 +533,7 @@ struct tlv_steer_btm_report {
 	uint8_t bssid[6];
 	uint8_t sta_macaddr[6];
 	uint8_t status;
-	uint8_t target_bssid[6];
+	macaddr_t target_bssid[];
 } __attribute__((packed));
 
 
@@ -598,21 +602,25 @@ struct tlv_channel_scan_report_policy {
 
 
 /** TLV: Channel scan capabilities */
-struct tlv_channel_scan_capability {
-	uint8_t num_radio;
-	struct channel_scan_capability_radio {
-		uint8_t radio[6];
-		uint8_t cap;
+struct channel_scan_capability_opclass {
+	uint8_t classid;
+	uint8_t num_channel;
+	uint8_t channel[];
+} __attribute__((packed));
+
+struct channel_scan_capability_radio {
+	uint8_t radio[6];
+	uint8_t cap;
 #define SCAN_CAP_ON_BOOT_ONLY	0x80
 #define SCAN_CAP_IMPACT		0x60
-		uint32_t min_scan_interval;
-		uint8_t num_opclass;
-		struct channel_scan_capability_opclass {
-			uint8_t classid;
-			uint8_t num_channel;
-			uint8_t channel[];
-		} opclass[];
-	} radio[];
+	uint32_t min_scan_interval;
+	uint8_t num_opclass;
+	struct channel_scan_capability_opclass opclass[];
+} __attribute__((packed));
+
+struct tlv_channel_scan_capability {
+	uint8_t num_radio;
+	struct channel_scan_capability_radio radio[];
 } __attribute__((packed));
 
 
@@ -649,11 +657,15 @@ struct scan_result_bandwidth {
 	char bwstr[];		/* weird definition! */
 } __attribute__((packed));
 
+struct scan_result_bssload_data {
+	uint8_t ch_util;
+	uint16_t sta_count;
+} __attribute__((packed));
+
 struct scan_result_bssload {
 	uint8_t info;
 #define CH_SCAN_RESULT_BSSLOAD_PRESENT		0x80
-	uint8_t ch_util;
-	uint16_t sta_count;
+	struct scan_result_bssload_data data[];
 } __attribute__((packed));
 
 struct scan_result_neighbor {
@@ -844,7 +856,7 @@ struct tlv_traffic_sep_policy {
 	struct {
 		struct ssid_info info;
 		uint16_t vid;
-	} ssid[];
+	} __attribute__((packed)) ssid[];
 } __attribute__((packed));
 
 
@@ -961,16 +973,18 @@ struct tlv_ap_ext_metrics {
 
 
 /** TLV: Associated STA extended link metrics */
+struct sta_ext_link_metric_bss {
+	uint8_t bssid[6];
+	uint32_t dl_rate;
+	uint32_t ul_rate;
+	uint32_t rx_util;
+	uint32_t tx_util;
+} __attribute__((packed));
+
 struct tlv_sta_ext_link_metric {
 	uint8_t macaddr[6];
 	uint8_t num_bss;
-	struct sta_ext_link_metric_bss {
-		uint8_t bssid[6];
-		uint32_t dl_rate;
-		uint32_t ul_rate;
-		uint32_t rx_util;
-		uint32_t tx_util;
-	} bss[];
+	struct sta_ext_link_metric_bss bss[];
 } __attribute__((packed));
 
 /** TLV: Status code */
