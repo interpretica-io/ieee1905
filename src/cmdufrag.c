@@ -33,7 +33,6 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 	struct cmdu_buff *cmdu = NULL;
 	int remlen = datalen;
 	struct tlv *p = NULL;
-	uint16_t plen;
 	int len = 0;
 
 

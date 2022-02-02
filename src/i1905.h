@@ -262,6 +262,10 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr);
 int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 			     struct tlv *t);
 
+void i1905_dm_neighbor_free(struct i1905_device *dev);
+
+int i1905_dm_neighbor_nbrlist_flush(struct i1905_interface *iface, uint8_t *aladdr);
+
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 					      uint8_t *aladdr);
 
@@ -274,5 +278,7 @@ struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *if
 						      uint8_t *macaddr);
 
 void i1905_free_interface_links(struct i1905_interface *iface);
+
+
 
 #endif /* I1905_H */

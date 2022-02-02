@@ -214,8 +214,10 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		[5] = { .type = TLV_TYPE_L2_NEIGHBOR_DEVICE, .present = TLV_PRESENT_MORE },
 	};
 	struct tlv *tv[6][16];
+	struct tlv_device_info *devinfo;
 	uint8_t aladdr_origin[6] = {0};
 	struct i1905_interface *iface;
+	uint8_t num_interface = 0;
 	int ret;
 
 
@@ -229,33 +231,41 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 6);
 
-	if (tv[0][0]) {
-		struct tlv_device_info *devinfo =
-				(struct tlv_device_info *)tv[0][0]->data;
+	if (!tv[0][0]) {
+		fprintf(stderr, "Error! missing TLV DEVICE_INFORMATION_TYPE\n");
+		return -1;
+	}
 
-		if (hwaddr_is_zero(devinfo->aladdr)) {
-			fprintf(stderr, "%s: Discard topo response from aladdr = 0!\n",
-				__func__);
+	devinfo = (struct tlv_device_info *)tv[0][0]->data;
+	if (hwaddr_is_zero(devinfo->aladdr)) {
+		fprintf(stderr, "%s: Discard topo response from aladdr = 0!\n",
+			__func__);
+
+		return -1;
+	}
+
+	memcpy(aladdr_origin, devinfo->aladdr, 6);
+	num_interface = devinfo->num_interface;
+	if (num_interface > 1 && !tv[1][0]) {
+		fprintf(stderr, "Error! missing TLV DEVICE_BRIDGING_CAPABILITIES\n");
+		return -1;
+	}
+
+	ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
+	if (ret == -1) {
+		/* topology response from unknown neighbor; add new */
+		ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, from);
+		if (ret) {
+			dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
+			    __func__, MAC2STR(from));
 
 			return -1;
 		}
 
-		memcpy(aladdr_origin, devinfo->aladdr, 6);
-		ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
-		if (ret == -1) {
-			/* topology response from unknown neighbor; add new */
-			ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, from);
-			if (ret) {
-				dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
-				    __func__, MAC2STR(from));
-
-				return -1;
-			}
-
-			neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
-			neigh_set_1905_slave(&((struct i1905_private *)priv)->neigh_q, from);
-		}
+		neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
+		neigh_set_1905_slave(&((struct i1905_private *)priv)->neigh_q, from);
 	}
+
 
 	if (tv[1][0]) {
 		int num = 0;
@@ -278,6 +288,10 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 			num++;
 		}
 	}
+
+
+	/* flush old nbrlist */
+	i1905_dm_neighbor_nbrlist_flush(iface, aladdr_origin);
 
 	if (tv[3][0]) {
 		int num = 0;

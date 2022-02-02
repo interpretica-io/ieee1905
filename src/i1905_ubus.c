@@ -1878,6 +1878,8 @@ static void i1905_ethport_event_handler(struct i1905_private *p,
 	down = !strcmp(link, "down");
 
 	//TODO
+	UNUSED(up);
+	UNUSED(down);
 
 	return;
 }
