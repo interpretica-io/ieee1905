@@ -51,7 +51,7 @@ extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
 
 
 
-.PHONY: all clean tests
+.PHONY: all clean tests docs
 
 all: libmidgen.so libieee1905.so ieee1905d extmods tests
 
@@ -75,6 +75,14 @@ extmods:
 
 tests:
 	$(MAKE) -C tests all
+
+
+docs:
+	cd docs; doxygen ./Doxyfile
+	$(MAKE) -C docs/latex
+	cp docs/latex/refman.pdf docs/ieee1905.pdf
+
+
 
 clean:
 	rm -f *.o *.so $(EXECS)

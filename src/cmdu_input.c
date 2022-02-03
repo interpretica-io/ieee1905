@@ -77,12 +77,13 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 
 	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
 
-	if (tv[0][0])
-		memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	if (!tv[0][0] || !tv[1][0]) {
+		err("Error! missing TLV(s) in topology discovery\n");
+		return -1;
+	}
 
-	if (tv[1][0])
-		memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
-
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
+	memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
 
 	if (hwaddr_is_zero(macaddr_origin) || hwaddr_is_zero(aladdr_origin)) {
 		dbg("%s: Discard topo discovery from src = 0!\n", __func__);
@@ -252,7 +253,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	}
 
 	ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
-	if (ret == -1) {
+	if (ret == -99) {
 		/* topology response from unknown neighbor; add new */
 		ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, from);
 		if (ret) {

@@ -491,7 +491,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 		rdev->num_interface++;
 	}
 
-	/* replace old nbrlist with this one */
+	/* free (any existing) 1905 links over this interface */
 	i1905_free_interface_links(rif);
 
 	remlen -= 6;	/* local_macaddr */
@@ -955,8 +955,8 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
-		fprintf(stderr, "ALERT! received response from unknown device\n");
-		return -1;
+		fprintf(stderr, "ALERT! received CMDU from unknown device\n");
+		return -99;
 	}
 
 	switch (t->type) {

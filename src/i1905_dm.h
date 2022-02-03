@@ -73,6 +73,7 @@ struct i1905_metric {
 	uint8_t rssi;			/* FIXME: average rssi */
 };
 
+#if 0	//XXX: remove
 /* remote interface */
 struct i1905_rinterface {
 	uint8_t macaddr[6];
@@ -80,29 +81,44 @@ struct i1905_rinterface {
 	uint32_t tsp_bpdu;
 	struct list_head list;
 };
+#endif
 
+/**
+ * @brief Represents link metric of a 1905 link of a 1905 neighbor.
+ *
+ */
 struct i1905_net_neighbor_metric {
 	uint8_t peer_macaddr[6];
 	struct i1905_metric m;
 	struct list_head list;
 };
 
-/* 1905 neighbors reported by a neighbor in Topology Response */
+/**
+ * @brief Represents a 1905 neighbor of 1905 device as reported in its Topology Response.
+ *
+ * It is expected that a 1905 device reports only immediate 1905 neighbor
+ * devices in a Topology response, and not all 1905 nodes that are reachable from
+ * it.
+ * TODO: check when a 1905 device behaves differently and reports all that are
+ * reachable from it.
+ */
 struct i1905_net_neighbor {
-	uint8_t local_macaddr[6];
-	uint8_t aladdr[6];
-	bool br_present;
+	uint8_t local_macaddr[6];	/**< interface macaddress of the sending 1905 device */
+	uint8_t aladdr[6];		/**< ALID of the 1905 neighbor device of the sender */
+	bool br_present;		/**< whether L2 bridge is present between sender and the 1905 neighbor */
 	//uint8_t num_ifaces;
 	//struct list_head riflist;	/* list of struct i1905_rinterface */
-	uint8_t num_metrics;
-	struct list_head metriclist;	/* list of i1905_net_neighbor_metric*/
+	uint8_t num_metrics;		/**< link metric of the 1905 link with the neighbor */
+	struct list_head metriclist;	/**< XXX: needed? list of i1905_net_neighbor_metric */
 	struct list_head list;
 };
 
-/* non-1905 neighbors reported by a neighbor in Topology Response */
+/**
+ * @brief Defines non-1905 neighbors reported by a 1905 device in Topology Response.
+ */
 struct i1905_net_non1905_neighbor {
 	//uint8_t local_macaddr[6];
-	uint8_t macaddr[6];
+	uint8_t macaddr[6];		/**< macaddress of the non-1905 device */
 	struct list_head list;
 };
 
@@ -186,67 +202,89 @@ struct i1905_fwdtable {
 	struct list_head rulelist;
 };
 
-
-//struct i1905_iflink {
+/**
+ * @brief Defines a 1905 link, i.e. interface on the immediate neighbor device's
+ * side.
+ *
+ * This structure defines interface information of the 1905 immediate neighbor
+ * device that has a linkage with this 1905 device.
+ * A 1905 link is defined by the tuple -
+ *	{i1905_interface, i1905_neighbor_interface}.
+ * TODO: rename to 'struct i1905_iflink'.
+ */
 struct i1905_neighbor_interface {
-	uint8_t macaddr[6];		/* InterfaceId of nbr */
-	uint8_t aladdr[6];
-	bool has_bridge;
-	enum i1905_mediatype media;	/* from nbr's Topology response */
-	struct i1905_genphy genphy;
-	struct i1905_metric metric;
+	uint8_t macaddr[6];		/**< macaddress of the immeidate neighbor interface */
+	uint8_t aladdr[6];		/**< ALID or AL-macaddress of the neighbor device */
+	bool has_bridge;		/**< has atleast one L2 bridge in the link path */
+	enum i1905_mediatype media;	/**< media information of the interface from neighbor's Topology response */
+	struct i1905_genphy genphy;	/**< generic phy information of the interface, if available */
+	struct i1905_metric metric;	/**< link metric of the link */
 	struct list_head list;
-	time_t tsp;
-	atimer_t staletimer;
-	struct i1905_interface *iface;
+	time_t tsp;			/**< timestamp when this link was last updated */
+	atimer_t staletimer;		/**< free the link when not updated for too long */
+	struct i1905_interface *iface;	/**< reference back to the i1905_interface this link connects to */
 };
 
+/**
+ * @brief Defines a non-1905 device in the network.
+ *
+ * The non-1905 devices are identified through any implementation specific manner,
+ * outside of the scope of the 1905 protocol.
+ */
 struct i1905_non1905_neighbor {
-	uint8_t macaddr[6];
+	uint8_t macaddr[6];		/**< macaddress of the non-1905 device */
 	struct list_head list;
 };
 
+/**
+ * @brief Defines a 1905 interface.
+ *
+ * This structure is used to represent an IEEE1905 interface belonging to either
+ * struct i1905_selfdevice or struct i1905_device.
+ * Depending on which type of the parent structure this belongs to, few members
+ * may be available or not available.
+ */
 struct i1905_interface {
-	char ifname[16];
-	uint32_t ifindex;
-	uint8_t macaddr[6];
-	uint8_t aladdr[6];		/* FIXME: or have i1905_device ptr? */
-	uint32_t ifstatus;
-	bool authenticated;
-	bool pbc_supported;
-	bool pbc_ongoing;
+	char ifname[16];		/**< interface name */
+	uint32_t ifindex;		/**< interface index; valid only it belongs to i1905_selfdevice */
+	uint8_t macaddr[6];		/**< macaddress of the interface */
+	uint8_t aladdr[6];		/**< 1905 ALID or AL-macaddress or the device this interface belongs to */
+	uint32_t ifstatus;		/**< interface status */
+	bool authenticated;		/**< whether 1905 authenticated or not */
+	bool pbc_supported;		/**< whether WPS PBC is supported by this interface of not */
+	bool pbc_ongoing;		/**< whether PBC is ongoing or not */
 	bool is_registrar;
 
 	bool invalid;
-	bool is_brif;			/* whether a bridged interface */
-	uint32_t brport;
-	uint32_t br_ifindex;		/* when is_brif = true */
+	bool is_brif;			/**< whether a bridged (slave) interface */
+	uint32_t brport;		/**< bridge port number when is_brif = true */
+	uint32_t br_ifindex;		/**< bridge (master) interface index when is_brif = true */
 
-	void *device;			/* points to device it belongs */
+	void *device;			/**< points to struct 1905_device it belongs to */
 
-	enum i1905_mediatype media;	/* media type */
-	uint8_t *mediainfo;		/* ieee80211_info, ieee1901_info etc. */
+	enum i1905_mediatype media;	/**< media type of this interface */
+	uint8_t *mediainfo;		/**< ieee80211_info, ieee1901_info etc. depending on media type */
 
-	struct i1905_genphy genphy;
+	struct i1905_genphy genphy;	/**< generic phy information when no defined mediatype is identified */
 
-	bool allow_ifpower;		/* allow set power state ? */
-	enum i1905_ifpowerstate power;
+	bool allow_ifpower;		/**< whether allows setting interface power state */
+	enum i1905_ifpowerstate power;	/**< one of I1905_IFPOWER_ */
 
-	uint32_t num_vendor;
-	struct list_head vendorlist;	/* list of vendor properties */
+	uint32_t num_vendor;		/**< number of vendor properties */
+	struct list_head vendorlist;	/**< list of vendor properties */
 
-	uint32_t num_ipaddrs;
-	struct ip_address *ipaddrs;
+	uint32_t num_ipaddrs;		/**< number of IP-addresses this interface has */
+	struct ip_address *ipaddrs;	/**< array of IP-addresses */
 
-	uint32_t num_links;		/* number of i1905_neighbor_interface */
+	uint32_t num_links;		/**< number of i1905_neighbor_interface to the neighbor 1905 device */
 	//struct list_head iflinklist;	/* i1905_iflink (or i1905_neighbor_interface) */
 
-	uint32_t num_neighbor_non1905;
-	struct list_head non1905_nbrlist; // XXX: moved from device due to TLV
-	struct list_head nbriflist;       /* list of i1905_neighbor_interface */
+	uint32_t num_neighbor_non1905;	/**< number of non-1905 neighbor devices reachable through this interface */
+	struct list_head non1905_nbrlist; /**< list of i1905_non1905_neighbor devices */
+	struct list_head nbriflist;	/**< list of i1905_neighbor_interface */
 
 	struct list_head list;
-	void *priv;			/* interface private data */
+	void *priv;			/**< interface private data */
 };
 
 struct i1905_security {
@@ -294,53 +332,66 @@ struct i1905_bridge_tuple {
 
 struct i1905_selfdevice;
 
-/* represents another 1905 device in the network */
+/**
+ * @brief Defines a 1905 device in the network.
+ *
+ * This structure is used to represent another 1905 device in the network.
+ * It includes only the 1905 devices that are immediate neighbors, i.e. they
+ * have been identified through the 1905 Topology discovery multicast CMDUs.
+ */
 struct i1905_device {
 	time_t tsp;
 	atimer_t agetimer;
+	//int is_immediate_neighbor;	/**< whether this 1905 device is our immediate neighbor */
 	//bool changed;			/* flag topo change notification */
 	bool enabled;
-	uint8_t aladdr[6];		/* AL macaddress */
-	enum i1905_version version;
-	uint8_t regband;		/* bitmap of i1905_registrar_type */
+	uint8_t aladdr[6];		/**< ALID or AL-macaddress of the device */
+	enum i1905_version version;	/**< version, one of I1905_VERSION_ */
+	uint8_t regband;		/**< bitmap of i1905_registrar_type */
 
-	char name[64];
-	char manufacturer[64];
-	char model[64];
-	char *url;
+	char name[64];			/**< device name */
+	char manufacturer[64];		/**< manufacturer name */
+	char model[64];			/**< model name */
+	char *url;			/**< control url of the device */
 
-	uint32_t num_vendor;
-	uint32_t num_ipv4;
-	uint32_t num_ipv6;
-	uint32_t num_interface;
-	uint32_t num_neighbor_non1905;
-	uint32_t num_neighbor_1905;
-	uint32_t num_neighbor_l2;
-	uint32_t num_brtuple;
+	uint32_t num_vendor;		/**< number of vendor properties */
+	uint32_t num_ipv4;		/**< number of IPv4 addresses this device has */
+	uint32_t num_ipv6;		/**< number of IPv6 addresses this device has */
+	uint32_t num_interface;		/**< number of 1905 interfaces */
+	uint32_t num_neighbor_non1905;	/**< number of non-1905 neighbors reported by it through Topology response */
+	uint32_t num_neighbor_1905;	/**< number of 1905 neighbors reported by it through Topology response */
+	uint32_t num_neighbor_l2;	/**< number of L2 neighbors reported by it through Topology response */
+	uint32_t num_brtuple;		/**< number of L2 bridge tuples reported by it through Topology response */
 
-	struct list_head ipv4list;	/* list of i1905_ipv4 */
-	struct list_head ipv6list;	/* list of i1905_ipv6 */
-	struct list_head vendorlist;	/* list of i1905_vendor_info */
-	struct list_head iflist;	/* list of i1905_interface */
+	struct list_head ipv4list;	/**< list of struct i1905_ipv4 */
+	struct list_head ipv6list;	/**< list of struct i1905_ipv6 */
+	struct list_head vendorlist;	/**< list of struct i1905_vendor_info */
+	struct list_head iflist;	/**< list of struct i1905_interface */
 	struct list_head non1905_nbrlist;
-	struct list_head nbrlist;       /* list of struct i1905_net_neighbor */
+	struct list_head nbrlist;       /**< list of struct i1905_net_neighbor */
 	struct list_head l2_nbrlist;
-	struct list_head brlist;	/* list of i1905_bridge_tuple */
+	struct list_head brlist;	/**< list of struct i1905_bridge_tuple */
 
-	struct i1905_security security;
+	struct i1905_security security;	/**< 1905 security type */
 	//struct list_head reglist;	/* list of i1905_registrar in network */
 
-	struct i1905_selfdevice *dev;
+	struct i1905_selfdevice *dev;	/**< reference back to self device */
 	struct list_head list;
 };
 
 
+/**
+ * @brief Represents the network topology.
+ *
+ * Defines the network topology that is built using 1905 Topology discovery,
+ * 1905 Topology request/response and 1905 Topology notifications.
+ */
 struct i1905_topology {
 	bool enable;
-	uint8_t status;
+	uint8_t status;			/**< whether available or incomplete */
 	//TODO: changelog table
-	uint32_t num_devices;
-	struct list_head devlist;	/* list of i1905_device */
+	uint32_t num_devices;		/**< number of 1905 devices in the network */
+	struct list_head devlist;	/**< list of struct i1905_device in the network excluding self device*/
 };
 
 
@@ -354,36 +405,42 @@ struct i1905_master_interface {
 	struct list_head list;
 };
 
-/* represents own 1905 device */
+/**
+ * @brief Represents the own device that is running IEEE1905 protocol.
+ */
 struct i1905_selfdevice {
 	uint32_t tsp;
 	bool enabled;
-	uint8_t aladdr[6];		/* AL macaddress */
-	enum i1905_version version;
-	uint8_t regband;		/* bitmap of i1905_registrar_type */
+	uint8_t aladdr[6];		/**< ALID or AL-macaddress */
+	enum i1905_version version;	/**< version, one of I1905_VERSION_ */
+	uint8_t regband;		/**< bitmap of i1905_registrar_type */
 
-	uint8_t name[64];
-	uint8_t manufacturer[64];
-	uint8_t model[64];
-	char *url;
+	uint8_t name[64];		/**< WSC device name */
+	uint8_t manufacturer[64];	/**< WSC manufacturer name */
+	uint8_t model[64];		/**< WSC model name */
+	char *url;			/**< control URL */
 
-	uint32_t num_interface;
-	struct list_head iflist;	/* list of i1905_interface */
+	uint32_t num_interface;		/**< number of 1905 interfaces */
+	struct list_head iflist;	/**< list of struct i1905_interface */
 
-	uint32_t num_master_interface;
-	struct list_head miflist;
+	uint32_t num_master_interface;	/**< number of master interfaces */
+	struct list_head miflist;	/**< list of struct i1905_master_interface */
 
 	struct i1905_fwdtable fwd;
-	struct i1905_topology topology;
+	struct i1905_topology topology;	/**< network topology */
 
-	struct i1905_security security;
-	uint8_t netregistrar[3][6];	/* macaddress of network registrars */
+	struct i1905_security security;	/**< 1905 security */
+	uint8_t netregistrar[3][6];	/**< macaddress of WSC registrars in the network */
 };
 
 
-/* 1905 data model */
+/**
+ * @brief Structure representing IEEE1905 data model.
+ *
+ * This structure defines the data model for an IEEE1905 device object.
+ */
 struct i1905_dm {
-	struct i1905_selfdevice self;
+	struct i1905_selfdevice self;	/**< represents self device */
 };
 
 
