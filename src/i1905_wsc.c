@@ -774,8 +774,12 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	uint8_t *m2_authenticator = NULL;
 	uint8_t m2_authenticator_present = 0;
 
-	//uint8_t *m1;
-	//uint16_t m1_size;
+	uint8_t serial_number[32] = {0};
+	uint8_t model_number[32] = {0};
+	uint8_t device_type[8] = {0};
+	char manufacturer[65] = {0};
+	char device_name[33] = {0};
+	char model_name[33] = {0};
 
 	uint8_t *m1_privkey;
 	uint16_t m1_privkey_len;
@@ -862,6 +866,54 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 			}
 			m2_authenticator = p;
 			m2_authenticator_present = 1;
+			break;
+		case ATTR_MANUFACTURER:
+			if (attr_len > 64) {
+				fprintf(stderr, "Err length (%d) for wsc attr 0x%04x\n",
+					attr_len, attr_type);
+				return -EINVAL;
+			}
+			strncpy(manufacturer, p, attr_len);
+			break;
+		case ATTR_MODEL_NAME:
+			if (attr_len > 32) {
+				fprintf(stderr, "Err length (%d) for wsc attr 0x%04x\n",
+					attr_len, attr_type);
+				return -EINVAL;
+			}
+			strncpy(model_name, p, attr_len);
+			break;
+		case ATTR_DEV_NAME:
+			if (attr_len > 32) {
+				fprintf(stderr, "Err length (%d) for wsc attr 0x%04x\n",
+					attr_len, attr_type);
+				return -EINVAL;
+			}
+			strncpy(device_name, p, attr_len);
+			break;
+		case ATTR_MODEL_NUMBER:
+			if (attr_len > 32) {
+				fprintf(stderr, "Err length (%d) for wsc attr 0x%04x\n",
+					attr_len, attr_type);
+				return -EINVAL;
+			}
+			memcpy(model_number, p, attr_len);
+			break;
+		case ATTR_SERIAL_NUMBER:
+			if (attr_len > 32) {
+				fprintf(stderr, "Err length (%d) for wsc attr 0x%04x\n",
+					attr_len, attr_type);
+				return -EINVAL;
+			}
+			memcpy(serial_number, p, attr_len);
+			break;
+		case ATTR_PRIMARY_DEV_TYPE:
+			if (attr_len != 8) {
+				fprintf(stderr, "Err length (%d) for wsc attr 0x%04x\n",
+					attr_len, attr_type);
+				return -EINVAL;
+			}
+			memcpy(device_type, p, attr_len);
 			break;
 		default:
 			break;
@@ -1170,6 +1222,12 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	out->mapie = mapie;
 	memcpy(out->macaddr, bssid, 6);
 	out->band = band;
+	snprintf(out->manufacturer, sizeof(out->manufacturer), "%s", manufacturer);
+	snprintf(out->model_name, sizeof(out->model_name), "%s", model_name);
+	snprintf(out->device_name, sizeof(out->device_name), "%s", device_name);
+	memcpy(out->model_number, model_number, 32);
+	memcpy(out->serial_number, serial_number, 32);
+	memcpy(out->device_type, device_type, 8);
 
 	/* IOPSYS vendor extension */
 	return 0;
