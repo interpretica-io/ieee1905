@@ -457,7 +457,10 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		rem -= 6;
 
 		list_for_each_entry(nif, &lif->nbriflist, list) {
-			struct i1905_neighbor *nbr = &nbrs->nbr[i++];
+			struct i1905_neighbor *nbr = &nbrs->nbr[i];
+
+			if (!nif->direct)
+				continue;
 
 			if (rem >= sizeof(*nbr)) {
 				t->len += sizeof(*nbr);
@@ -465,6 +468,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 				nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
 				dbg7(MACFMT"\n", MAC2STR(nbr->aladdr));
 				rem -= sizeof(*nbr);
+				i++;
 			}
 		}
 
@@ -681,6 +685,9 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 				list_for_each_entry(nif, &lif->nbriflist, list) {
 					struct tx_link_info *txlinfo;
 
+					if (!nif->direct)
+						continue;
+
 					if (memcmp(nif->aladdr, rdev->aladdr, 6))
 						continue;
 
@@ -740,6 +747,9 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 			list_for_each_entry(lif, &self->iflist, list) {
 				list_for_each_entry(nif, &lif->nbriflist, list) {
 					struct rx_link_info *rxlinfo;
+
+					if (!nif->direct)
+						continue;
 
 					if (memcmp(nif->aladdr, rdev->aladdr, 6))
 						continue;

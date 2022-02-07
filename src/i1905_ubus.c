@@ -283,6 +283,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			blobmsg_add_string(bb, "macaddress", peer_macstr);
 			hwaddr_ntoa(link->aladdr, peer_almacstr);
 			blobmsg_add_string(bb, "ieee1905id", peer_almacstr);
+			blobmsg_add_u8(bb, "direct", link->direct ? true : false);
 
 			blobmsg_add_string(bb, "media", media_type2str(link->media));
 
@@ -777,6 +778,7 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 		blobmsg_add_string(&bb, "macaddress", ifmacstr);
 		blobmsg_add_string(&bb, "media", IS_MEDIA_WIFI(nif->media) ?
 				   "wifi" : "ethernet");
+		blobmsg_add_u8(&bb, "direct", nif->direct ? true : false);
 		blobmsg_close_table(&bb, b);
 	}
 

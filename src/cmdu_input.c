@@ -99,7 +99,8 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
 		__func__, ifname, MAC2STR(aladdr_origin), MAC2STR(macaddr_origin));
 
-	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, macaddr_origin);
+	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, macaddr_origin,
+					   CMDU_TYPE_TOPOLOGY_DISCOVERY);
 	if (ret) {
 		dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
 		    __func__, MAC2STR(macaddr_origin));
@@ -255,7 +256,8 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
 	if (ret == -99) {
 		/* topology response from unknown neighbor; add new */
-		ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, from);
+		ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, from,
+						   CMDU_TYPE_TOPOLOGY_RESPONSE);
 		if (ret) {
 			dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
 			    __func__, MAC2STR(from));
@@ -490,7 +492,8 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
 		__func__, ifname, MAC2STR(aladdr_origin), MAC2STR(rxf->origin));
 
-	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, rxf->origin);
+	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, rxf->origin,
+					   CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH);
 	if (ret) {
 		dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
 		    __func__, MAC2STR(rxf->origin));

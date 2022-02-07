@@ -213,13 +213,14 @@ struct i1905_fwdtable {
  * TODO: rename to 'struct i1905_iflink'.
  */
 struct i1905_neighbor_interface {
-	uint8_t macaddr[6];		/**< macaddress of the immeidate neighbor interface */
+	uint8_t macaddr[6];		/**< macaddress of the neighbor interface */
 	uint8_t aladdr[6];		/**< ALID or AL-macaddress of the neighbor device */
 	bool has_bridge;		/**< has atleast one L2 bridge in the link path */
 	enum i1905_mediatype media;	/**< media information of the interface from neighbor's Topology response */
 	struct i1905_genphy genphy;	/**< generic phy information of the interface, if available */
 	struct i1905_metric metric;	/**< link metric of the link */
 	struct list_head list;
+	bool direct;			/**< whether direct link exists with this neighbor */
 	time_t tsp;			/**< timestamp when this link was last updated */
 	atimer_t staletimer;		/**< free the link when not updated for too long */
 	struct i1905_interface *iface;	/**< reference back to the i1905_interface this link connects to */
@@ -342,7 +343,7 @@ struct i1905_selfdevice;
 struct i1905_device {
 	time_t tsp;
 	atimer_t agetimer;
-	//int is_immediate_neighbor;	/**< whether this 1905 device is our immediate neighbor */
+	int is_immediate_neighbor;	/**< whether this 1905 device is our immediate neighbor */
 	//bool changed;			/* flag topo change notification */
 	bool enabled;
 	uint8_t aladdr[6];		/**< ALID or AL-macaddress of the device */

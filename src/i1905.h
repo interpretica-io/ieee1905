@@ -254,8 +254,8 @@ int i1905_dm_free(struct i1905_dm *dm);
 
 int i1905_dm_refresh_self(struct i1905_private *p);
 
-int i1905_dm_neighbor_discovered(struct i1905_interface *iface,
-				 uint8_t *aladdr, uint8_t *macaddr);
+int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
+				 uint8_t *macaddr, uint16_t cmdu_type);
 
 int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr);
 

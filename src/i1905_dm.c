@@ -1004,7 +1004,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 }
 
 int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
-				 uint8_t *macaddr)
+				 uint8_t *macaddr, uint16_t cmdu_type)
 {
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_interface *rif = NULL;
@@ -1031,6 +1031,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	}
 
 	rdev->tsp = time(NULL);
+	if (cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
+		rdev->is_immediate_neighbor = 1;
 
 	/* send this extra discovery to help neighbors find us quicker */
 	if (newdev) {
@@ -1068,6 +1070,10 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 						iface->num_links++;
 					}
 				}
+
+				if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
+					if_peer->direct = true;
+
 				return 0;
 			}
 		}
@@ -1104,6 +1110,9 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 				iface->num_links++;
 			}
 		}
+
+		if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
+			if_peer->direct = true;
 	}
 
 	return 0;
