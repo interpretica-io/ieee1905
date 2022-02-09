@@ -186,6 +186,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct i1905_config *cfg = &priv->cfg;
 	//struct i1905_registrar_config *r;
+	int num_immediate_neighbors = 0;
 	struct i1905_interface *iface;
 	struct i1905_vendor_info *ven;
 	struct i1905_bridge_tuple *br;
@@ -325,7 +326,13 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	blobmsg_add_string(bb, "last_change", "");
 	//TODO: changelog table
 
-	blobmsg_add_u32(bb, "num_device", self->topology.num_devices);
+	/* skip showing non-immediate 1905 neighbors from topology */
+	list_for_each_entry(nbr, &self->topology.devlist, list) {
+		if (nbr->is_immediate_neighbor)
+			num_immediate_neighbors++;
+	}
+
+	blobmsg_add_u32(bb, "num_device", num_immediate_neighbors);
 	aa = blobmsg_open_array(bb, "device");
 	list_for_each_entry(nbr, &self->topology.devlist, list) {
 		char nbr_almacstr[18] = {0};
@@ -335,6 +342,10 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		struct i1905_net_non1905_neighbor *non;
 		struct i1905_net_neighbor *nbrnbr;
 		void *t, *tt;
+
+
+		if (!nbr->is_immediate_neighbor)
+			continue;
 
 		t = blobmsg_open_table(bb, "");
 		hwaddr_ntoa(nbr->aladdr, nbr_almacstr);
