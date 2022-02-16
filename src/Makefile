@@ -38,9 +38,10 @@ LIBS += -leasy
 LIBS += -rdynamic -ldl
 LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
 LIBS += -lssl -lcrypto
+LIBSX = $(LIBS)
 
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
-LIBSX += $(LIBS) -lwifi-6
+LIBSX += -lwifi-6
 endif
 
 
