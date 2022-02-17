@@ -385,15 +385,24 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 	if (tb[I1905_AP_MODEL_NUMBER]) {
 		char *val = tb[I1905_AP_MODEL_NUMBER]->v.string;
 
-		strtob(val, 32, ap->model_number);
+		if (strlen(val) > 32) {
+			free(ap);
+			fprintf(stderr, "Invalid model number in config\n");
+			return -1;
+		}
+		strncpy(ap->model_number, val, strlen(val));
 	}
 
 	if (tb[I1905_AP_SERIAL_NUMBER]) {
 		char *val = tb[I1905_AP_SERIAL_NUMBER]->v.string;
 
-		strtob(val, 32, ap->serial_number);
+		if (strlen(val) > 32) {
+			free(ap);
+			fprintf(stderr, "Invalid serial number in config\n");
+			return -1;
+		}
+		strncpy(ap->serial_number, val, strlen(val));
 	}
-
 
 	if (tb[I1905_AP_DEVICE_TYPE]) {
 		char *val = tb[I1905_AP_DEVICE_TYPE]->v.string;

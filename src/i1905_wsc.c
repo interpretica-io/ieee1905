@@ -230,8 +230,8 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 	    wsc_put_u8(&p, &rem, ATTR_WPS_STATE, WPS_STATE_NOT_CONFIGURED) ||
 	    wsc_put(&p, &rem, ATTR_MANUFACTURER, in->manufacturer, strlen(in->manufacturer)) ||
 	    wsc_put(&p, &rem, ATTR_MODEL_NAME, in->model_name, strlen(in->model_name)) ||
-	    wsc_put(&p, &rem, ATTR_MODEL_NUMBER, in->model_number, sizeof(in->model_number)) ||
-	    wsc_put(&p, &rem, ATTR_SERIAL_NUMBER, in->serial_number, sizeof(in->serial_number)) ||
+	    wsc_put(&p, &rem, ATTR_MODEL_NUMBER, in->model_number, strlen(in->model_number)) ||
+	    wsc_put(&p, &rem, ATTR_SERIAL_NUMBER, in->serial_number, strlen(in->serial_number)) ||
 	    wsc_put(&p, &rem, ATTR_PRIMARY_DEV_TYPE, pdev_type, 8) ||
 	    wsc_put(&p, &rem, ATTR_DEV_NAME, in->device_name, strlen(in->device_name)) ||
 	    wsc_put_u8(&p, &rem, ATTR_RF_BANDS, in->band) ||
@@ -561,8 +561,8 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	    wsc_put_u16(&p, &rem, ATTR_CONFIG_METHODS, WPS_CONFIG_PHY_PUSHBUTTON | WPS_CONFIG_VIRT_PUSHBUTTON) ||
 	    wsc_put(&p, &rem, ATTR_MANUFACTURER, cred->manufacturer, strlen(cred->manufacturer)) ||
 	    wsc_put(&p, &rem, ATTR_MODEL_NAME, cred->model_name, strlen(cred->model_name)) ||
-	    wsc_put(&p, &rem, ATTR_MODEL_NUMBER, cred->model_number, 32) ||
-	    wsc_put(&p, &rem, ATTR_SERIAL_NUMBER, cred->serial_number, 32) ||
+	    wsc_put(&p, &rem, ATTR_MODEL_NUMBER, cred->model_number, strlen(cred->model_number)) ||
+	    wsc_put(&p, &rem, ATTR_SERIAL_NUMBER, cred->serial_number, strlen(cred->serial_number)) ||
 	    wsc_put(&p, &rem, ATTR_PRIMARY_DEV_TYPE, cred->device_type, 8) ||
 	    wsc_put(&p, &rem, ATTR_DEV_NAME, cred->device_name, strlen(cred->device_name)) ||
 	    wsc_put_u8(&p, &rem, ATTR_RF_BANDS, cred->band) ||
@@ -774,8 +774,8 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	uint8_t *m2_authenticator = NULL;
 	uint8_t m2_authenticator_present = 0;
 
-	uint8_t serial_number[32] = {0};
-	uint8_t model_number[32] = {0};
+	char serial_number[33] = {0};
+	char model_number[33] = {0};
 	uint8_t device_type[8] = {0};
 	char manufacturer[65] = {0};
 	char device_name[33] = {0};
@@ -897,7 +897,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					attr_len, attr_type);
 				return -EINVAL;
 			}
-			memcpy(model_number, p, attr_len);
+			strncpy(model_number, p, attr_len);
 			break;
 		case ATTR_SERIAL_NUMBER:
 			if (attr_len > 32) {
@@ -905,7 +905,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					attr_len, attr_type);
 				return -EINVAL;
 			}
-			memcpy(serial_number, p, attr_len);
+			strncpy(serial_number, p, attr_len);
 			break;
 		case ATTR_PRIMARY_DEV_TYPE:
 			if (attr_len != 8) {
@@ -1225,8 +1225,8 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	snprintf(out->manufacturer, sizeof(out->manufacturer), "%s", manufacturer);
 	snprintf(out->model_name, sizeof(out->model_name), "%s", model_name);
 	snprintf(out->device_name, sizeof(out->device_name), "%s", device_name);
-	memcpy(out->model_number, model_number, 32);
-	memcpy(out->serial_number, serial_number, 32);
+	snprintf(out->model_number, sizeof(out->model_number), "%s", model_number);
+	snprintf(out->serial_number, sizeof(out->serial_number), "%s", serial_number);
 	memcpy(out->device_type, device_type, 8);
 
 	/* IOPSYS vendor extension */

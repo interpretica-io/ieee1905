@@ -1930,10 +1930,10 @@ int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 
 		memcpy(cred->uuid, ap->uuid, 16);
 		strncpy(cred->manufacturer, ap->manufacturer, 63);
-		strncpy(cred->model_name, ap->model_name, 31);
-		strncpy(cred->device_name, ap->device_name, 31);
-		memcpy(cred->model_number, ap->model_number, 32);
-		memcpy(cred->serial_number, ap->serial_number, 32);
+		strncpy(cred->model_name, ap->model_name, 33);
+		strncpy(cred->device_name, ap->device_name, 33);
+		strncpy(cred->model_number, ap->model_number, 33);
+		strncpy(cred->serial_number, ap->serial_number, 33);
 		memcpy(cred->device_type, ap->device_type, 8);
 		cred->os_version = ap->os_version;
 

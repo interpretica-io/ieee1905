@@ -196,9 +196,9 @@ struct wps_credential {
 	char manufacturer[65];		/* with terminating '\0' */
 	char model_name[33];
 	char device_name[33];
-	uint8_t model_number[32];
-	uint8_t serial_number[32];
-	uint8_t device_type[8];		/* <category>0050F204<subcategory> */
+	char model_number[33];
+	char serial_number[33];
+	uint8_t device_type[8];		/* hexstring: <category>0050F204<subcategory> */
 	uint32_t os_version;
 };
 
