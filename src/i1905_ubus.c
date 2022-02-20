@@ -1053,16 +1053,16 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 enum {
 	CMDU_RX_SRC,		/* sender's macaddress */
 	CMDU_RX_IFNAME,		/* receiving interface's name */
-	CMDU_RX_TYPE,		/* can be in hex '0xaaaa' or int */
+	CMDU_RX_TYPE,		/* in hex "0xaaaa" or int */
 	CMDU_RX_MID,		/* optional; default is 0 */
-	CMDU_RX_DATA,		/* data in hexstring representing a full cmdu */
+	CMDU_RX_DATA,		/* data in hexstring representing tlvs */
 	NUM_CMDU_RX_POLICY,
 };
 
 static const struct blobmsg_policy cmdu_rx_policy[NUM_CMDU_RX_POLICY] = {
 	[CMDU_RX_SRC] = { .name = "src", .type = BLOBMSG_TYPE_STRING },
 	[CMDU_RX_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
-	[CMDU_RX_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
+	[CMDU_RX_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_STRING },
 	[CMDU_RX_MID] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
 	[CMDU_RX_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
 };
@@ -1083,26 +1083,24 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 	uint16_t type = 0;
 	uint16_t mid = 0;
 	int data_len = 0;
+	int ret = 0;
 
 
 
 	blobmsg_parse(cmdu_rx_policy, NUM_CMDU_RX_POLICY, tb,
 		      blob_data(msg), blob_len(msg));
 
-	/* cmdu type and ifname is mandatory */
-	if (!tb[CMDU_RX_TYPE] || !tb[CMDU_RX_IFNAME])
+	if (!tb[CMDU_RX_IFNAME]) {
+		dbg("%s: interface name is mandatory\n", __func__);
 		return UBUS_STATUS_INVALID_ARGUMENT;
+	}
 
-
-	if (tb[CMDU_RX_IFNAME]) {
-		strncpy(ifname, blobmsg_data(tb[CMDU_RX_IFNAME]), 16);
-		ifname[15] = '\0';
-
-		iface = i1905_ifname_to_interface(p, ifname);
-		if (!iface) {
-			dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
-			return UBUS_STATUS_INVALID_ARGUMENT;
-		}
+	strncpy(ifname, blobmsg_data(tb[CMDU_RX_IFNAME]), 16);
+	ifname[15] = '\0';
+	iface = i1905_ifname_to_interface(p, ifname);
+	if (!iface) {
+		dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
+		return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
 	if (tb[CMDU_RX_SRC]) {
@@ -1116,17 +1114,32 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
-	if (tb[CMDU_RX_TYPE]) {
-		type = blobmsg_get_u32(tb[CMDU_RX_TYPE]);
 
-		if (type != CMDU_TYPE_TOPOLOGY_DISCOVERY) {
-			//TODO: other cmdu types
-			return UBUS_STATUS_INVALID_ARGUMENT;
-		}
+	/* start building the cmdu */
+	rxf = cmdu_alloc_default();
+	if (!rxf) {
+		err("%s: -ENOMEM\n", __func__);
+		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
-	if (tb[CMDU_RX_MID])
+	memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+	strncpy(rxf->dev_ifname, ifname, 15);
+	memcpy(rxf->origin, src, 6);
+	rxf->cdata = (struct cmdu_linear *)(rxf->head + 14);
+	rxf->data = (uint8_t *)(rxf->cdata + 1);
+	CMDU_SET_LAST_FRAGMENT(rxf->cdata);
+
+	if (tb[CMDU_RX_TYPE]) {
+		const char *typestr = blobmsg_data(tb[CMDU_RX_TYPE]);
+
+		type = strtoul(typestr, NULL, 16);
+		cmdu_set_type(rxf, type);
+	}
+
+	if (tb[CMDU_RX_MID]) {
 		mid = blobmsg_get_u32(tb[CMDU_RX_MID]);
+		cmdu_set_mid(rxf, mid);
+	}
 
 	if (tb[CMDU_RX_DATA]) {
 		int data_strlen = 0;
@@ -1134,42 +1147,32 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 		data_strlen = blobmsg_data_len(tb[CMDU_RX_DATA]);
 		data_len = (data_strlen - 1) / 2;
 		data_str = calloc(1, data_strlen * sizeof(char));
-		data = calloc(1, data_len * sizeof(uint8_t));
-
-		if (data_str && data) {
-			strncpy(data_str, blobmsg_data(tb[CMDU_RX_DATA]), data_strlen);
-			strtob(data_str, data_len, data);
+		if (!data_str) {
+			ret = -1;
+			goto out;
 		}
+
+		data = calloc(1, data_len * sizeof(uint8_t));
+		if (!data) {
+			free (data_str);
+			ret = -1;
+			goto out;
+		}
+
+		strncpy(data_str, blobmsg_data(tb[CMDU_RX_DATA]), data_strlen);
+		strtob(data_str, data_len, data);
+		memcpy(rxf->data, data, data_len);
+		free(data_str);
+		free(data);
 	}
 
-	/* build the cmdu */
-	rxf = cmdu_alloc_default();
-	if (!rxf) {
-		err("%s: -ENOMEM\n", __func__);
-		goto out;
-	}
-
-	rxf->cdata = (struct cmdu_linear *)(rxf->head + 14);
-	rxf->data = (uint8_t *)(rxf->cdata + 1);
 	rxf->datalen = data_len;
 	rxf->tail = rxf->data + rxf->datalen;
-	memcpy(rxf->dev_macaddr, iface->macaddr, 6);
-	strncpy(rxf->dev_ifname, ifname, 15);
-	memcpy(rxf->origin, src, 6);
-	memcpy(rxf->cdata, data, data_len);
-	cmdu_set_mid(rxf, mid);
 
 	i1905_process_cmdu(p, rxf);
-	cmdu_free(rxf);
-
 out:
-	if (data_str)
-		free(data_str);
-
-	if (data)
-		free(data);
-
-	return 0;
+	cmdu_free(rxf);
+	return ret;
 }
 
 /* cmdu prepare policy */
