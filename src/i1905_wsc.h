@@ -167,6 +167,8 @@
 #define ATTR_ENCR_SETTINGS     (0x1018)
 #define ATTR_AUTHENTICATOR     (0x1005)
 
+#define WPS_DEFAULT_DEVICE_TYPE	(uint8_t *)"\x00\x06\x00\x50\xf2\x04\x00\x02"
+
 /* IOPSYS vendor extension */
 #define IOP_VENDOR_ID_1	  	(0x00)
 #define IOP_VENDOR_ID_2	  	(0x22)

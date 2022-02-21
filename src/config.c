@@ -27,8 +27,10 @@
 
 #include <easy/easy.h>
 
+#include "bufutil.h"
 #include "util.h"
 #include "config.h"
+#include "i1905_wsc.h"
 
 
 static void uci_add_option(struct uci_context *ctx, struct uci_package *p,
@@ -337,7 +339,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 			fprintf(stderr, "Invalid UUID in config\n");
 			return -1;
 		}
-		strtob(val, 16, ap->uuid);
+		strtob(val, 16, ap->uuid);	//FIXME
 	}
 
 	if (tb[I1905_AP_MANUFACTURER]) {
@@ -406,10 +408,24 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 
 	if (tb[I1905_AP_DEVICE_TYPE]) {
 		char *val = tb[I1905_AP_DEVICE_TYPE]->v.string;
+		uint8_t oui[4] = {0};
+		int subcat;
+		int cat;
+		int ret;
 
-		strtob(val, 8, ap->device_type);
+		ret = sscanf(val, "%2d-%02hhx%02hhx%02hhx%02hhx-%2d", &cat,
+		       &oui[0], &oui[1], &oui[2], &oui[3], &subcat);
+
+		if (ret != 6) {
+			/* supplied device-type is invalid; using default */
+			memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
+		} else {
+			buf_put_be16(ap->device_type, cat);
+			memcpy(&ap->device_type[2], oui, 4);
+			buf_put_be16(&ap->device_type[6], subcat);
+		}
 	} else {
-		memcpy(ap->device_type, "\x00\x06\x00\x50\xf2\x00\x02", 8);
+		memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
 	}
 
 	if (tb[I1905_AP_OS_VERSION])
@@ -557,7 +573,7 @@ int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
 	//ap->uuid
 	//ap->model_number
 	//ap->serial_number
-	memcpy(ap->device_type, "\x00\x06\x00\x50\xf2\x00\x02", 8);
+	memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
 	//ap->os_version
 
 	return 0;

@@ -52,7 +52,7 @@ struct i1905_apconfig {
 	char device_name[33];
 	char model_number[33];
 	char serial_number[33];
-	uint8_t device_type[8];		/* hexstring: <category>0050F204<subcategory> */
+	uint8_t device_type[8];		/* category-0050F204-subcategory */
 	uint32_t os_version;
 	struct list_head list;
 };

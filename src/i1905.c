@@ -1887,7 +1887,7 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 	strcpy(ap->manufacturer, "IOPSYS");
 	strcpy(ap->model_name, "generic");
 	strcpy(ap->device_name, "random");
-	memcpy(ap->device_type, "\x00\x06\x00\x50\xf2\x00\x02", 8);
+	memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
 	//ap->uuid
 	//ap->model_number
 	//ap->serial_number

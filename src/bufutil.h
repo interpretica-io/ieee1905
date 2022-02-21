@@ -13,7 +13,7 @@
 #ifndef BUFUTIL_H
 #define BUFUTIL_H
 
-#include <stdio.h>
+#include <stdint.h>
 
 /* get/put assuming big-endian formatted buffer */
 
