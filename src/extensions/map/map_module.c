@@ -288,13 +288,62 @@ int map_create_notify_object(void *priv)
 	return 0;
 }
 
+static int map_status(struct ubus_context *ctx,
+			       struct ubus_object *obj,
+			       struct ubus_request_data *req,
+			       const char *method,
+			       struct blob_attr *msg)
+{
+	struct registered_map_module *m = NULL;
+	struct map_private *p;
+	struct blob_buf bb;
+	void *a, *aa;
+
+	p = container_of(obj, struct map_private, obj);
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	blobmsg_add_u8(&bb, "fuzz", p->fuzz_cmdus ? true : false);
+	a = blobmsg_open_array(&bb, "modules");
+	list_for_each_entry(m, &p->rmodlist, list) {
+		aa = blobmsg_open_table(&bb, "");
+		blobmsg_add_string(&bb, "name", m->name);
+		blobmsg_add_u32(&bb, "id", m->module.id);
+		blobmsg_close_table(&bb, aa);
+	}
+	blobmsg_close_array(&bb, a);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return UBUS_STATUS_OK;
+}
+
+static int map_fuzz_cmdus(struct ubus_context *ctx,
+			       struct ubus_object *obj,
+			       struct ubus_request_data *req,
+			       const char *method,
+			       struct blob_attr *msg)
+{
+	struct map_private *p;
+
+
+	p = container_of(obj, struct map_private, obj);
+	p->fuzz_cmdus = !p->fuzz_cmdus;
+
+	fprintf(stderr, "map: cmdu fuzzing %sabled\n", p->fuzz_cmdus ? "en":"dis");
+
+	return UBUS_STATUS_OK;
+}
+
 int map_publish_object(void *priv, const char *objname)
 {
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[1] = {
+	struct ubus_method m[3] = {
 		UBUS_METHOD("register", map_register_module, register_policy),
+		UBUS_METHOD_NOARG("status", map_status),
+		UBUS_METHOD_NOARG("fuzz", map_fuzz_cmdus),
 	};
 	int num_methods = ARRAY_SIZE(m);
 	struct map_private *p = (struct map_private *)priv;

@@ -84,6 +84,93 @@ int map_notify_clients(void *priv, struct cmdu_buff *frm)
 	return ret;
 }
 
+static void fill_random_bytes(uint8_t *buf, size_t len, unsigned int seed)
+{
+	int i;
+
+	srandom(seed);
+	for (i = 0; i < len; i++)
+		buf[i] = random() & 0xff;
+}
+
+void fuzz_cmdu_internal(void *priv, struct cmdu_buff *frm)
+{
+	//struct map_private *p = (struct map_private *)priv;
+	struct tlv *t;
+	int len;
+	int mutation = cmdu_get_mid(frm) % 5;
+
+
+	cmdu_for_each_tlv(t, frm->data, len) {
+		uint16_t tlen = tlv_length(t);
+
+		switch (mutation) {
+		case 0:
+			/* replace all tlv data randomly */
+			fill_random_bytes(t->data, tlen, 1);
+			break;
+		case 1:
+			/* expand tlv data by one byte */
+			break;
+		case 2:
+			/* shrink tlv data by one byte */
+			break;
+		case 3:
+			/* steal first tlv */
+			break;
+		case 4:
+			/* steal last tlv */
+			break;
+		}
+	}
+}
+
+int map_notify_clients_fuzzed_cmdu(void *priv, struct cmdu_buff *frm)
+{
+	struct map_private *p = (struct map_private *)priv;
+	struct registered_map_module *m = NULL;
+	int len = cmdu_size(frm);
+	char frmbuffer[2 * len + 1];
+	uint16_t type = cmdu_get_type(frm);
+	uint16_t mid = cmdu_get_mid(frm);
+	char originstr[18] = {0};
+	char alstr[18] = {0};
+	char ifname[16] = {0};
+	int ret = 0;
+
+
+	memset(frmbuffer, 0, 2 * len + 1);
+	strncpy(ifname, frm->dev_ifname, sizeof(ifname));
+
+	fuzz_cmdu_internal(priv, frm);
+	hwaddr_ntoa(frm->origin, originstr);
+	hwaddr_ntoa(frm->aladdr, alstr);
+	btostr((uint8_t *)frm->cdata, len, frmbuffer);
+
+	list_for_each_entry(m, &p->rmodlist, list) {
+		struct blob_buf bb = {};
+
+		if (!map_cmdu_mask_isset(m->module.cmdu_mask, type))
+			continue;
+
+		memset(&bb, 0, sizeof(bb));
+		blob_buf_init(&bb, 0);
+		blobmsg_add_u16(&bb, "type", type);
+		blobmsg_add_u16(&bb, "mid", mid);
+		blobmsg_add_string(&bb, "ifname", ifname);
+		blobmsg_add_string(&bb, "source", originstr);
+		blobmsg_add_string(&bb, "origin", alstr);
+		blobmsg_add_string(&bb, "cmdu", frmbuffer);
+		ret = ubus_notify(p->ctx, &m->notify, IEEE1905_OBJECT".cmdu", bb.head, -1);
+		if (ret)
+			fprintf(stderr, "Failed to notify map clients...\n");
+
+		blob_buf_free(&bb);
+	}
+
+	return ret;
+}
+
 #if 0
 typedef int (*cmdu_handler_t)(const char *ifname, uint8_t *from,
 			      struct cmdu_buff *rxf, void *priv, void *cookie);
@@ -110,6 +197,7 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 {
 	struct map_private *p = (struct map_private *)priv;
 	uint16_t type;
+	int ret;
 	//int i;
 
 
@@ -121,7 +209,8 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s (0x%04x)\n", __func__,
 		cmdu_type2str(type), type);
 
-	map_notify_clients(p, frm);
+	ret = !p->fuzz_cmdus ? map_notify_clients(p, frm) : map_notify_clients_fuzzed_cmdu(p, frm);
+	UNUSED(ret);
 
 #if 0
 	for (i = 0; i < mapftable_size; i++) {

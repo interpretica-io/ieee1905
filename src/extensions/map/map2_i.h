@@ -35,6 +35,7 @@ struct map_private {
 	void *module;
 	uint8_t buf[512];
 	atimer_t t;
+	bool fuzz_cmdus;
 
 	struct list_head rmodlist;	/* list of registered_map_module */
 	struct ubus_context *ctx;
