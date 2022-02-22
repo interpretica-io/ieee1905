@@ -333,13 +333,16 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 
 	if (tb[I1905_AP_UUID]) {
 		char *val = tb[I1905_AP_UUID]->v.string;
+		char uuidstr[37] = {0};
 
-		if (strlen(val) != 32) {
+		if (strlen(val) != 36) {
 			free(ap);
 			fprintf(stderr, "Invalid UUID in config\n");
 			return -1;
 		}
-		strtob(val, 16, ap->uuid);	//FIXME
+
+		strncpy(uuidstr, val, sizeof(uuidstr));
+		uuid_strtob(uuidstr, ap->uuid);
 	}
 
 	if (tb[I1905_AP_MANUFACTURER]) {

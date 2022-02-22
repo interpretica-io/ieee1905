@@ -873,7 +873,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					attr_len, attr_type);
 				return -EINVAL;
 			}
-			strncpy(manufacturer, p, attr_len);
+			memcpy(manufacturer, p, attr_len);
 			break;
 		case ATTR_MODEL_NAME:
 			if (attr_len > 32) {
@@ -881,7 +881,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					attr_len, attr_type);
 				return -EINVAL;
 			}
-			strncpy(model_name, p, attr_len);
+			memcpy(model_name, p, attr_len);
 			break;
 		case ATTR_DEV_NAME:
 			if (attr_len > 32) {
@@ -889,7 +889,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					attr_len, attr_type);
 				return -EINVAL;
 			}
-			strncpy(device_name, p, attr_len);
+			memcpy(device_name, p, attr_len);
 			break;
 		case ATTR_MODEL_NUMBER:
 			if (attr_len > 32) {
@@ -897,7 +897,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					attr_len, attr_type);
 				return -EINVAL;
 			}
-			strncpy(model_number, p, attr_len);
+			memcpy(model_number, p, attr_len);
 			break;
 		case ATTR_SERIAL_NUMBER:
 			if (attr_len > 32) {
@@ -905,7 +905,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 					attr_len, attr_type);
 				return -EINVAL;
 			}
-			strncpy(serial_number, p, attr_len);
+			memcpy(serial_number, p, attr_len);
 			break;
 		case ATTR_PRIMARY_DEV_TYPE:
 			if (attr_len != 8) {
