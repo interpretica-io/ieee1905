@@ -9,8 +9,6 @@
  *
  */
 
-#ifdef DYNAMIC_CNTLR_SYNC_CONFIG
-
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -727,4 +725,3 @@ int process_sync_config_response(uint8_t *m1, uint16_t m1_size, void *key,
 
 	return 0;
 }
-#endif /* DYNAMIC_CNTLR_SYNC_CONFIG */

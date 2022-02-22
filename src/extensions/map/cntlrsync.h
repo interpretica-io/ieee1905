@@ -1,4 +1,5 @@
 #ifndef DYN_CNTLR_SYNC_H
+#define DYN_CNTLR_SYNC_H
 
 
 struct sync_config {
