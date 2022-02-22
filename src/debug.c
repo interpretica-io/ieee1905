@@ -114,7 +114,7 @@ void log_message(int level, const char *fmt, ...)
 
 	va_start(args, fmt);
 	if (syslogging && level >= 0)
-		vsyslog(syslog_level[level], fmt, args);
+		vsyslog(syslog_level[level > 3 ? 3 : level], fmt, args);
 
 	if (outfile) {
 		fprintf(outfile, "[%d]: ", getpid());
