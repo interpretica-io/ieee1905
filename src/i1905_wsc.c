@@ -1165,9 +1165,8 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 							}
 
 						}
-					} else if (id[0] == IOP_VENDOR_ID_1 &&
-						id[1] == IOP_VENDOR_ID_2 &&
-						id[2] == IOP_VENDOR_ID_3) {
+					} else {
+						/* for any other vendor oui */
 						uint16_t start;
 						uint8_t *ext_ptr;
 
