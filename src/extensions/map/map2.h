@@ -195,7 +195,7 @@ struct tlv_ap_radio_basic_cap {
 		uint8_t max_txpower;
 		uint8_t num_nonop_channel;
 		uint8_t nonop_channel[];
-	} opclass[];
+	} __attribute__((packed)) opclass[];
 } __attribute__((packed));
 
 /** TLV: AP HT Capabilities */
