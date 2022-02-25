@@ -216,21 +216,28 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 				if (e->is1905_slave)
 					continue;
 
-				if (ret_val)
-					continue;
-
 				if ((iface->brport && e->brport == iface->brport) ||
-					!strncmp(e->ifname, iface->ifname, 16)) {
+				    !strncmp(e->ifname, iface->ifname, 16)) {
 					struct i1905_non1905_neighbor *nnbr;
 					int i = 0;
 
-					for (i = 0; i < numb; i++) {
-						if (!memcmp(&stas[i*6], e->macaddr, 6)) {
-							nnbr = calloc(1, sizeof(*nnbr));
-							if (nnbr) {
-								memcpy(nnbr->macaddr, e->macaddr, 6);
-								list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
-								iface->num_neighbor_non1905++;
+					if (e->type != NEIGH_TYPE_WIFI) {
+						nnbr = calloc(1, sizeof(*nnbr));
+						if (nnbr) {
+							memcpy(nnbr->macaddr, e->macaddr, 6);
+							list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
+							iface->num_neighbor_non1905++;
+						}
+					} else {
+						for (i = 0; i < numb; i++) {
+							if (!memcmp(&stas[i*6], e->macaddr, 6)) {
+								nnbr = calloc(1, sizeof(*nnbr));
+								if (nnbr) {
+									memcpy(nnbr->macaddr, e->macaddr, 6);
+									list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
+									iface->num_neighbor_non1905++;
+									break;
+								}
 							}
 						}
 					}
