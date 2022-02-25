@@ -607,8 +607,14 @@ int cmdu_parse_tlv_single(struct cmdu_buff *c, struct tlv *tv[],
 	}
 
 	/* malformed cmdu if data remaining */
-	if (len)
-		return -1;
+	if (len) {
+		int k = 0;
+
+		while (k < len) {
+			if (c->data[c->datalen - len + k++] != 0)
+				return -1;
+		}
+	}
 
 	/* exactly one tlv must be present */
 	if (policy->present == TLV_PRESENT_ONE && !tv[0])
@@ -661,9 +667,15 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 		}
 	}
 
-	/* malformed cmdu if data remaining */
-	if (len)
-		return -1;
+	/* malformed cmdu if data remaining; only allow zero padding */
+	if (len) {
+		int k = 0;
+
+		while (k < len) {
+			if (c->data[c->datalen - len + k++] != 0)
+				return -1;
+		}
+	}
 
 	/* strictly check against tlv policies */
 	for (i = 0; i < policy_len; i++) {
