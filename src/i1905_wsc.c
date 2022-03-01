@@ -240,6 +240,7 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 	    wsc_put_u16(&p, &rem, ATTR_CONFIG_ERROR, WPS_CFG_NO_ERROR) ||
 	    wsc_put_u32(&p, &rem, ATTR_OS_VERSION, 0x80000000 | in->os_version) ||
 	    wsc_put(&p, &rem, ATTR_VENDOR_EXTENSION, ver2_vendor_ext, 6)) {
+		free(private_key->key);
 		free(private_key);
 		free(buf);
 		free(priv);
@@ -487,8 +488,10 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		len[0] = shared_secret_len;
 
 		ret = PLATFORM_SHA256(1, addr, len, dhkey);
-		if (ret)
+		if (ret) {
+			free(shared_secret);
 			goto out;
+		}
 
 		/* Derive KDK -
 		 *
@@ -511,13 +514,17 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		len[2] = 16;
 
 		ret = PLATFORM_HMAC_SHA256(dhkey, SHA256_MAC_LEN, 3, addr, len, kdk);
-		if (ret)
+		if (ret) {
+			free(shared_secret);
 			goto out;
+		}
 
 		ret = wps_kdf(kdk, NULL, 0, "Wi-Fi Easy and Secure Key Derivation",
 			      keys, sizeof(keys));
-		if (ret)
+		if (ret) {
+			free(shared_secret);
 			goto out;
+		}
 
 		memcpy(authkey, keys, WPS_AUTHKEY_LEN);
 		memcpy(keywrapkey, keys + WPS_AUTHKEY_LEN, WPS_KEYWRAPKEY_LEN);
@@ -790,7 +797,8 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	uint8_t *p;
 	int ret = 0;
 
-
+	if (ext)
+		*ext = NULL;
 
 	if (extlen)
 		*extlen = 0;
@@ -1070,7 +1078,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 			if (p + attr_len > plain_end) {
 				fprintf(stderr, "Malformed AP setting attrs!\n");
-				return -1;
+				goto error;
 			}
 
 			switch (attr_type) {
@@ -1122,11 +1130,11 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 					ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
 					if (ret)
-						return -1;
+						goto error;
 
 					if (memcmp(p, hash, 8)) {
 						fprintf(stderr, "M2 keywrap check failed\n");
-						return -1;
+						goto error;
 					}
 					m2_keywrap_present = 1;
 				}
@@ -1178,14 +1186,14 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 							*ext = calloc(1, attr_len + 4);
 							if (!*ext) {
 								fprintf(stderr, "OOM\n");
-								return -ENOMEM;
+								goto error;
 							}
 						} else {
 							uint8_t *tmp;
 
 							tmp = realloc(*ext, *extlen + attr_len + 4);
 							if (!tmp)
-								break;
+								goto error;
 
 							*ext = tmp;
 						}
@@ -1208,7 +1216,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		if (!ssid_present || !bssid_present || !auth_type_present ||
 		    !enc_type_present || !network_key_present || !m2_keywrap_present) {
 			fprintf(stderr, "WSC M2 is missing settings attributes\n");
-			return -1;
+			goto error;
 		}
 	}
 
@@ -1230,4 +1238,16 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 	/* IOPSYS vendor extension */
 	return 0;
+
+error:
+	if (ext) {
+		if (*ext)
+			free(*ext);
+		*ext = NULL;
+	}
+
+	if (extlen)
+		*extlen = 0;
+
+	return -1;
 }

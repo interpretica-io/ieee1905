@@ -924,7 +924,6 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	struct blob_buf bb = {};
 	uint8_t dst[6] = {0};
 	uint8_t src[6] = {0};
-	char *data_str = NULL;
 	uint8_t *data = NULL;
 	uint16_t type = 0;
 	uint16_t mid = 0;
@@ -968,6 +967,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 	if (tb[CMDU_TX_DATA]) {
 		int data_strlen = 0;
+		char *data_str = NULL;
 
 		data_strlen = blobmsg_data_len(tb[CMDU_TX_DATA]);
 		data_len = (data_strlen - 1) / 2;
@@ -978,6 +978,9 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 			strncpy(data_str, blobmsg_data(tb[CMDU_TX_DATA]), data_strlen);
 			strtob(data_str, data_len, data);
 		}
+
+		if (data_str)
+			free(data_str);
 	}
 
 	if (hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst)) {
@@ -996,8 +999,11 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		}
 	} else if (hwaddr_equal(dst, p->dm.self.aladdr)) {
 
-		if (list_empty(&p->dm.self.iflist))
+		if (list_empty(&p->dm.self.iflist)) {
+			if (data)
+				free(data);
 			return UBUS_STATUS_INVALID_ARGUMENT;
+		}
 
 		iface = list_first_entry(&p->dm.self.iflist,
 					 struct i1905_interface,
@@ -1028,9 +1034,6 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 				break;
 		}
 	}
-
-	if (data_str)
-		free(data_str);
 
 	if (data)
 		free(data);
@@ -1207,7 +1210,7 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 #define ARGS_MAX 8
 	char *argv[ARGS_MAX] = {0};
 	int argc = 0;
-
+	int ret = UBUS_STATUS_OK;
 
 
 	if (list_empty(&p->dm.self.iflist))
@@ -1232,7 +1235,7 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 		iface = i1905_ifname_to_interface(p, ifname);
 	} else {
 		if (list_empty(&p->dm.self.iflist))
-			return -1;
+			return UBUS_STATUS_INVALID_ARGUMENT;
 
 		/* assume first interface in the iflist */
 		iface = list_first_entry(&p->dm.self.iflist, struct i1905_interface, list);
@@ -1248,13 +1251,17 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
 				continue;
 
+			if (i >= ARGS_MAX) {
+				argc = ARGS_MAX;
+				ret = UBUS_STATUS_INVALID_ARGUMENT;
+				goto out;
+			}
+
 			argv[i] = calloc(1, len * sizeof(char));
 			if (argv[i])
 				strncpy(argv[i], blobmsg_data(attr), len);
 
 			i++;
-			if (i > ARGS_MAX)
-				return UBUS_STATUS_INVALID_ARGUMENT;
 		}
 	}
 
@@ -1267,7 +1274,7 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 		ubus_send_reply(ctx, req, bb.head);
 		blob_buf_free(&bb);
 
-		return 0;
+		goto out;
 	}
 
 	switch (type) {
@@ -1312,17 +1319,22 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 	case CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE:
 	case CMDU_TYPE_GENERIC_PHY_RESPONSE:
 	default:
-		return UBUS_STATUS_NOT_SUPPORTED;
+		ret = UBUS_STATUS_NOT_SUPPORTED;
+		goto out;
 	}
 
-	if (!cmdu)
-		return UBUS_STATUS_UNKNOWN_ERROR;
+	if (!cmdu) {
+		ret = UBUS_STATUS_UNKNOWN_ERROR;
+		goto out;
+	}
 
 
 	datastr = calloc(1, 2 * cmdu->datalen * sizeof(char) + 1);
 	if (!datastr) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
-		return UBUS_STATUS_UNKNOWN_ERROR;
+		cmdu_free(cmdu);
+		ret = UBUS_STATUS_UNKNOWN_ERROR;
+		goto out;
 	}
 
 	btostr(cmdu->data, cmdu->datalen, datastr);
@@ -1338,7 +1350,11 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 	free(datastr);
 	cmdu_free(cmdu);
 
-	return 0;
+out:
+	for (i = 0; i < argc; i++)
+		free(argv[i]);
+
+	return ret;
 }
 
 /* add/del interface policy */

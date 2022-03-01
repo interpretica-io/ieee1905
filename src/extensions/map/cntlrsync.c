@@ -78,6 +78,7 @@ int build_sync_config_request(uint8_t *aladdr, uint8_t **m1, uint16_t *m1_size,
 	if (wsc_put(&p, &rem, ATTR_MAC_ADDR, aladdr, 6) ||
 	    wsc_put(&p, &rem, ATTR_ENROLLEE_NONCE, nonce_e, 16) ||
 	    wsc_put(&p, &rem, ATTR_PUBLIC_KEY, pub, pub_len)) {
+		free(private_key->key);
 		free(private_key);
 		free(buf);
 		free(priv);
@@ -221,8 +222,10 @@ int build_sync_config_response(uint8_t *m1, uint16_t m1_size,
 		len[0] = shared_secret_len;
 
 		ret = PLATFORM_SHA256(1, addr, len, dhkey);
-		if (ret)
+		if (ret) {
+			free(shared_secret);
 			goto out;
+		}
 
 		/* Derive KDK -
 		 *
@@ -245,14 +248,18 @@ int build_sync_config_response(uint8_t *m1, uint16_t m1_size,
 		len[2] = 16;
 
 		ret = PLATFORM_HMAC_SHA256(dhkey, SHA256_MAC_LEN, 3, addr, len, kdk);
-		if (ret)
+		if (ret) {
+			free(shared_secret);
 			goto out;
+		}
 
 		ret = wps_kdf(kdk, NULL, 0,
 			      "Secure Key Derivation for Configuration exchange",
 			      keys, sizeof(keys));
-		if (ret)
+		if (ret) {
+			free(shared_secret);
 			goto out;
+		}
 
 		memcpy(authkey, keys, WPS_AUTHKEY_LEN);
 		memcpy(keywrapkey, keys + WPS_AUTHKEY_LEN, WPS_KEYWRAPKEY_LEN);
@@ -320,6 +327,7 @@ int build_sync_config_response(uint8_t *m1, uint16_t m1_size,
 		r = plain;
 		if (wsc_put(&r, &rlen, ATTR_NETWORK_KEY, cred->data, cred->len) ||
 		    wsc_put(&r, &rlen, ATTR_MAC_ADDR, m1_macaddr, 6)) {
+			free(plain);
 			free(buffer);
 			free(priv);
 			free(pub);
@@ -336,6 +344,7 @@ int build_sync_config_response(uint8_t *m1, uint16_t m1_size,
 
 		ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
 		if (ret) {
+			free(plain);
 			free(buffer);
 			goto out;
 		}
@@ -379,6 +388,7 @@ int build_sync_config_response(uint8_t *m1, uint16_t m1_size,
 
 		ret = PLATFORM_AES_ENCRYPT(keywrapkey, iv_start, data_start, setting_len);
 		if (ret) {
+			free(plain);
 			free(buffer);
 			goto out;
 		}
@@ -451,7 +461,11 @@ int process_sync_config_response(uint8_t *m1, uint16_t m1_size, void *key,
 	uint8_t *p;
 	int ret = 0;
 
+	if (!out)
+		return -1;
 
+	out->len = 0;
+	out->data = NULL;
 
 	if (!m1 || m1_size == 0 || !key) {
 		fprintf(stderr, "Missing m1 or wsc key\n");
@@ -673,7 +687,7 @@ int process_sync_config_response(uint8_t *m1, uint16_t m1_size, void *key,
 
 			if (p + attr_len > plain_end) {
 				fprintf(stderr, "Malformed AP setting attrs!\n");
-				return -1;
+				goto error;
 			}
 
 			switch (attr_type) {
@@ -681,8 +695,9 @@ int process_sync_config_response(uint8_t *m1, uint16_t m1_size, void *key,
 				network_key_present = 1;
 				out->len = attr_len;
 				out->data = calloc(1, out->len + 1);
-				if (out->data)
-					memcpy(out->data, p, out->len);
+				if (!out->data)
+					goto error;
+				memcpy(out->data, p, out->len);
 				break;
 			case ATTR_KEY_WRAP_AUTH:
 				{
@@ -701,11 +716,11 @@ int process_sync_config_response(uint8_t *m1, uint16_t m1_size, void *key,
 
 					ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
 					if (ret)
-						return -1;
+						goto error;
 
 					if (memcmp(p, hash, 8)) {
 						fprintf(stderr, "M2 keywrap check failed\n");
-						return -1;
+						goto error;
 					}
 					m2_keywrap_present = 1;
 				}
@@ -719,9 +734,18 @@ int process_sync_config_response(uint8_t *m1, uint16_t m1_size, void *key,
 
 		if (!network_key_present || !m2_keywrap_present) {
 			fprintf(stderr, "WSC M2 is missing settings attributes\n");
-			return -1;
+			goto error;
 		}
 	}
 
 	return 0;
+
+error:
+	if (out->data)
+		free(out->data);
+
+	out->len = 0;
+	out->data = NULL;
+
+	return -1;
 }
