@@ -444,6 +444,9 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 {
 	struct i1905_iface_config *n;
 
+	if (strlen(name) >= 16)
+		return NULL;
+
 	n = calloc(1, sizeof(*n));
 	if (n) {
 		fprintf(stderr, "%s: name = %s\n", __func__, name);
@@ -481,20 +484,36 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 
 	uci_parse_section(s, opts, NUM_IFACE_ATTRS, tb);
 
-
 	if (tb[I1905_IFACE_NAME]) {
 		const char *val = tb[I1905_IFACE_NAME]->v.string;
+		const char delim[] = ", ";
+		char *in = strdup(val);
+		char *token, *tmp;
 
-		ifcfg = i1905_config_alloc_iface(val);
-		if (ifcfg)
-			list_add_tail(&ifcfg->list, &cfg->iflist);
+		fprintf(stderr, "Interface list: ");
+		token = strtok_r(in, delim, &tmp);
+		while (token != NULL) {
+			printf("%s \n", token);
+			ifcfg = i1905_config_alloc_iface(token);
+			if (ifcfg) {
+				list_add_tail(&ifcfg->list, &cfg->iflist);
+				if (if_isbridge(token))
+					ifcfg->is_bridge = true;
+			}
+
+			token = strtok_r(NULL, delim, &tmp);
+		}
+		fprintf(stderr, "\n");
+		free(in);
 	}
 
 	if (ifcfg && tb[I1905_IFACE_TYPE]) {
+		/* deprecate usage */
 		const char *val = tb[I1905_IFACE_TYPE]->v.string;
 
-		if (!strncmp(val, "bridge", 6))
-			ifcfg->is_bridge = true;
+		UNUSED(val);
+		/* if (!strncmp(val, "bridge", 6))
+			ifcfg->is_bridge = true; */
 	}
 
 	return 0;
