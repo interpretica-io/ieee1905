@@ -29,7 +29,6 @@ void log_message(int level, const char *fmt, ...);
 #define bgblue          "\033[48;5;037m"
 #define nocl            "\033[0m"
 
-#define logrec(fmt, ...)      log_message(-1, __VA_ARGS__)
 #define err(fmt, ...)         log_message(0, red fmt nocl, ## __VA_ARGS__)
 #define warn(fmt, ...)        log_message(1, red fmt nocl, ## __VA_ARGS__)
 #define info(fmt, ...)        log_message(2, blue fmt nocl, ## __VA_ARGS__)
@@ -40,7 +39,6 @@ void log_message(int level, const char *fmt, ...);
 #define dbg7(fmt, ...)        log_message(7, nocl fmt nocl, ## __VA_ARGS__)
 #else
 
-#define logrec(...)	log_message(-1, __VA_ARGS__)
 #define err(...)	log_message(0, __VA_ARGS__)
 #define warn(...)	log_message(1, __VA_ARGS__)
 #define info(...)	log_message(2, __VA_ARGS__)

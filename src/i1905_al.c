@@ -198,10 +198,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		int idx = 0;
 		uint8_t stas[768] = {0};
 		int numb = 128;
-		int ret_val = 0;
 
 		/* get associated STAs */
-		ret_val = platform_wifi_get_assoclist(iface->ifname, stas, &numb);
+		platform_wifi_get_assoclist(iface->ifname, stas, &numb);
 
 		/* replace old non-1905 nbrlist */
 		list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
