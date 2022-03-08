@@ -102,7 +102,26 @@ static int map_subscribe_module(struct map_private *p, struct map_module *m)
 
 static void map_client_subscribe_cb(struct ubus_context *ctx, struct ubus_object *obj)
 {
-	fprintf(stderr, "map: active subscribers = %d\n", obj->has_subscribers);
+	struct registered_map_module *mod;
+
+
+	mod = container_of(obj, struct registered_map_module, notify);
+	fprintf(stderr, "map: '%s' %ssubscribed\n", mod->name,
+		obj->has_subscribers ? "" : "un");
+
+	if (!obj->has_subscribers) {
+		list_del(&mod->list);
+		if (mod->notify.id != -1) {
+			int ret;
+
+			ret = ubus_remove_object(ctx, &mod->notify);
+			if (ret) {
+				fprintf(stderr, "Failed to remove %x; err = %s\n",
+					mod->notify.id, ubus_strerror(ret));
+			}
+			free(mod);
+		}
+	}
 }
 
 static int map_create_client_notify_object(struct map_private *p, void *notify)
@@ -133,10 +152,19 @@ static uint32_t map_register_multiap_module(struct map_private *p, char *name,
 					 struct map_module *m)
 {
 	struct registered_map_module *mod;
+	struct registered_map_module *rmod;
+	int ret;
 
 
 	if (!m)
 		return -1;
+
+	list_for_each_entry(rmod, &p->rmodlist, list) {
+		if (!strncmp(rmod->name, name, strlen(rmod->name))) {
+			fprintf(stderr, "map: %s is already registered\n", name);
+			return -1;
+		}
+	}
 
 	mod = calloc(1, sizeof(*mod));
 	if (!mod) {
@@ -147,7 +175,11 @@ static uint32_t map_register_multiap_module(struct map_private *p, char *name,
 	strncpy(mod->name, name, 64);
 	memcpy(&mod->module, m, sizeof(*m));
 
-	map_create_client_notify_object(p, &mod->notify);
+	ret = map_create_client_notify_object(p, &mod->notify);
+	if (ret) {
+		free(mod);
+		return -1;
+	}
 
 	list_add_tail(&mod->list, &p->rmodlist);
 
