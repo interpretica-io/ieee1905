@@ -13,6 +13,13 @@
 #include <stdint.h>
 #include <stdarg.h>
 
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/uloop.h>
+#include <libubox/ustream.h>
+#include <libubox/utils.h>
+#include <libubus.h>
+
 #include "1905_tlvs.h"
 #include "cmdu.h"
 #include "map2.h"
@@ -178,4 +185,191 @@ const char *map_tlv_type2str(uint8_t type)
 	return "UNKNOWN";
 
 #undef T2STR
+}
+
+
+struct mapmodule_context {
+	void *bus;
+	struct ubus_subscriber sub;
+	uint32_t oid;
+	void *priv;
+	int (*sub_cb)(void *bus, void *priv, void *data);
+	int (*del_cb)(void *bus, void *priv, void *data);
+};
+
+static void mapclient_sub_remove_cb(struct ubus_context *ctx,
+				    struct ubus_subscriber *sub,
+				    uint32_t obj)
+{
+	struct mapmodule_context *mod = container_of(sub, struct mapmodule_context, sub);
+
+	fprintf(stdout, "Object 0x%x no longer present\n", obj);
+	if (mod->del_cb)
+		mod->del_cb(mod->bus, mod->priv, (void *)&obj);
+}
+
+static int mapclient_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
+			    struct ubus_request_data *req, const char *type,
+			    struct blob_attr *msg)
+{
+	struct ubus_subscriber *s = container_of(obj, struct ubus_subscriber, obj);
+	struct mapmodule_context *mod = container_of(s, struct mapmodule_context, sub);
+	char *str;
+
+	str = blobmsg_format_json(msg, true);
+	fprintf(stdout, "Received notification '%s': %s\n", type, str);
+	free(str);
+
+	if (mod->sub_cb)
+		mod->sub_cb(mod->bus, mod->priv, msg);
+
+	return 0;
+}
+
+#if 0
+static int mapclient_subscribe(void *bus, void *priv, uint32_t oid)
+{
+	struct mapmodule_context *modctx = (struct mapmodule_context *)priv;
+	struct ubus_subscriber *sub = modctx->sub;
+	int ret;
+
+
+	/* register mapclient as a subscriber with ubus */
+	sub->cb = mapclient_sub_cb;
+	sub->remove_cb = mapclient_sub_remove_cb;
+	ret = ubus_register_subscriber(bus, sub);
+	if (ret)
+		fprintf(stdout, "Failed to register subscriber: %s\n", ubus_strerror(ret));
+
+
+	/* now subscribe to events from map plugin over passed oid */
+	ret = ubus_subscribe(bus, sub, oid);
+	if (ret)
+		fprintf(stderr, "Failed to subscribe: %s\n", ubus_strerror(ret));
+
+	return 0;
+}
+#endif
+
+static void register_cb(struct ubus_request *req, int type, struct blob_attr *msg)
+{
+	const struct blobmsg_policy pol[1] = {
+		[0] = { .name = "oid", .type = BLOBMSG_TYPE_INT32 },
+	};
+	struct blob_attr *tb[1];
+	//struct mapmodule_context *mod = req->priv;
+	uint32_t *oid = (uint32_t *)req->priv;
+
+
+	blobmsg_parse(pol, 1, tb, blob_data(msg), blob_len(msg));
+	if (tb[0])
+		*oid = blobmsg_get_u32(tb[0]);
+
+
+#if 0
+	{
+		struct ubus_subscriber *sub;
+		uint32_t oid = blobmsg_get_u32(tb[0]);
+		int ret;
+
+		fprintf(stderr, "Response ID: 0x%x\n", oid);
+		//mapclient_subscribe(modpriv->bus, modpriv, oid);
+
+
+		sub = calloc(1, sizeof(*sub));
+		if (!sub)
+			return;
+
+		((struct ubus_subscriber *)mod->sub)->cb = mapclient_sub_cb;
+		((struct ubus_subscriber *)mod->sub)->remove_cb = mapclient_sub_remove_cb;
+		ret = ubus_register_subscriber(mod->bus, mod->sub);
+		if (ret)
+			fprintf(stdout, "Failed to register subscriber: %s\n", ubus_strerror(ret));
+
+		/* now subscribe to events from map plugin over passed oid */
+		ret = ubus_subscribe(mod->bus, mod->sub, oid);
+		if (ret)
+			fprintf(stderr, "Failed to subscribe: %s\n", ubus_strerror(ret));
+	}
+#endif
+}
+
+int map_subscribe(void *bus, void *publisher, /* struct mapmodule_context *mod, */
+		  const char *name, mapmodule_cmdu_mask_t *mask, void *priv,
+		  int (*sub_cb)(void *bus, void *priv, void *data),
+		  int (*del_cb)(void *bus, void *priv, void *data),
+		  void **subscriber)
+{
+	char data[2 * sizeof(struct map_module) + 1] = {0};
+	unsigned int seedp = getpid();
+	struct mapmodule_context *mod;
+	struct map_module m = {0};
+	struct blob_buf bb = {};
+	uint32_t oid = -1;
+	int ret;
+
+
+	//mod->bus = bus;
+	m.id = rand_r(&seedp);
+	memcpy(m.cmdu_mask, mask, sizeof(mapmodule_cmdu_mask_t));
+	blob_buf_init(&bb, 0);
+	blobmsg_add_string(&bb, "module", name);
+	btostr((unsigned char *)&m, sizeof(struct map_module), data);
+	blobmsg_add_string(&bb, "data", data);
+	ret = ubus_invoke(bus, (uint32_t)publisher, "register", bb.head,
+			  register_cb, &oid /* mod */, 1000);
+	if (ret) {
+		fprintf(stderr, "Error map_subscribe(): err = %s\n",
+			ubus_strerror(ret));
+	}
+
+	blob_buf_free(&bb);
+
+	fprintf(stderr, "Response ID: 0x%x\n", oid);
+	//mapclient_subscribe(modpriv->bus, modpriv, oid);
+
+	mod = calloc(1, sizeof(*mod));
+	if (!mod)
+		return -1;
+
+	mod->oid = oid;
+	mod->bus = bus;
+	mod->priv = priv;
+	mod->sub_cb = sub_cb;
+	mod->del_cb = del_cb;
+	mod->sub.cb = mapclient_sub_cb;
+	mod->sub.remove_cb = mapclient_sub_remove_cb;
+	ret = ubus_register_subscriber(bus, &mod->sub);
+	if (ret) {
+		fprintf(stdout, "Failed to register subscriber: %s\n", ubus_strerror(ret));
+		free(mod);
+		return ret;
+	}
+
+	/* now subscribe to events from map plugin over passed oid */
+	ret = ubus_subscribe(bus, &mod->sub, oid);
+	if (ret) {
+		fprintf(stderr, "Failed to subscribe: %s\n", ubus_strerror(ret));
+		free(mod);
+		return ret;
+	}
+
+	if (*subscriber)
+		*subscriber = &mod;
+
+	return 0;
+}
+
+int map_unsubscribe(void *bus, void *subscriber)
+{
+	struct mapmodule_context *mod = subscriber;
+	int ret;
+
+	if (!bus || !subscriber)
+		return -1;
+
+	ret = ubus_unsubscribe(bus, &mod->sub, mod->oid);
+	free(mod);
+
+	return ret;
 }

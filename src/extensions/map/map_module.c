@@ -26,79 +26,6 @@
 
 #include "map_module.h"
 
-//#include "maputils.h"
-//#include "map_module.h"
-//#include "map_common.h"
-
-
-#if 0
-static int map_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
-		      struct ubus_request_data *req, const char *method,
-		      struct blob_attr *msg)
-{
-	char *str;
-
-	str = blobmsg_format_json(msg, true);
-	fprintf(stderr, "Received notification '%s': %s", method, str);
-	free(str);
-
-	return 0;
-}
-
-static void map_sub_remove_cb(struct ubus_context *ctx,
-			      struct ubus_subscriber *sub, uint32_t obj)
-{
-	struct registered_map_module *mod;
-
-
-	fprintf(stderr, "Object %x disappeared\n", obj);
-	mod = container_of(sub, struct registered_map_module, sub);
-	list_del(&mod->list);
-	free(mod);
-}
-
-static int map_unsubscribe_module(struct map_private *p, struct map_module *m)
-{
-	struct registered_map_module *mod;
-	int ret = 0;
-
-
-	if (!m)
-		return -1;
-
-	mod = container_of(m, struct registered_map_module, module);
-	ret = ubus_unsubscribe(p->ctx, &mod->sub, m->id);
-	if (ret)
-		fprintf(stderr, "Failed to unsubscribe: %s\n", ubus_strerror(ret));
-
-	return 0;
-}
-
-static int map_subscribe_module(struct map_private *p, struct map_module *m)
-{
-	struct registered_map_module *mod;
-	int ret;
-
-	if (!m)
-		return -1;
-
-	mod = container_of(m, struct registered_map_module, module);
-	mod->sub.cb = map_sub_cb;
-	mod->sub.remove_cb = map_sub_remove_cb;
-	ret = ubus_register_subscriber(p->ctx, &mod->sub);
-	if (ret)
-		fprintf(stderr, "Failed to register sub: %s\n", ubus_strerror(ret));
-
-
-	ret = ubus_subscribe(p->ctx,  &mod->sub, m->id);
-	if (ret)
-		fprintf(stderr, "Failed to subscribe: %s\n", ubus_strerror(ret));
-
-	return 0;
-}
-#endif
-
-
 
 static void map_client_subscribe_cb(struct ubus_context *ctx, struct ubus_object *obj)
 {
@@ -151,7 +78,6 @@ static int map_create_client_notify_object(struct map_private *p, void *notify)
 static uint32_t map_register_multiap_module(struct map_private *p, char *name,
 					 struct map_module *m)
 {
-	struct registered_map_module *mod;
 	struct registered_map_module *rmod;
 	int ret;
 
@@ -166,27 +92,23 @@ static uint32_t map_register_multiap_module(struct map_private *p, char *name,
 		}
 	}
 
-	mod = calloc(1, sizeof(*mod));
-	if (!mod) {
+	rmod = calloc(1, sizeof(*rmod));
+	if (!rmod) {
 		fprintf(stderr, "-ENOMEM\n");
 		return -1;
 	}
 
-	strncpy(mod->name, name, 64);
-	memcpy(&mod->module, m, sizeof(*m));
-
-	ret = map_create_client_notify_object(p, &mod->notify);
+	strncpy(rmod->name, name, 64);
+	memcpy(&rmod->module, m, sizeof(*m));
+	ret = map_create_client_notify_object(p, &rmod->notify);
 	if (ret) {
-		free(mod);
+		free(rmod);
 		return -1;
 	}
 
-	list_add_tail(&mod->list, &p->rmodlist);
+	list_add_tail(&rmod->list, &p->rmodlist);
 
-	/* Subscribe for receiving notifications from the new module */
-	//map_subscribe_module(p, &mod->module);
-
-	return mod->notify.id;
+	return rmod->notify.id;
 }
 
 enum {

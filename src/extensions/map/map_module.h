@@ -31,4 +31,13 @@ const char *map_tlv_type2str(uint8_t type);
 	(1 << ((f >= 0x8000 ? f - 0x8000 : f) % 8)))); \
 })
 
+
+int map_subscribe(void *bus, void *publisher,
+		  const char *name, mapmodule_cmdu_mask_t *mask, void *priv,
+		  int (*sub_cb)(void *bus, void *priv, void *data),
+		  int (*del_cb)(void *bus, void *priv, void *data),
+		  void **subscriber);
+
+int map_unsubscribe(void *bus, void *subscriber);
+
 #endif /* MAP_MODULE_H */
