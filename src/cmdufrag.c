@@ -452,6 +452,17 @@ static void cmdu_fragqueue_ageing_timer_run(atimer_t *t)
 	}
 }
 
+void free_rxfrag(struct cmdu_frag_rx *e) {
+	if (e->next) {
+		free_rxfrag(e->next);
+	}
+
+
+	fprintf(stderr, "freeing fid = %d\n", e->fid);
+	cmdu_free(e->cmdu);
+	free(e);
+}
+
 struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 {
 	struct cmdufrag_queue *q = (struct cmdufrag_queue *)rxfq;
@@ -486,10 +497,11 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	pthread_mutex_lock(&q->qlock);
 	hlist_for_each_entry_safe(frag, tmp, &q->table[idx], hlist) {
 		if (frag->type == type && frag->mid == mid &&
-		    !memcmp(frag->origin, origin, 6)) {
+			!memcmp(frag->origin, origin, 6)) {
 
-			fprintf(stderr, "DEFRAG: type: 0x%04x mid = %hu  fid = %d\n",
-				frag->type, frag->mid, frag->fid);
+			fprintf(stderr, "DEFRAG: type: 0x%04x mid = %hu  fid = %d " \
+					"numfrags: %d\n", frag->type, frag->mid,
+					frag->fid, frag->numfrags);
 
 			hlist_del(&frag->hlist, &q->table[idx]);
 			q->pending_cnt -= frag->numfrags;
@@ -517,10 +529,6 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	CMDU_SET_LAST_FRAGMENT(cmdu->cdata);
 
 	for (e = frag; e; e = e->next) {
-		if (ee) {
-			fprintf(stderr, "freeing fid = %d\n", ee->fid);
-			free(ee);
-		}
 		fidsum += e->fid;
 		memcpy(cmdu->tail, e->cmdu->data, e->cmdu->datalen);
 		cmdu->datalen += e->cmdu->datalen;
@@ -529,10 +537,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	}
 	fprintf(stderr, "%s: reassembled CMDU datalen (%d), expected len (%d)\n", __func__, cmdu->datalen, frag->tlen);
 
-	if (ee) {
-		fprintf(stderr, "freeing fid = %d\n", ee->fid);
-		free(ee);
-	}
+	free_rxfrag(frag);
 
 	fprintf(stderr, "frags sum = %d\n", fidsum);
 	if (fid * (fid + 1) != 2 * fidsum) {
