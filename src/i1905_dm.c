@@ -660,8 +660,8 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *t)
 {
 	uint16_t remlen = tlv_length(t);
-	struct tlv_tx_linkmetric *txl;
-	struct tlv_rx_linkmetric *rxl;
+	struct tlv_tx_linkmetric *txl = NULL;
+	struct tlv_rx_linkmetric *rxl = NULL;
 	struct tx_link_info *txlinfo;
 	struct rx_link_info *rxlinfo;
 	struct i1905_interface *rif;
@@ -716,7 +716,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			return -1;
 		}
 
-		if (t->type == TLV_TYPE_TRANSMITTER_LINK_METRIC) {
+		if (t->type == TLV_TYPE_TRANSMITTER_LINK_METRIC && txl) {
 			txlinfo = (struct tx_link_info *)&txl->link[j];
 
 			memcpy(nif->aladdr, txl->neighbor_aladdr, 6);
@@ -732,7 +732,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			nif->metric.max_phyrate = txlinfo->phyrate;
 
 			remlen -= sizeof(struct tx_link_info);
-		} else if (t->type == TLV_TYPE_RECEIVER_LINK_METRIC) {
+		} else if (t->type == TLV_TYPE_RECEIVER_LINK_METRIC && rxl) {
 			rxlinfo = (struct rx_link_info *)&rxl->link[j];
 
 			memcpy(nif->aladdr, rxl->neighbor_aladdr, 6);

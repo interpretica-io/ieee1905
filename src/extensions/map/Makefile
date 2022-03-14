@@ -1,5 +1,5 @@
 #CC = gcc
-CFLAGS += -I. -I../.. -O2 -Wall -g
+CFLAGS += -I. -I../.. -O2 -Wall -g -Werror
 
 I1905_EXTMODULE = map.so
 OBJS = map2.o \

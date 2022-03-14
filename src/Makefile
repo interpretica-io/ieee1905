@@ -1,6 +1,6 @@
 EXECS = ieee1905d
 CFLAGS+=-I. -D_GNU_SOURCE
-CFLAGS+= -g -Wall
+CFLAGS+= -g -Wall -Werror
 CFLAGS += -I/usr/include/libnl3
 
 OBJS =  cmdu_input.o  \
