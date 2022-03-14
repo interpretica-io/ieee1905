@@ -316,7 +316,7 @@ int map_subscribe(void *bus, void *publisher, /* struct mapmodule_context *mod, 
 	blobmsg_add_string(&bb, "module", name);
 	btostr((unsigned char *)&m, sizeof(struct map_module), data);
 	blobmsg_add_string(&bb, "data", data);
-	ret = ubus_invoke(bus, (uint32_t)publisher, "register", bb.head,
+	ret = ubus_invoke(bus, *(uint32_t *)publisher, "register", bb.head,
 			  register_cb, &oid /* mod */, 1000);
 	if (ret) {
 		fprintf(stderr, "Error map_subscribe(): err = %s\n",
