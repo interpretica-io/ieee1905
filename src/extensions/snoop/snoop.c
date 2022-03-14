@@ -166,7 +166,7 @@ static int snoop_cmdu(struct ubus_context *ctx, struct ubus_object *obj,
 	blobmsg_for_each_attr(attr, tb[SNOOP_TYPE], rem) {
 		if (blobmsg_type(attr) == BLOBMSG_TYPE_INT16) {
 			uint16_t type;
-			char buf[7] = {0};
+			char buf[8] = {0};
 			uint16_t val;
 
 			val = blobmsg_get_u16(attr);

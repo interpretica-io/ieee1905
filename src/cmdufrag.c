@@ -466,7 +466,7 @@ void free_rxfrag(struct cmdu_frag_rx *e) {
 struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 {
 	struct cmdufrag_queue *q = (struct cmdufrag_queue *)rxfq;
-	struct cmdu_frag_rx *ee = NULL, *e;
+	struct cmdu_frag_rx *e;
 	struct cmdu_frag_rx *frag = NULL;
 	struct cmdu_buff *cmdu = NULL;
 	struct hlist_node *tmp;
@@ -533,7 +533,6 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		memcpy(cmdu->tail, e->cmdu->data, e->cmdu->datalen);
 		cmdu->datalen += e->cmdu->datalen;
 		cmdu->tail += e->cmdu->datalen;
-		ee = e;
 	}
 	fprintf(stderr, "%s: reassembled CMDU datalen (%d), expected len (%d)\n", __func__, cmdu->datalen, frag->tlen);
 
