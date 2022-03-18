@@ -1802,15 +1802,12 @@ void heartbeat_timer_cb(atimer_t *t)
 {
 	struct i1905_private *p = container_of(t, struct i1905_private, hbtimer);
 
+	UNUSED(p);
 	switch (signal_pending) {
 	case SIGUSR2:
 		signal_pending = 0;
 		err("%s", "Received SIGUSR2\n");
 		break;
-	case SIGINT:
-	case SIGTERM:
-		i1905_exit(p);
-		exit(0);
 	default:
 		break;
 	}
@@ -2047,11 +2044,9 @@ int i1905_init(void **priv, void *opts)
 	int ret;
 
 
-	//signal_pending = 0;
-	//set_sighandler(SIGINT, i1905_sighandler);
-	//set_sighandler(SIGTERM, i1905_sighandler);
 	set_sighandler(SIGUSR2, i1905_sighandler);
 	set_sighandler(SIGPIPE, SIG_IGN);
+	/* and SIGINT/SIGTERM handlers from uloop cancel uloop */
 
 	*priv = NULL;
 	p = calloc(1, sizeof(struct i1905_private));
