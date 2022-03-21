@@ -339,6 +339,7 @@ int map_subscribe(void *bus, void *publisher, /* struct mapmodule_context *mod, 
 	mod->del_cb = del_cb;
 	mod->sub.cb = mapclient_sub_cb;
 	mod->sub.remove_cb = mapclient_sub_remove_cb;
+
 	ret = ubus_register_subscriber(bus, &mod->sub);
 	if (ret) {
 		fprintf(stdout, "Failed to register subscriber: %s\n", ubus_strerror(ret));
@@ -354,8 +355,8 @@ int map_subscribe(void *bus, void *publisher, /* struct mapmodule_context *mod, 
 		return ret;
 	}
 
-	if (*subscriber)
-		*subscriber = &mod;
+	if (subscriber)
+		*subscriber = mod;
 
 	return 0;
 }
@@ -369,6 +370,7 @@ int map_unsubscribe(void *bus, void *subscriber)
 		return -1;
 
 	ret = ubus_unsubscribe(bus, &mod->sub, mod->oid);
+	ubus_unregister_subscriber(bus, &mod->sub);
 	free(mod);
 
 	return ret;
