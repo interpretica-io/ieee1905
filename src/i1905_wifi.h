@@ -30,6 +30,7 @@ int platform_wifi_get_bssid(const char *ifname, uint8_t *bssid);
 int platform_wifi_get_wps_status(const char *ifname, enum I1905_WPS_STATUS *status);
 int platform_wifi_get_role(const char *ifname, uint32_t *role);
 int platform_wifi_get_assoclist(const char *ifname, uint8_t *sta_macaddrs, int *num);
+int platform_wifi_get_4addr_parent(const char *ifname, char *parent);
 
 #else
 static inline int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr, struct i1905_metric *metric)
@@ -68,6 +69,11 @@ static inline int platform_wifi_get_role(const char *ifname, uint32_t *role)
 }
 
 static inline int platform_wifi_get_assoclist(const char *ifname, uint8_t *sta_macaddrs, int *num)
+{
+	return -1;
+}
+
+int platform_wifi_get_4addr_parent(const char *ifname, char *parent)
 {
 	return -1;
 }

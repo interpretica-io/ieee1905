@@ -218,3 +218,8 @@ int platform_wifi_get_wps_status(const char *ifname, enum I1905_WPS_STATUS *stat
 
 	return wifi_get_wps_status(ifname, &wpsstatus);
 }
+
+int platform_wifi_get_4addr_parent(const char *ifname, char *parent)
+{
+	return wifi_get_4addr_parent(ifname, parent);
+}

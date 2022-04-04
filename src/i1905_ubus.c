@@ -42,6 +42,7 @@
 #include "i1905_extension.h"
 
 #include "1905_tlvs.h"
+#include "i1905_wifi.h"
 
 
 static const char *ubus_object_to_ifname(struct ubus_object *obj)
@@ -230,12 +231,16 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		struct i1905_vendor_info *v;
 		struct i1905_neighbor_interface *link;
 		char ouistring[7] = {0};
+		char parent[16] = {0};
 
 		if (iface->invalid)
 			continue;
 
 		aaa = blobmsg_open_table(bb, "");
 		blobmsg_add_string(bb, "ifname", iface->ifname);
+		if (!platform_wifi_get_4addr_parent(iface->ifname, parent))
+			blobmsg_add_string(bb, "parent", parent);
+
 		hwaddr_ntoa(iface->macaddr, ifmacstr);
 		blobmsg_add_string(bb, "macaddress", ifmacstr);
 		/* blobmsg_add_u32(bb, "ifindex", iface->ifindex); */
