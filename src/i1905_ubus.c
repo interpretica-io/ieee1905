@@ -239,7 +239,9 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		aaa = blobmsg_open_table(bb, "");
 		blobmsg_add_string(bb, "ifname", iface->ifname);
 		if (!platform_wifi_get_4addr_parent(iface->ifname, parent))
-			blobmsg_add_string(bb, "parent", parent);
+			blobmsg_add_string(bb, "parent_ifname", parent);
+		else
+			blobmsg_add_string(bb, "parent_ifname", "");
 
 		hwaddr_ntoa(iface->macaddr, ifmacstr);
 		blobmsg_add_string(bb, "macaddress", ifmacstr);
