@@ -94,6 +94,10 @@ struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 	struct i1905_extmodule *pp = NULL;
 	void *handle;
 	int ret;
+	struct i1905_context i1905ctx = {
+		.bus = priv->ctx,
+		.context = priv,
+	};
 
 	snprintf(extmodule_file, 127, "%s.so", name);
 	ret = extmodule_load(I1905_EXTMODULE_PATH, extmodule_file, &handle);
@@ -116,7 +120,7 @@ struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 	p->handle = handle;
 
 	if (p->init)
-		p->init(&p->priv, priv->ctx);
+		p->init(&p->priv, &i1905ctx);
 
 	fprintf(stderr, "Loaded extension %s (priv = 0x%p)\n", name, p->priv);
 
@@ -215,5 +219,88 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions,
 		}
 	}
 
+	return ret;
+}
+
+int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
+		       uint16_t type, uint16_t *mid, uint8_t *data, int len)
+{
+	struct i1905_interface_private *ifpriv;
+	struct i1905_interface *iface;
+	struct i1905_context *i1905;
+	struct i1905_private *p;
+	uint8_t dstmac[6] = {0};
+	uint8_t srcmac[6] = {0};
+	uint16_t msgid = 0;
+	int ret = -1;
+
+
+	if (!ieee1905 || !mid)
+		return -1;
+
+	i1905 = (struct i1905_context *)ieee1905;
+	if (!i1905->context)
+		return -1;
+
+	p = i1905->context;
+
+	if (!dst || hwaddr_is_zero(dst))
+		memcpy(dstmac, p->dm.self.aladdr, 6);
+	else
+		memcpy(dstmac, dst, 6);
+
+	if (src && !hwaddr_is_zero(src))
+		memcpy(srcmac, src, 6);
+
+	if (*mid != 0)
+		msgid = *mid;
+
+
+	if (hwaddr_is_mcast(dstmac) || hwaddr_is_bcast(dstmac)) {
+		bool lo = true;
+
+		if (!msgid)
+			msgid = cmdu_get_next_mid();
+
+		/* send out through all interfaces */
+		list_for_each_entry(iface, &p->dm.self.iflist, list) {
+			ifpriv = iface->priv;
+			ret &= i1905_cmdu_tx(ifpriv, dstmac, srcmac,
+					     type, &msgid, data, len, lo);
+			lo = false;
+		}
+	} else if (hwaddr_equal(dstmac, p->dm.self.aladdr)) {
+		if (list_empty(&p->dm.self.iflist))
+			return -1;
+
+		iface = list_first_entry(&p->dm.self.iflist,
+					 struct i1905_interface,
+					 list);
+		ifpriv = iface->priv;
+		ret = i1905_cmdu_tx(ifpriv, dstmac, srcmac, type, &msgid,
+				    data, len, true);
+	} else {
+		struct i1905_neighbor_interface *nif;
+		bool sent = false;
+
+		ret = -1;
+
+		list_for_each_entry(iface, &p->dm.self.iflist, list) {
+			list_for_each_entry(nif, &iface->nbriflist, list) {
+				if (hwaddr_equal(nif->aladdr, dstmac)) {
+					ret = i1905_cmdu_tx(iface->priv, dstmac,
+							    srcmac, type, &msgid,
+							    data, len, true);
+					sent = true;
+					break;
+				}
+			}
+
+			if (sent)
+				break;
+		}
+	}
+
+	*mid = !ret ? msgid : 0xffff;
 	return ret;
 }

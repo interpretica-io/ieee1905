@@ -43,7 +43,7 @@ struct snoop_private {
 	struct ubus_object obj;
 };
 
-static int snoop_init(void **priv, void *cfg);
+static int snoop_init(void **priv, struct i1905_context *ieee1905);
 static int snoop_exit(void *priv);
 
 void snoop_dump_cmdu(struct snoop_private *p, struct cmdu_buff *frm)
@@ -252,7 +252,7 @@ void snoop_remove_object(void *priv)
 	}
 }
 
-int snoop_init(void **priv, void *cfg)
+int snoop_init(void **priv, struct i1905_context *ieee1905)
 {
 	struct snoop_private *p;
 
@@ -263,9 +263,8 @@ int snoop_init(void **priv, void *cfg)
 
 	*priv = p;
 	p->module = &snoop;
-	if (cfg)
-		p->ctx = (struct ubus_context *)cfg;
-
+	if (ieee1905)
+		p->ctx = ieee1905->bus;
 
 	snoop_publish_object(p, IEEE1905_OBJECT_SNOOP);
 

@@ -78,12 +78,6 @@ struct i1905_interface_private {
 	struct ubus_object_type obj_type;
 };
 
-struct i1905_context {
-	struct i1905_private *priv;
-	struct i1905_interface_private *ifpriv;
-};
-
-
 static inline void *i1905_interface_priv(struct i1905_interface_private *p)
 {
 	return p->iface;

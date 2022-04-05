@@ -39,7 +39,7 @@
 #endif
 
 
-static int map_init(void **priv, void *cfg);
+static int map_init(void **priv, struct i1905_context *ieee1905);
 static int map_exit(void *priv);
 
 int map_notify_clients(void *priv, struct cmdu_buff *frm)
@@ -297,7 +297,7 @@ static int map_init_private(struct map_private *p)
 	return 0;
 }
 
-int map_init(void **priv, void *cfg)
+int map_init(void **priv, struct i1905_context *ieee1905)
 {
 	struct map_private *p;
 
@@ -311,9 +311,10 @@ int map_init(void **priv, void *cfg)
 	sprintf((char *)p->buf, "plugin 'map' private data");
 	p->module = &map;
 
-	if (cfg)
-		p->ctx = (struct ubus_context *)cfg;
-
+	if (ieee1905) {
+		p->ctx = ieee1905->bus;
+		p->ieee1905_context = ieee1905->context;
+	}
 
 	INIT_LIST_HEAD(&p->rmodlist);
 

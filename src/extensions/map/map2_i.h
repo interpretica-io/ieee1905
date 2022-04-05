@@ -38,6 +38,7 @@ struct map_private {
 	bool fuzz_cmdus;
 
 	struct list_head rmodlist;	/* list of registered_map_module */
+	void *ieee1905_context;
 	struct ubus_context *ctx;
 	struct ubus_object obj;
 	struct ubus_object obj_notify;

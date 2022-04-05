@@ -33,7 +33,12 @@ struct i1905_cmdu_extension {
 	enum cmdu_extension_policy policy;
 };
 
-typedef int (*extmodule_init_t)(void **priv, void *cfg);
+struct i1905_context {
+	void *bus;
+	void *context;
+};
+
+typedef int (*extmodule_init_t)(void **priv, struct i1905_context *ieee1905);
 typedef int (*extmodule_exit_t)(void *priv);
 typedef int (*extmodule_func_t)(void *priv);
 
@@ -64,6 +69,10 @@ struct i1905_extmodule {
 	void *handle;
 	struct list_head list;
 };
+
+
+int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src, uint16_t type,
+		       uint16_t *mid, uint8_t *data, int len);
 
 #ifdef __cplusplus
 }
