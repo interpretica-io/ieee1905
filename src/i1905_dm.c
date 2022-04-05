@@ -1168,7 +1168,7 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 	self->fwd.allow = true;
 	INIT_LIST_HEAD(&self->fwd.rulelist);
 
-	self->topology.enable = 0;
+	self->topology.enable = 1;
 	self->topology.status = 0;
 	self->topology.num_devices = 0;
 	INIT_LIST_HEAD(&self->topology.devlist);
