@@ -73,7 +73,7 @@ static inline int platform_wifi_get_assoclist(const char *ifname, uint8_t *sta_m
 	return -1;
 }
 
-int platform_wifi_get_4addr_parent(const char *ifname, char *parent)
+static inline int platform_wifi_get_4addr_parent(const char *ifname, char *parent)
 {
 	return -1;
 }
