@@ -135,6 +135,10 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		I1905_REGISTRAR,
 		I1905_EXTENSION,
 		I1905_EXTMODULE,
+		I1905_MANUFACTURER,
+		I1905_MODEL_NAME,
+		I1905_DEVICE_NAME,
+		I1905_CONTROL_URL,
 		NUM_I1905_ATTRS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -143,6 +147,10 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "extension", .type = UCI_TYPE_STRING },
 		{ .name = "extmodule", .type = UCI_TYPE_LIST },
+		{ .name = "manufacturer", .type = UCI_TYPE_STRING },
+		{ .name = "model_name", .type = UCI_TYPE_STRING },
+		{ .name = "device_name", .type = UCI_TYPE_STRING },
+		{ .name = "control_url", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_I1905_ATTRS];
 	bool auto_macaddr = false;
@@ -219,6 +227,47 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 			}
 		}
 		fprintf(stderr, "\n");
+	}
+
+	if (tb[I1905_MANUFACTURER]) {
+		char *val = tb[I1905_MANUFACTURER]->v.string;
+
+		if (strlen(val) <= 64)
+			strncpy(cfg->manufacturer, val, strlen(val));
+	} else {
+		strcpy(cfg->manufacturer, "IOPSYS");
+	}
+
+	if (tb[I1905_MODEL_NAME]) {
+		char *val = tb[I1905_MODEL_NAME]->v.string;
+
+		if (strlen(val) <= 64)
+			strncpy(cfg->model_name, val, strlen(val));
+	} else {
+		strcpy(cfg->model_name, "Multi-AP-device");
+	}
+
+	if (tb[I1905_DEVICE_NAME]) {
+		char *val = tb[I1905_DEVICE_NAME]->v.string;
+
+		if (strlen(val) <= 64)
+			strncpy(cfg->device_name, val, strlen(val));
+	} else {
+		strcpy(cfg->device_name, "Multi-AP-device");
+	}
+
+	if (tb[I1905_CONTROL_URL]) {
+		char *val = tb[I1905_CONTROL_URL]->v.string;
+
+		if (cfg->url)
+			free(cfg->url);
+
+		cfg->url = strdup(val);
+	} else {
+		if (cfg->url) {
+			free(cfg->url);
+			cfg->url = NULL;
+		}
 	}
 
 	return 0;
@@ -369,7 +418,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		}
 		strncpy(ap->model_name, val, strlen(val));
 	} else {
-		strcpy(ap->model_name, "generic");
+		strcpy(ap->model_name, "Multi-AP-device");
 	}
 
 
@@ -383,7 +432,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		}
 		strncpy(ap->device_name, val, strlen(val));
 	} else {
-		strcpy(ap->device_name, "random");
+		strcpy(ap->device_name, "Multi-AP-device");
 	}
 
 
@@ -524,6 +573,11 @@ void i1905_config_free(struct i1905_config *cfg)
 	if (!cfg)
 		return;
 
+	if (cfg->url) {
+		free(cfg->url);
+		cfg->url = NULL;
+	}
+
 	list_flush(&cfg->iflist, struct i1905_iface_config, list);
 	list_flush(&cfg->extlist, struct i1905_extension_config, list);
 	list_flush(&cfg->reglist, struct i1905_apconfig, list);
@@ -608,6 +662,7 @@ int i1905_config_defaults(struct i1905_config *cfg)
 	INIT_LIST_HEAD(&cfg->iflist);
 	INIT_LIST_HEAD(&cfg->extlist);
 	INIT_LIST_HEAD(&cfg->reglist);
+	cfg->url = NULL;
 
 	return 0;
 }
@@ -625,6 +680,10 @@ int i1905_dump_config(struct i1905_config *cfg)
 	fprintf(stderr, "---\n");
 	fprintf(stderr, " Enabled: %d\n", cfg->enabled);
 	fprintf(stderr, " AL macaddress: " MACFMT"\n", MAC2STR(cfg->macaddr));
+	fprintf(stderr, " Manufacturer : %s\n", cfg->manufacturer);
+	fprintf(stderr, " Model        : %s\n", cfg->model_name);
+	fprintf(stderr, " FriendlyName : %s\n", cfg->device_name);
+	fprintf(stderr, " Control-URL  : %s\n", cfg->url ? cfg->url : "");
 	fprintf(stderr, " Interfaces\n");
 	list_for_each_entry(ifcfg, &cfg->iflist, list) {
 		fprintf(stderr, "   ifname: %s %s\n", ifcfg->ifname,

@@ -350,9 +350,9 @@ struct i1905_device {
 	enum i1905_version version;	/**< version, one of I1905_VERSION_ */
 	uint8_t regband;		/**< bitmap of i1905_registrar_type */
 
-	char name[64];			/**< device name */
-	char manufacturer[64];		/**< manufacturer name */
-	char model[64];			/**< model name */
+	char name[65];			/**< friendly device name */
+	char manufacturer[65];		/**< manufacturer name */
+	char model[65];			/**< model name */
 	char *url;			/**< control url of the device */
 
 	uint32_t num_vendor;		/**< number of vendor properties */
@@ -416,9 +416,9 @@ struct i1905_selfdevice {
 	enum i1905_version version;	/**< version, one of I1905_VERSION_ */
 	uint8_t regband;		/**< bitmap of i1905_registrar_type */
 
-	uint8_t name[64];		/**< WSC device name */
-	uint8_t manufacturer[64];	/**< WSC manufacturer name */
-	uint8_t model[64];		/**< WSC model name */
+	char name[65];                  /**< friendly device name */
+	char manufacturer[65];          /**< manufacturer name */
+	char model[65];                 /**< model name */
 	char *url;			/**< control URL */
 
 	uint32_t num_interface;		/**< number of 1905 interfaces */

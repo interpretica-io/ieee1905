@@ -1514,19 +1514,11 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 	if (self->url) {
 		size_t url_len;
 
-		t = cmdu_reserve_tlv(resp, 256);
+		url_len = strlen(self->url);
+		t = cmdu_reserve_tlv(resp, url_len);
 		if (!t) {
 			cmdu_free(resp);
 			return NULL;
-		}
-
-		url_len = strlen(self->url);
-		if (url_len > 256) {
-			t = cmdu_reserve_tlv(resp, url_len);
-			if (!t) {
-				cmdu_free(resp);
-				return NULL;
-			}
 		}
 		t->type = TLV_TYPE_CONTROL_URL;
 		t->len = url_len;

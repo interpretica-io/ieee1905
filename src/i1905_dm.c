@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
 
@@ -760,17 +761,14 @@ int i1905_dm_neighbor_update_device_ident(struct i1905_device *rdev, struct tlv 
 				(struct tlv_device_identification *)t->data;
 
 
-	memset(rdev->name, 0, 64);
+	memset(rdev->name, 0, sizeof(rdev->name));
 	memcpy(rdev->name, ident->name, 64);
-	rdev->name[63] = '\0';
 
-	memset(rdev->manufacturer, 0, 64);
+	memset(rdev->manufacturer, 0, sizeof(rdev->manufacturer));
 	memcpy(rdev->manufacturer, ident->manufacturer, 64);
-	rdev->manufacturer[63] = '\0';
 
-	memset(rdev->model, 0, 64);
+	memset(rdev->model, 0, sizeof(rdev->model));
 	memcpy(rdev->model, ident->model, 64);
-	rdev->model[63] = '\0';
 
 	return 0;
 }
@@ -1156,7 +1154,14 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 	memset(self, 0, sizeof(*self));
 
 	self->enabled = true;
+	self->url = NULL;
 	memcpy(self->aladdr, cfg->macaddr, 6);
+	strncpy(self->manufacturer, cfg->manufacturer, strlen(cfg->manufacturer));
+	strncpy(self->model, cfg->model_name, strlen(cfg->model_name));
+	strncpy(self->name, cfg->device_name, strlen(cfg->device_name));
+	if (cfg->url)
+		self->url = strdup(cfg->url);
+
 	self->version = I1905_VERSION_DOT_1A;
 	self->regband = I1905_REGISTRAR_NONE;
 	self->num_interface = 0;
@@ -1183,6 +1188,10 @@ int i1905_dm_free(struct i1905_dm *dm)
 	struct i1905_selfdevice *self = &dm->self;
 	struct i1905_device *rdev, *tmp;
 
+	if (self->url) {
+		free(self->url);
+		self->url = NULL;
+	}
 
 	if (self->topology.num_devices == 0)
 		return 0;

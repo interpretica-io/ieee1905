@@ -1882,8 +1882,8 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 	ap->auth_type = WPS_AUTH_WPA2PSK;
 	ap->enc_type = WPS_ENCR_AES;
 	strcpy(ap->manufacturer, "IOPSYS");
-	strcpy(ap->model_name, "generic");
-	strcpy(ap->device_name, "random");
+	strcpy(ap->model_name, "Multi-AP-device");
+	strcpy(ap->device_name, "Multi-AP-device");
 	memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
 	//ap->uuid
 	//ap->model_number

@@ -67,6 +67,12 @@ struct i1905_config {
 	struct list_head iflist;	/* list of i1905_iface_config */
 	struct list_head reglist;	/* list of i1905_apconfig */
 	bool update_config;
+
+	/* following three for device identification tlv */
+	char manufacturer[65];
+	char model_name[65];
+	char device_name[65];
+	char *url;			/**< url to control or webui */
 };
 
 
