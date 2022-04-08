@@ -103,6 +103,7 @@ enum tlv_presence {
 
 struct tlv_policy {
 	uint8_t type;
+	uint16_t len;
 	uint16_t minlen;
 	uint16_t maxlen;
 	enum tlv_presence present;

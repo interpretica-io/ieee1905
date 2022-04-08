@@ -63,8 +63,8 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 				    void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
+		[1] = { .type = TLV_TYPE_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
 	};
 	struct tlv *tv[2][16];
 	uint8_t aladdr_origin[6] = {0};
@@ -75,7 +75,9 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 
 	trace("%s -------------->\n", __func__);
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0] || !tv[1][0]) {
 		err("Error! missing TLV(s) in topology discovery\n");
@@ -131,7 +133,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 				       void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
 	};
 	struct tlv *tv[1][16];
 	uint8_t aladdr_origin[6] = {0};
@@ -141,7 +143,9 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 
 	trace("%s -------------->\n", __func__);
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+	if (ret)
+		return -1;
 
 	if (tv[0][0])
 		memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
@@ -231,7 +235,9 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 6);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 6);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0]) {
 		fprintf(stderr, "Error! missing TLV DEVICE_INFORMATION_TYPE\n");
@@ -339,7 +345,9 @@ int i1905_handle_link_metric_query(const char *ifname, uint8_t *from,
 	if (rxf->flags == 1)
 		return 0;
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0]) {
 		fprintf(stderr, "%s: Invalid LINK METRIC QUERY!\n", __func__);
@@ -400,7 +408,9 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	if (ret)
+		return -1;
 
 	while (tv[0][num]) {
 		struct tlv_tx_linkmetric *txl =
@@ -450,9 +460,9 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 				      void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_SEARCHED_ROLE, .present = TLV_PRESENT_ONE },
-		[2] = { .type = TLV_TYPE_AUTOCONFIG_FREQ_BAND, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
+		[1] = { .type = TLV_TYPE_SEARCHED_ROLE, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_searched_role) },
+		[2] = { .type = TLV_TYPE_AUTOCONFIG_FREQ_BAND, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_autoconfig_band) },
 	};
 	struct i1905_interface *iface;
 	struct tlv_autoconfig_band *freq;
@@ -470,7 +480,9 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 3);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 3);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
 		return -1;
@@ -543,13 +555,14 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 					void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_SUPPORTED_ROLE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_SUPPORTED_FREQ_BAND, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_SUPPORTED_ROLE, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_supported_role) },
+		[1] = { .type = TLV_TYPE_SUPPORTED_FREQ_BAND, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_supported_band) },
 	};
 	struct tlv_supported_band *freq;
 	struct i1905_interface *iface;
 	struct i1905_selfdevice *self;
 	struct i1905_interface *ifs;
+	struct i1905_device *rdev;
 	struct tlv *tv[2][16];
 	int ret;
 
@@ -564,21 +577,23 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 	self = (struct i1905_selfdevice *)iface->device;
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0] || !tv[1][0])
 		return -1;
 
-
-	if (tv[0][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
-		dbg("%s: Discard ap-autoconfig response for role != registrar\n",
+	freq = (struct tlv_supported_band *)tv[1][0]->data;
+	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+		dbg("%s: Discard ap-autoconfig response for invalid WiFi band\n",
 		    __func__);
 		return -1;
 	}
 
-	freq = (struct tlv_supported_band *)tv[1][0]->data;
-	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		dbg("%s: Discard ap-autoconfig response for invalid WiFi band\n",
+
+	if (tv[0][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
+		dbg("%s: Discard ap-autoconfig response for role != registrar\n",
 		    __func__);
 		return -1;
 	}
@@ -593,6 +608,11 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		//TODO: ubus notify discovered registrar
 		fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
 			freq->band);
+	}
+
+	rdev = i1905_dm_neighbor_lookup_any(self, from);
+	if (rdev) {
+		rdev->regband |= BIT(freq->band);
 	}
 
 	/* return from here if apconfig is not requested */
@@ -643,9 +663,9 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 				     void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_SUPPORTED_ROLE, .present = TLV_PRESENT_ONE },
-		[2] = { .type = TLV_TYPE_SUPPORTED_FREQ_BAND, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
+		[1] = { .type = TLV_TYPE_SUPPORTED_ROLE, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_supported_role) },
+		[2] = { .type = TLV_TYPE_SUPPORTED_FREQ_BAND, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_supported_band) },
 	};
 	struct tlv_supported_band *freq;
 	uint8_t aladdr_origin[6] = {0};
@@ -666,7 +686,9 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 	}
 	self = (struct i1905_selfdevice *)iface->device;
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 3);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 3);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
 		return -1;
@@ -857,7 +879,9 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 1);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0])
 		return -1;
@@ -906,7 +930,7 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 				  void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
 		[1] = { .type = TLV_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION, .present = TLV_PRESENT_ONE },
 	};
 	struct tlv *tv[2][16];
@@ -919,7 +943,9 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 	int i;
 
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0] || !tv[1][0])
 		return -1;
@@ -991,17 +1017,20 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 				       void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
+		[1] = { .type = TLV_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_pbc_join_notification) },
 	};
 	struct tlv *tv[2][16];
 	uint8_t aladdr_origin[6] = {0};
 	struct tlv_pbc_join_notification *join;
+	int ret;
 	//struct i1905_selfdevice *self;
 	//struct i1905_interface *ifs;
 
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 2);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0] || !tv[1][0])
 		return -1;
@@ -1055,9 +1084,9 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 				      void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_1905_PROFILE_VERSION, .present = TLV_PRESENT_ONE },
-		[2] = { .type = TLV_TYPE_DEVICE_IDENTIFICATION, .present = TLV_PRESENT_ONE },
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
+		[1] = { .type = TLV_TYPE_1905_PROFILE_VERSION, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_1905_profile) },
+		[2] = { .type = TLV_TYPE_DEVICE_IDENTIFICATION, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_device_identification) },
 		[3] = { .type = TLV_TYPE_CONTROL_URL, .present = TLV_PRESENT_ONE },
 		[4] = { .type = TLV_TYPE_IPV4, .present = TLV_PRESENT_ONE},
 		[5] = { .type = TLV_TYPE_IPV6, .present = TLV_PRESENT_ONE},
@@ -1071,7 +1100,9 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 
 	trace("%s -------------->\n", __func__);
 
-	cmdu_parse_tlvs(rxf, tv, a_policy, 6);
+	ret = cmdu_parse_tlvs(rxf, tv, a_policy, 6);
+	if (ret)
+		return -1;
 
 	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
 		return -1;
