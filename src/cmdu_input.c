@@ -562,7 +562,6 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 	struct i1905_selfdevice *self;
 	struct i1905_interface *ifs;
-	struct i1905_device *rdev;
 	struct tlv *tv[2][16];
 	int ret;
 
@@ -608,11 +607,6 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		//TODO: ubus notify discovered registrar
 		fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
 			freq->band);
-	}
-
-	rdev = i1905_dm_neighbor_lookup_any(self, from);
-	if (rdev) {
-		rdev->regband |= BIT(freq->band);
 	}
 
 	/* return from here if apconfig is not requested */
