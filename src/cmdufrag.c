@@ -541,7 +541,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	fprintf(stderr, "frags sum = %d\n", fidsum);
 	if (fid * (fid + 1) != 2 * fidsum) {
 		fprintf(stderr, "Defrag Failure!\n");
-		//TODO: cmdu_free(cmdu);
+		cmdu_free(cmdu);
 		return NULL;
 	}
 
