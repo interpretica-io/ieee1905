@@ -31,7 +31,7 @@ exec_cmd cp -a easy.h event.h utils.h if_utils.h debug.h hlist.h /usr/include/ea
 cd ../libwifi
 exec_cmd make PLATFORM="TEST"
 exec_cmd cp wifi.h /usr/include/
-exec_md cp -a libwifi-6*.so* /usr/lib
+exec_cmd cp -a libwifi-6*.so* /usr/lib
 
 # wifimngr
 cd /opt/dev
