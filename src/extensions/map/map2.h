@@ -814,9 +814,9 @@ struct tlv_cac_cap {
 				uint8_t classid;
 				uint8_t num_channel;
 				uint8_t channel[];
-			} opclass[];
-		} cac[];
-	} radio[];
+			} __attribute__((packed)) opclass[];
+		} __attribute__((packed)) cac[];
+	} __attribute__((packed)) radio[];
 } __attribute__((packed));
 
 
