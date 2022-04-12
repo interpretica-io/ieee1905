@@ -431,7 +431,7 @@ static void i1905_free_interface(struct i1905_private *priv,
 		free(iface->ipaddrs);
 
 	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
-	//list_flush(&iface->non1905_nbrlist, struct i1905_net_non1905_neighbor, list); //FIXME
+	list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
 
 	//i1905_free_interface_neighbors
 	//i1905_free_interface_links
