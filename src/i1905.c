@@ -521,6 +521,11 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 	sa.sll_halen = ETH_ALEN;
 	memcpy(sa.sll_addr, dst, 6);
 
+	if (frm->len < ETH_ZLEN) {
+		memset(frm->head + frm->len, 0, ETH_ZLEN - frm->len);
+		frm->len = ETH_ZLEN;
+	}
+
 	bufprintf(frm->head, frm->len, "i1905_send_cmdu");
 
 	ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
