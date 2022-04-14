@@ -665,7 +665,8 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 				continue;
 
 			if (tv[i][0]) {
-				if (policy[i].present == TLV_PRESENT_ONE)
+				if (policy[i].present == TLV_PRESENT_ONE ||
+				    policy[i].present == TLV_PRESENT_OPTIONAL_ONE)
 					return -1;
 			}
 
@@ -685,7 +686,8 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 
 	/* strictly check against tlv policies */
 	for (i = 0; i < policy_len; i++) {
-		if (policy[i].present == TLV_PRESENT_ONE && !tv[i][0])
+		if ((policy[i].present == TLV_PRESENT_ONE ||
+		    policy[i].present == TLV_PRESENT_MORE) && !tv[i][0])
 			return -1;
 	}
 
