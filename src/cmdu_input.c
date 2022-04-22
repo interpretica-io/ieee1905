@@ -213,11 +213,11 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 {
 	struct tlv_policy a_policy[] = {
 		[0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE, .present = TLV_PRESENT_ONE },
-		[1] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES, .present = TLV_PRESENT_MORE },
-		[2] = { .type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_MORE },
-		[3] = { .type = TLV_TYPE_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_MORE },
-		[4] = { .type = TLV_TYPE_POWER_OFF_INTERFACE, .present = TLV_PRESENT_MORE},
-		[5] = { .type = TLV_TYPE_L2_NEIGHBOR_DEVICE, .present = TLV_PRESENT_MORE },
+		[1] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[2] = { .type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[3] = { .type = TLV_TYPE_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[4] = { .type = TLV_TYPE_POWER_OFF_INTERFACE, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[5] = { .type = TLV_TYPE_L2_NEIGHBOR_DEVICE, .present = TLV_PRESENT_OPTIONAL_MORE },
 	};
 	struct tlv *tv[6][16];
 	struct tlv_device_info *devinfo;
@@ -391,8 +391,8 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 				      void *cookie)
 {
 	struct tlv_policy a_policy[] = {
-		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_MORE},
-		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_MORE},
+		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_OPTIONAL_MORE },
 	};
 	struct i1905_interface *iface;
 	struct tlv *tv[2][16];
@@ -1081,9 +1081,9 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE, .len = 6 },
 		[1] = { .type = TLV_TYPE_1905_PROFILE_VERSION, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_1905_profile) },
 		[2] = { .type = TLV_TYPE_DEVICE_IDENTIFICATION, .present = TLV_PRESENT_ONE, .len = sizeof(struct tlv_device_identification) },
-		[3] = { .type = TLV_TYPE_CONTROL_URL, .present = TLV_PRESENT_ONE },
-		[4] = { .type = TLV_TYPE_IPV4, .present = TLV_PRESENT_ONE},
-		[5] = { .type = TLV_TYPE_IPV6, .present = TLV_PRESENT_ONE},
+		[3] = { .type = TLV_TYPE_CONTROL_URL, .present = TLV_PRESENT_OPTIONAL_ONE },
+		[4] = { .type = TLV_TYPE_IPV4, .present = TLV_PRESENT_OPTIONAL_ONE },
+		[5] = { .type = TLV_TYPE_IPV6, .present = TLV_PRESENT_OPTIONAL_ONE },
 	};
 	struct tlv *tv[6][16];
 	uint8_t aladdr_origin[6] = {0};
