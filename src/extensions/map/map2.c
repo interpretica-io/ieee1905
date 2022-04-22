@@ -33,6 +33,7 @@
 
 #include "map2.h"
 #include "map2_i.h"
+#include "map_module.h"
 
 #ifndef BIT
 #define BIT(n)	(1U << (n))
@@ -207,7 +208,7 @@ int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 	type = cmdu_get_type(frm);
 
 	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s (0x%04x)\n", __func__,
-		cmdu_type2str(type), type);
+		map_cmdu_type2str(type), type);
 
 	ret = !p->fuzz_cmdus ? map_notify_clients(p, frm) : map_notify_clients_fuzzed_cmdu(p, frm);
 	UNUSED(ret);
