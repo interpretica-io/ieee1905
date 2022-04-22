@@ -541,12 +541,14 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 			int i;
 
 			tt = blobmsg_open_table(bb, "");
+			aaaa = blobmsg_open_array(bb, "tuple");
 			for (i = 0; i < br->num_macs; i++) {
 				char macstr[18] = {0};
 
 				hwaddr_ntoa(&br->macaddrs[i*6], macstr);
-				blobmsg_add_string(bb, "macaddress", macstr); //TODO: array
+				blobmsg_add_string(bb, "", macstr);
 			}
+			blobmsg_close_array(bb, aaaa);
 			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, aaa);
