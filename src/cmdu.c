@@ -588,7 +588,7 @@ int cmdu_parse_tlv_single(struct cmdu_buff *c, struct tlv *tv[],
 		if (policy->type != t->type)
 			continue;
 
-		if (policy[i].len && tlv_length(t) != policy[i].len)
+		if (policy->len && tlv_length(t) != policy->len)
 			return -1;
 
 		if (policy->minlen > 0 && tlv_length(t) < policy->minlen)
