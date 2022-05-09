@@ -167,6 +167,46 @@ static size_t tlv_minsize(struct tlv *t)
 	return 0;
 }
 
+void cmdu_set_type(struct cmdu_buff *c, uint16_t type)
+{
+	if (c && c->cdata)
+		buf_put_be16((uint8_t *)&c->cdata->hdr.type, type);
+}
+
+uint16_t cmdu_get_type(struct cmdu_buff *c)
+{
+	return (c && c->cdata) ?
+		buf_get_be16((uint8_t *)&c->cdata->hdr.type) : 0xffff;
+}
+
+void cmdu_set_mid(struct cmdu_buff *c, uint16_t mid)
+{
+	if (c && c->cdata)
+		buf_put_be16((uint8_t *)&c->cdata->hdr.mid, mid);
+}
+
+uint16_t cmdu_get_mid(struct cmdu_buff *c)
+{
+	return (c && c->cdata) ?
+		buf_get_be16((uint8_t *)&c->cdata->hdr.mid) : 0xffff;
+}
+
+void cmdu_set_fid(struct cmdu_buff *c, uint8_t fid)
+{
+	if (c && c->cdata)
+		c->cdata->hdr.fid = fid;
+}
+
+uint8_t cmdu_get_fid(struct cmdu_buff *c)
+{
+	return (c && c->cdata) ? c->cdata->hdr.fid : 0xff;
+}
+
+uint8_t *cmdu_get_origin(struct cmdu_buff *c)
+{
+	return c ? c->origin : NULL;
+}
+
 int is_cmdu_type_valid(uint16_t type)
 {
 	return type <= CMDU_TYPE_MAX;

@@ -209,45 +209,13 @@ struct cmdu_buff *cmdu_realloc(struct cmdu_buff *c, size_t size);
 /** Free CMDU allocated through cmdu_alloc*() functions */
 void cmdu_free(struct cmdu_buff *c);
 
-static inline void cmdu_set_type(struct cmdu_buff *c, uint16_t type)
-{
-	if (c && c->cdata)
-		buf_put_be16((uint8_t *)&c->cdata->hdr.type, type);
-}
-
-static inline uint16_t cmdu_get_type(struct cmdu_buff *c)
-{
-	return (c && c->cdata) ?
-		buf_get_be16((uint8_t *)&c->cdata->hdr.type) : 0xffff;
-}
-
-static inline void cmdu_set_mid(struct cmdu_buff *c, uint16_t mid)
-{
-	if (c && c->cdata)
-		buf_put_be16((uint8_t *)&c->cdata->hdr.mid, mid);
-}
-
-static inline uint16_t cmdu_get_mid(struct cmdu_buff *c)
-{
-	return (c && c->cdata) ?
-		buf_get_be16((uint8_t *)&c->cdata->hdr.mid) : 0xffff;
-}
-
-static inline void cmdu_set_fid(struct cmdu_buff *c, uint8_t fid)
-{
-	if (c && c->cdata)
-		c->cdata->hdr.fid = fid;
-}
-
-static inline uint8_t cmdu_get_fid(struct cmdu_buff *c)
-{
-	return (c && c->cdata) ? c->cdata->hdr.fid : 0xff;
-}
-
-static inline uint8_t *cmdu_get_origin(struct cmdu_buff *c)
-{
-	return c ? c->origin : NULL;
-}
+void cmdu_set_type(struct cmdu_buff *c, uint16_t type);
+uint16_t cmdu_get_type(struct cmdu_buff *c);
+void cmdu_set_mid(struct cmdu_buff *c, uint16_t mid);
+uint16_t cmdu_get_mid(struct cmdu_buff *c);
+void cmdu_set_fid(struct cmdu_buff *c, uint8_t fid);
+uint8_t cmdu_get_fid(struct cmdu_buff *c);
+uint8_t *cmdu_get_origin(struct cmdu_buff *c);
 
 /** Full size of a CMDU frame including the CMDU header */
 int cmdu_size(struct cmdu_buff *c);
