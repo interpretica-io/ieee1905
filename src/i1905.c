@@ -2132,7 +2132,7 @@ void i1905_run(void *handle)
 
 int i1905_exit(void *handle)
 {
-	struct i1905_private *priv = (struct i1905_private *)priv;
+	struct i1905_private *priv = (struct i1905_private *)handle;
 
 	if (!priv)
 		return 0;
