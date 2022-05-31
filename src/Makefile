@@ -3,6 +3,13 @@ CFLAGS+=-I. -D_GNU_SOURCE
 CFLAGS+= -ggdb3 -Wall -Werror
 CFLAGS += -I/usr/include/libnl3
 
+header-files=cmdu.h cmdu_ackq.h 1905_tlvs.h i1905_wsc.h bufutil.h \
+	timer_impl.h i1905_extension.h
+
+lib-files=libmidgen.so libieee1905.so
+bin-files=ieee1905d
+
+
 OBJS =  cmdu_input.o  \
 	cmdu_output.o \
 	config.o \
@@ -52,7 +59,7 @@ extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
 
 
 
-.PHONY: all clean tests docs
+.PHONY: all clean tests docs install
 
 all: libmidgen.so libieee1905.so ieee1905d extmods tests
 
@@ -84,6 +91,10 @@ docs:
 	cp docs/latex/refman.pdf docs/ieee1905.pdf
 
 
+-include Makefile.inc
+
+install: install-headers install-libs install-bins
+	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i install; done
 
 clean:
 	rm -f *.o *.so $(EXECS)
