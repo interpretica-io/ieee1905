@@ -80,6 +80,9 @@ static void i1905_load_extensions(struct i1905_private *p)
 	struct i1905_extension_config *e;
 
 
+	if (!p->cfg.extensions)
+		return;
+
 	list_for_each_entry(e, &p->cfg.extlist, list) {
 		struct i1905_extmodule *mod = NULL;
 
