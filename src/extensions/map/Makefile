@@ -28,6 +28,7 @@ header-files = map2.h map_module.h
 
 install:
 	$(INSTALL_DIR) $(IEEE1905_PLUGINS_DIR)
+	$(INSTALL_DIR) $(DESTDIR)/$(INCDIR)
 	$(CP) $(MAP_PLUGIN) $(IEEE1905_PLUGINS_DIR)
 	$(CP) libmaputil.so $(DESTDIR)/$(LIBDIR)
 	$(INSTALL_DATA) $(header-files) $(DESTDIR)/$(INCDIR)
