@@ -111,9 +111,10 @@
 #define IEEE80211_FREQUENCY_BAND_2_4_GHZ           (0x00)
 #define IEEE80211_FREQUENCY_BAND_5_GHZ             (0x01)
 #define IEEE80211_FREQUENCY_BAND_60_GHZ            (0x02)
+#define IEEE80211_FREQUENCY_BAND_6_GHZ             (0x04)
 #define IEEE80211_FREQUENCY_BAND_UNKNOWN           (0xff)
 
-#define IEEE80211_FREQUENCY_BAND_NUM                3
+#define IEEE80211_FREQUENCY_BAND_NUM                4
 
 /* IEEE80211 roles */
 #define IEEE80211_ROLE_REGISTRAR                   (0x00)
