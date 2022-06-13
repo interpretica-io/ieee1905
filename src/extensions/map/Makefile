@@ -25,6 +25,9 @@ $(MAP_PLUGIN): $(OBJS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -shared -Wl,-soname,$@ -o $@ $^ -lmaputil
 
 header-files = map2.h map_module.h
+ifneq (,$(findstring DYNAMIC_CNTLR_SYNC_CONFIG,$(CFLAGS)))
+header-files += cntlrsync.h
+endif
 
 install:
 	$(INSTALL_DIR) $(IEEE1905_PLUGINS_DIR)
