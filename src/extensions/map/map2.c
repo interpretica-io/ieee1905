@@ -98,7 +98,7 @@ void fuzz_cmdu_internal(void *priv, struct cmdu_buff *frm)
 {
 	//struct map_private *p = (struct map_private *)priv;
 	struct tlv *t;
-	int len;
+	int len = frm->datalen;
 	int mutation = cmdu_get_mid(frm) % 5;
 
 

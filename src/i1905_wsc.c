@@ -123,7 +123,7 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size)
 {
 	uint8_t *p = m;
 
-	while (abs(p - m) < m_size) {
+	while (labs(p - m) < m_size) {
 		uint16_t attr_type;
 		uint16_t attr_len;
 		uint8_t msg_type;
@@ -257,12 +257,12 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 		free(wsc->key);
 
 	wsc->last_msg = buf;
-	wsc->last_msglen = abs(p - buf);
+	wsc->last_msglen = labs(p - buf);
 	wsc->key = private_key;
 #endif
 
 	*m1 = buf;
-	*m1_size = abs(p - buf);
+	*m1_size = labs(p - buf);
 	*key = private_key;
 
 	free(pub);
@@ -320,7 +320,7 @@ int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 	p = msg;
 	msg_end = msg + msglen;
 
-	while (abs(p - msg) < msglen - 4) {
+	while (labs(p - msg) < msglen - 4) {
 		uint16_t attr_type;
 		uint16_t attr_len;
 
@@ -396,7 +396,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	}
 
 	p = m1;
-	while (abs(p - m1) < m1_size) {
+	while (labs(p - m1) < m1_size) {
 		uint16_t attr_type;
 		uint16_t attr_len;
 
@@ -656,7 +656,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 
 		/* compute HMAC of the settings buffer using "authkey" */
 		addr[0] = plain;
-		len[0] = abs(r - plain);
+		len[0] = labs(r - plain);
 		ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
 		if (ret) {
 			free(buffer);
@@ -673,7 +673,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		 * AES_BLOCK_SIZE. Each padded byte must have their value equal
 		 * to the number of padded bytes (PKCS#5 v2.0 pad).
 		 */
-		num_pad_bytes = AES_BLOCK_SIZE - (abs(r - plain) % AES_BLOCK_SIZE);
+		num_pad_bytes = AES_BLOCK_SIZE - (labs(r - plain) % AES_BLOCK_SIZE);
 		for (i = 0; i < num_pad_bytes; i++) {
 			bufptr_put_u8(r, num_pad_bytes);
 		}
@@ -682,7 +682,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		/* Add "ATTR_ENCR_SETTINGS" attribute to the M2 buffer,
 		 * followed by the IV and the settings data to encrypt.
 		 */
-		uint32_t setting_len = abs(r - plain);
+		uint32_t setting_len = labs(r - plain);
 
 		bufptr_put_be16(p, ATTR_ENCR_SETTINGS);
 		bufptr_put_be16(p, AES_BLOCK_SIZE + setting_len);
@@ -723,7 +723,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		addr[0] = m1;
 		addr[1] = buffer;
 		len[0] = m1_size;
-		len[1] = abs(p - buffer);
+		len[1] = labs(p - buffer);
 
 		ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 2, addr, len, hash);
 		if (ret) {
@@ -735,7 +735,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	}
 
 	*m2 = buffer;
-	*m2_size = abs(p - buffer);
+	*m2_size = labs(p - buffer);
 
 out:
 	free(local_privkey);
@@ -828,7 +828,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	p = m2;
 	m2_end = m2 + m2_size;
 
-	while (abs(p - m2) < m2_size - 4) {
+	while (labs(p - m2) < m2_size - 4) {
 		uint16_t attr_type;
 		uint16_t attr_len;
 
@@ -1067,7 +1067,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 		p = plain;
 
 		plain_end = plain + plain_len;
-		while ((uint32_t)(abs(p - plain)) < plain_len - 4) {
+		while ((uint32_t)(labs(p - plain)) < plain_len - 4) {
 			uint16_t attr_type;
 			uint16_t attr_len;
 
@@ -1126,7 +1126,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 
 					end_of_hmac = p - 4;
 					addr[0] = plain;
-					len[0] = abs(end_of_hmac - plain);
+					len[0] = labs(end_of_hmac - plain);
 
 					ret = PLATFORM_HMAC_SHA256(authkey, WPS_AUTHKEY_LEN, 1, addr, len, hash);
 					if (ret)

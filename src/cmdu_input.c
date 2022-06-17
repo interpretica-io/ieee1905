@@ -1225,14 +1225,14 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	src = cmdu_get_origin(rxf);
 
 	/* update with origin's aladdr if available */
-	if (rxf->dev_ifname) {
+	if (rxf->dev_ifname[0] != '\0') {
 		struct i1905_neighbor_interface *peer = NULL;
 		struct i1905_interface *iface = NULL;
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
 			peer = i1905_dm_peer_lookup(iface, src);
-			if (peer && peer->aladdr)
+			if (peer)
 				memcpy(rxf->aladdr, peer->aladdr, 6);
 		}
 	}
