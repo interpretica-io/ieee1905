@@ -3,6 +3,14 @@ CFLAGS+=-I. -D_GNU_SOURCE
 CFLAGS+= -ggdb3 -Wall -Werror
 CFLAGS += -I/usr/include/libnl3
 
+ifeq ($(CC),clang)
+	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
+ifdef FUZZ_TEST
+	CFLAGS += -fsanitize=fuzzer -DFUZZ_TEST
+	LDFLAGS += -fsanitize=fuzzer
+endif
+endif
+
 header-files=cmdu.h cmdu_ackq.h 1905_tlvs.h i1905_wsc.h bufutil.h \
 	timer_impl.h i1905_extension.h
 
@@ -21,7 +29,6 @@ OBJS =  cmdu_input.o  \
 	i1905_extension.o \
 	i1905_ubus.o \
 	i1905_netlink.o \
-	main.o \
 	debug.o \
 	util.o \
 	cmduqueue.o \
@@ -31,6 +38,12 @@ OBJS =  cmdu_input.o  \
 
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
 OBJS += i1905_wifi.o
+endif
+
+ifdef FUZZ_TEST
+OBJS += test_rxcmdu.o fuzz_main.o
+else
+OBJS += main.o
 endif
 
 LIBOBJS = cmdu.o \
