@@ -290,15 +290,15 @@ static struct cmdu_frag_rx *cmdu_create_rxfrag(struct cmdu_buff *cmdu,
 	timeradd_msecs(&tsp, frag->ageing_time, &frag->ageing_tmo);
 	frag->ageing_tmo.tv_usec = (frag->ageing_tmo.tv_usec / 1000) * 1000;
 	fprintf(stderr,
-		"CREATE frag: type = 0x%04x  mid = %hu (%d) datalen = %d  origin = " MACFMT " timeout = { %u (%lu:%lu) }\n",
+		"CREATE frag: type = 0x%04x  mid = %hu (%d) datalen = %d  origin = " MACFMT " timeout = { %u (%jd:%jd) }\n",
 		cmdu_get_type(cmdu),
 		cmdu_get_mid(cmdu),
 		cmdu_get_fid(cmdu),
 		frag->tlen,
 		MAC2STR(cmdu_get_origin(cmdu)),
 		frag->ageing_time,
-		frag->ageing_tmo.tv_sec,
-		frag->ageing_tmo.tv_usec / 1000);
+		(intmax_t) frag->ageing_tmo.tv_sec,
+		(intmax_t) frag->ageing_tmo.tv_usec / 1000);
 
 	return frag;
 }
@@ -429,8 +429,8 @@ static void cmdu_fragqueue_ageing_timer_run(atimer_t *t)
 
 	gettimeofday(&nu, NULL);
 
-	fprintf(stderr, "\n Timer now = %lu.%lu   cnt = %d\n",
-		nu.tv_sec, nu.tv_usec, st->pending_cnt);
+	fprintf(stderr, "\n Timer now = %jd.%jd   cnt = %d\n",
+		(intmax_t) nu.tv_sec, (intmax_t) nu.tv_usec, st->pending_cnt);
 
 	for (i = 0; i < NUM_FRAGMENTS; i++) {
 		if (hlist_empty(&st->table[i]))
