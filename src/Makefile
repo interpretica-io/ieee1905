@@ -5,10 +5,6 @@ CFLAGS += -I/usr/include/libnl3
 
 ifeq ($(CC),clang)
 	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
-ifdef FUZZ_TEST
-	CFLAGS += -fsanitize=fuzzer -DFUZZ_TEST
-	LDFLAGS += -fsanitize=fuzzer
-endif
 endif
 
 header-files=cmdu.h cmdu_ackq.h 1905_tlvs.h i1905_wsc.h bufutil.h \
@@ -34,16 +30,11 @@ OBJS =  cmdu_input.o  \
 	cmduqueue.o \
 	cmdufrag.o \
 	neigh.o \
-	worker.o
+	worker.o \
+	main.o
 
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
 OBJS += i1905_wifi.o
-endif
-
-ifdef FUZZ_TEST
-OBJS += test_rxcmdu.o fuzz_main.o
-else
-OBJS += main.o
 endif
 
 LIBOBJS = cmdu.o \
@@ -69,10 +60,10 @@ extmod_subdirs ?= $(wildcard extensions/*)
 extmod_sofile = $(wildcard $(d)/*.so)
 extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
 #LIBS += -rdynamic -ldl
+fuzztest_subdirs ?= $(dir $(wildcard tests/fuzz/*/))
 
 
-
-.PHONY: all clean tests docs install
+.PHONY: all clean docs install tests
 
 all: libmidgen.so libieee1905.so ieee1905d extmods tests
 
@@ -94,8 +85,11 @@ extmods:
 	@echo "$(extmod_subdirs)"
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
 
-tests:
-	$(MAKE) -C tests all
+tests: fuzz
+	#$(MAKE) -C tests all
+
+fuzz:
+	for i in $(fuzztest_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
 
 
 docs:
@@ -112,5 +106,6 @@ install: install-headers install-libs install-bins
 clean:
 	rm -f *.o *.so $(EXECS)
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done
-	$(MAKE) -C tests clean
+	#$(MAKE) -C tests clean
+	for i in $(fuzztest_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done
 
