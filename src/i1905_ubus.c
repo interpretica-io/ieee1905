@@ -1126,19 +1126,42 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
+	if (tb[CMDU_RX_DATA]) {
+		int data_strlen = 0;
+
+		data_strlen = blobmsg_data_len(tb[CMDU_RX_DATA]);
+		data_len = (data_strlen - 1) / 2;
+		data_str = calloc(1, data_strlen * sizeof(char));
+		if (!data_str) {
+			err("%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		data = calloc(1, data_len * sizeof(uint8_t));
+		if (!data) {
+			free (data_str);
+			err("%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		strncpy(data_str, blobmsg_data(tb[CMDU_RX_DATA]), data_strlen);
+		strtob(data_str, data_len, data);
+		free(data_str);
+	}
 
 	/* start building the cmdu */
-	rxf = cmdu_alloc_default();
+	rxf = cmdu_alloc_frame(data_len);
 	if (!rxf) {
 		err("%s: -ENOMEM\n", __func__);
+		if (data_len)
+			free(data);
+
 		return UBUS_STATUS_UNKNOWN_ERROR;
 	}
 
 	memcpy(rxf->dev_macaddr, iface->macaddr, 6);
 	strncpy(rxf->dev_ifname, ifname, 15);
 	memcpy(rxf->origin, src, 6);
-	rxf->cdata = (struct cmdu_linear *)(rxf->head + 14);
-	rxf->data = (uint8_t *)(rxf->cdata + 1);
 	CMDU_SET_LAST_FRAGMENT(rxf->cdata);
 
 	if (tb[CMDU_RX_TYPE]) {
@@ -1153,36 +1176,13 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 		cmdu_set_mid(rxf, mid);
 	}
 
-	if (tb[CMDU_RX_DATA]) {
-		int data_strlen = 0;
-
-		data_strlen = blobmsg_data_len(tb[CMDU_RX_DATA]);
-		data_len = (data_strlen - 1) / 2;
-		data_str = calloc(1, data_strlen * sizeof(char));
-		if (!data_str) {
-			ret = -1;
-			goto out;
-		}
-
-		data = calloc(1, data_len * sizeof(uint8_t));
-		if (!data) {
-			free (data_str);
-			ret = -1;
-			goto out;
-		}
-
-		strncpy(data_str, blobmsg_data(tb[CMDU_RX_DATA]), data_strlen);
-		strtob(data_str, data_len, data);
-		memcpy(rxf->data, data, data_len);
-		free(data_str);
+	if (data_len) {
+		//memcpy(rxf->data, data, data_len);
+		cmdu_put(rxf, data, data_len);
 		free(data);
 	}
 
-	rxf->datalen = data_len;
-	rxf->tail = rxf->data + rxf->datalen;
-
-	i1905_process_cmdu(p, rxf);
-out:
+	ret = i1905_process_cmdu(p, rxf);
 	cmdu_free(rxf);
 	return ret;
 }
