@@ -50,8 +50,9 @@
 
 #include "1905_tlvs.h"
 
-#define I1905_IFLINK_AGEOUT	65000	/* msecs */
-#define I1905_NEIGHBOR_AGEOUT	70000	/* msecs */
+#define I1905_IFLINK_AGEOUT                     65000	/* msecs */
+#define I1905_NEIGHBOR_AGEOUT                   70000	/* msecs */
+#define I1905_IMMEDIATE_NEIGHBOR_AGEOUT         65000	/* msecs */
 
 
 
@@ -338,6 +339,14 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 	i1905_dm_neighbor_free(rdev);
 }
 
+static void i1905_dm_immediate_neighbor_agetimer_cb(atimer_t *t)
+{
+	struct i1905_device *rdev = container_of(t, struct i1905_device, immediate_nbr_agetimer);
+
+	dbg("invalidate immediate neighbor " MACFMT "\n", MAC2STR(rdev->aladdr));
+	rdev->is_immediate_neighbor = 0;
+}
+
 struct i1905_device *i1905_dm_neighbor_create(void)
 {
 	struct i1905_device *rdev;
@@ -360,6 +369,7 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 
 	timer_init(&rdev->agetimer, i1905_dm_neighbor_agetimer_cb);
 	timer_set(&rdev->agetimer, I1905_NEIGHBOR_AGEOUT);
+	timer_init(&rdev->immediate_nbr_agetimer, i1905_dm_immediate_neighbor_agetimer_cb);
 
 	return rdev;
 }
@@ -1074,8 +1084,10 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	}
 
 	rdev->tsp = time(NULL);
-	if (cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
+	if (cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY) {
 		rdev->is_immediate_neighbor = 1;
+		timer_set(&rdev->immediate_nbr_agetimer, I1905_IMMEDIATE_NEIGHBOR_AGEOUT);
+	}
 
 	/* send this extra discovery to help neighbors find us quicker */
 	if (newdev) {
@@ -1244,6 +1256,9 @@ int i1905_dm_free(struct i1905_dm *dm)
 	list_for_each_entry_safe(rdev, tmp, &self->topology.devlist, list) {
 		if (timer_pending(&rdev->agetimer))
 			timer_del(&rdev->agetimer);
+
+		if (timer_pending(&rdev->immediate_nbr_agetimer))
+			timer_del(&rdev->immediate_nbr_agetimer);
 
 		list_del(&rdev->list);
 		i1905_dm_neighbor_free(rdev);

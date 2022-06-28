@@ -343,6 +343,7 @@ struct i1905_selfdevice;
 struct i1905_device {
 	time_t tsp;
 	atimer_t agetimer;
+	atimer_t immediate_nbr_agetimer;
 	int is_immediate_neighbor;	/**< whether this 1905 device is our immediate neighbor */
 	//bool changed;			/* flag topo change notification */
 	bool enabled;
