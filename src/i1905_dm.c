@@ -540,6 +540,39 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 	return 0;
 }
 
+int i1905_is_tlv_device_bridge_caps_valid(struct tlv *t)
+{
+	struct tlv_device_bridge_caps *brcaps = (struct tlv_device_bridge_caps *)t->data;
+	int remlen = (int)tlv_length(t) - sizeof(struct tlv_device_bridge_caps);
+	struct device_bridge_tuple *tuple = NULL;
+	uint8_t *ptr = t->data;
+	int offset = 0;
+	int i;
+
+
+	if (brcaps->num_tuples > 0 && remlen >= sizeof(struct device_bridge_tuple)) {
+		ptr += sizeof(struct tlv_device_bridge_caps);
+		tuple = (struct device_bridge_tuple *)ptr;
+	}
+
+	for (i = 0; i < brcaps->num_tuples; i++) {
+		if (remlen < sizeof(struct device_bridge_tuple))
+			return 0;
+
+		remlen -= sizeof(struct device_bridge_tuple);
+		ptr += offset;
+		tuple = (struct device_bridge_tuple *)ptr;
+		if (remlen < tuple->num_macaddrs * sizeof(struct device_bridge_tuple_macaddr))
+			return 0;
+
+		remlen -= tuple->num_macaddrs * sizeof(struct device_bridge_tuple_macaddr);
+		offset = sizeof(tuple->num_macaddrs) +
+			tuple->num_macaddrs * sizeof(struct device_bridge_tuple_macaddr);
+	}
+
+	return remlen ? 0 : 1;
+}
+
 int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 {
 	struct tlv_device_bridge_caps *brcaps =
@@ -547,7 +580,10 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 	//struct i1905_bridge_tuple *bp, *tmp;
 	int i;
 
-
+	if (!i1905_is_tlv_device_bridge_caps_valid(t)) {
+		dbg("Invalid tlv_bridge_caps; discard CMDU\n");
+		return -1;
+	}
 
 	/* replace old brlist with this one.
 	 * tuple->macaddrs freed automatically because it is contiguous.
@@ -625,7 +661,7 @@ int i1905_is_tlv_device_info_valid(struct tlv *t)
 		offset = sizeof(struct local_interface);
 	}
 
-	return 1;
+	return remlen ? 0 : 1;
 }
 
 int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
