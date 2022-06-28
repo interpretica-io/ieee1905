@@ -65,7 +65,7 @@ fuzztest_subdirs ?= $(dir $(wildcard tests/fuzz/*/))
 
 .PHONY: all clean docs install tests
 
-all: libmidgen.so libieee1905.so ieee1905d extmods tests
+all: libmidgen.so libieee1905.so ieee1905d extmods
 
 %.o: %.c
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
