@@ -332,7 +332,8 @@ static int save_input(const char *file, struct blob_buf *b)
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-	uint16_t cmdutype = size ? data[0] % 0x0e : 3; /* defaults to CMDU_TYPE_TOPOLOGY_RESPONSE */
+	//uint16_t cmdutype = size ? data[0] % 0x0e : 3; /* defaults to CMDU_TYPE_TOPOLOGY_RESPONSE */
+	static uint16_t cmdutype = 0x3;
 	struct ubus_context *ctx = NULL;
 	char fuzz_cmdutype[8] = {0};
 	struct tlv *tv[12][16];
@@ -342,6 +343,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	int num_pol;
 
 
+	cmdutype = (cmdutype + 1) % 0xe;
 	snprintf(fuzz_cmdutype, sizeof(fuzz_cmdutype), "0x%04x", cmdutype);
 	num_pol = policy[cmdutype].num;
 	pol = policy[cmdutype].pol;
@@ -479,6 +481,9 @@ size_t mutate_payload(uint16_t cmdutype, uint8_t *data, size_t size,
 
 	switch (mutation) {
 	case 0:
+		{
+		int res = 0;
+
 		/* only mandatory tlvs included */
 		if (min_pol == 0) {
 			memset(data, 0, 3 * sizeof(uint8_t));
@@ -486,10 +491,18 @@ size_t mutate_payload(uint16_t cmdutype, uint8_t *data, size_t size,
 		}
 
 		available -= min_pol * 3;
-		newsize = min_pol * 3  + random() % (available - min_pol * 3);
+		newsize = min_pol * 3;
+		res = available	- newsize;
+		if (res > 0)
+			newsize += random() % res;
+
 		split_and_write_tlv(data, newsize, min_pol, tlvtypes, seed);
+		}
 		break;
 	case 1:
+		{
+		int res = 0;
+
 		/* all allowed tlvs for this cmdutype are included */
 		if (available < num_pol * 3) {
 			/* XXX: mutation not possible with provided maxsize */
@@ -497,11 +510,16 @@ size_t mutate_payload(uint16_t cmdutype, uint8_t *data, size_t size,
 		}
 
 		available -= num_pol * 3;
-		newsize = num_pol * 3  + random() % (available - num_pol * 3);
+		newsize = num_pol * 3;
+		res = available	- newsize;
+		if (res > 0)
+			newsize += random() % res;
+
 		for (i = 0; i < num_pol; i++)
 			tlvtypes[i] = pol[i].type;
 
 		split_and_write_tlv(data, newsize, num_pol, tlvtypes, seed);
+		}
 		break;
 	}
 
