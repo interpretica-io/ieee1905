@@ -577,22 +577,67 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 	return 0;
 }
 
+int i1905_is_tlv_device_info_valid(struct tlv *t)
+{
+	struct tlv_device_info *devinfo =
+				(struct tlv_device_info *)t->data;
+	struct local_interface *tif = NULL;
+	int remlen = (int)tlv_length(t) - sizeof(struct tlv_device_info);
+	uint8_t *ptr = t->data;
+	int offset = 0;
+	int i;
+
+
+	if (devinfo->num_interface > 0 && remlen >= sizeof(struct local_interface)) {
+		ptr += sizeof(struct tlv_device_info);
+		tif = (struct local_interface *)ptr;
+	}
+
+	for (i = 0; i < devinfo->num_interface; i++) {
+		if (remlen < sizeof(struct local_interface))
+			return 0;
+
+		remlen -= sizeof(struct local_interface);
+		ptr += offset;
+		tif = (struct local_interface *)ptr;
+		if (remlen < tif->sizeof_mediainfo)
+			return 0;
+
+		if (tif->sizeof_mediainfo > 0) {
+			uint16_t tif_media = buf_get_be16((uint8_t *)&tif->mediatype);
+
+			if (tif_media == MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET ||
+			    tif_media == MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET)
+				return 0;
+		}
+
+		remlen -= tif->sizeof_mediainfo;
+		offset = sizeof(struct local_interface);
+	}
+
+	return 1;
+}
+
 int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 {
 	struct tlv_device_info *devinfo =
 				(struct tlv_device_info *)t->data;
-	int i;
-	uint8_t *ptr = t->data;
 	int offset = sizeof(struct tlv_device_info);
+	uint8_t *ptr = t->data;
+	int i;
 
 
-	dbg("%s: Num interfaces found in Topo Response = %d\n",
-	    __func__, devinfo->num_interface);
-	dbg("rdev ALADDR = " MACFMT ", num_interfaces = %d\n",
-	    MAC2STR(rdev->aladdr), rdev->num_interface);
+	dbg("%s: Node " MACFMT " reports %d interfaces in its latest Topology Response\n",
+	    __func__, MAC2STR(rdev->aladdr), devinfo->num_interface);
+	dbg("%s: Node " MACFMT " last reported %d interfaces\n",
+	    __func__, MAC2STR(rdev->aladdr), rdev->num_interface);
+
+	if (!i1905_is_tlv_device_info_valid(t)) {
+		dbg("Invalid tlv_device_info; discard CMDU\n");
+		return -1;
+	}
 
 	i1905_dm_neighbor_invalidate_all_interface(rdev);
-
 
 	for (i = 0; i < devinfo->num_interface; i++) {
 		struct local_interface *tif;
