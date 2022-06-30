@@ -13,12 +13,15 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdarg.h>
+#include <string.h>
 #include <syslog.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <time.h>
+
+#include <easy/easy.h>
 
 #include "util.h"
 #include "debug.h"
@@ -90,7 +93,7 @@ void log_message(int level, const char *fmt, ...)
 {
 	va_list args;
 
-	if (level > verbose)
+	if (level != 0x10 && level > verbose)
 		return;
 
 	if (logfile_isfifo && ffd) {
@@ -125,4 +128,30 @@ void log_message(int level, const char *fmt, ...)
 		vdprintf(ffd, fmt, args);
 
 	va_end(args);
+}
+
+void log_cmdu(uint8_t *buf, size_t buflen, const char *ifname, bool is_rx)
+{
+	const char *fmt = "{\"type\":\"%s\", \"ifname\":\"%s\", \"cmdu\":\"%s\"}";
+	const char *flag = getenv("IEEE1905_LOG_CMDU");
+	size_t len = 256 + 3028;
+	char cmdu[3028] = { 0 };
+
+
+	if (!flag || atoi(flag) == 0)
+		return;
+
+	if (buf && buflen)
+		btostr(buf, buflen, cmdu);
+
+	if (ifname)
+		len += strlen(ifname);
+
+	char jdata[len];
+
+	snprintf(jdata, sizeof(jdata), fmt, is_rx ? "rx" : "tx",
+		 ifname ? ifname : "",
+		 buf ? cmdu : "");
+
+	log_message(0x10, "%s\n", jdata);
 }

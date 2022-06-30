@@ -532,8 +532,6 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		frm->len = ETH_ZLEN;
 	}
 
-	bufprintf(frm->head, frm->len, "i1905_send_cmdu");
-
 	ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
 	if (ret < 0) {
@@ -541,6 +539,8 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		    iface->ifname, iface->ifindex, errno, strerror(errno));
 		return -1;
 	}
+
+	logcmdu(frm->head, frm->len, iface->ifname, 0);
 
 	return 0;
 }
@@ -952,7 +952,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		}
 
 		dbg("%s: Rx 1905 CMDU ifname = %s (len = %d)\n", __func__, iface->ifname, res);
-		//bufprintf(rxf->head, res, "Received 1905 CMDU");
+		logcmdu(rxf->head, res, iface->ifname, 1);
 
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
 			/* vlan tagged */

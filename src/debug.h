@@ -13,6 +13,7 @@
 void start_logging(void *opts);
 void stop_logging(void);
 void log_message(int level, const char *fmt, ...);
+void log_cmdu(uint8_t *buf, size_t len, const char *ifname, bool is_rx);
 
 #define DEBUG_COLOR	1
 
@@ -37,6 +38,8 @@ void log_message(int level, const char *fmt, ...);
 #define loud(fmt, ...)        log_message(5, fmt, ## __VA_ARGS__)
 #define dbg6(fmt, ...)        log_message(6, nocl fmt nocl, ## __VA_ARGS__)
 #define dbg7(fmt, ...)        log_message(7, nocl fmt nocl, ## __VA_ARGS__)
+
+#define logcmdu(b,l,i,t)      log_cmdu(b,l,i,t)
 #else
 
 #define err(...)	log_message(0, __VA_ARGS__)
@@ -48,6 +51,8 @@ void log_message(int level, const char *fmt, ...);
 #define loud(...)	log_message(5, __VA_ARGS__)
 #define dbg6(fmt, ...)  log_message(6, __VA_ARGS__)
 #define dbg7(fmt, ...)  log_message(7, __VA_ARGS__)
+
+#define logcmdu(b,l,i,t)
 #endif /* DEBUG_COLOR */
 
 #endif /* DEBUG_H */
