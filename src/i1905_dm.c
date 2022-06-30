@@ -326,6 +326,9 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 	struct i1905_selfdevice *dev = rdev->dev;
 	int i;
 
+	if (timer_pending(&rdev->immediate_nbr_agetimer))
+		timer_del(&rdev->immediate_nbr_agetimer);
+
 	list_del(&rdev->list);
 	dev->topology.num_devices--;
 

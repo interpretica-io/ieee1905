@@ -453,6 +453,9 @@ static void i1905_free_interface(struct i1905_private *priv,
 			if (timer_pending(&rdev->agetimer))
 				timer_del(&rdev->agetimer);
 
+			if (timer_pending(&rdev->immediate_nbr_agetimer))
+				timer_del(&rdev->immediate_nbr_agetimer);
+
 			list_del(&rdev->list);
 			i1905_dm_neighbor_free(rdev);
 		}
