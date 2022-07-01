@@ -23,6 +23,9 @@
 
 #include "easymesh.h"
 #include "map.h"
+#include "util.h"
+#include "cmdu.h"
+#include "1905_tlvs.h"
 
 #include "map_module.h"
 

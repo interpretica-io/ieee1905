@@ -40,4 +40,6 @@ int map_subscribe(void *bus, void *publisher,
 
 int map_unsubscribe(void *bus, void *subscriber);
 
+int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv);
+
 #endif /* MAP_MODULE_H */
