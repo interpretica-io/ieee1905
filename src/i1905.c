@@ -742,10 +742,14 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 
 	list_for_each_entry(frag, &frm->fraglist, list) {
 		struct cmdu_buff *ffrm = NULL;
+		size_t sz = frag->len + 3;
 
 		bufprintf(frag->data, frag->len, "CMDU Fragment:");
 
-		ffrm = cmdu_alloc_frame(frag->len + 3);  /* 3 for eom */
+		if (sz < ETH_ZLEN)
+			sz = ETH_ZLEN;
+
+		ffrm = cmdu_alloc_frame(sz);
 		if (!ffrm) {
 			err("%s: -ENOMEM\n", __func__);
 			goto out;
@@ -768,8 +772,9 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 				cmdu_free(ffrm);
 				goto out;
 			}
-			cmdu_free(ffrm);
 		}
+
+		cmdu_free(ffrm);
 	}
 
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
