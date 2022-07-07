@@ -271,6 +271,21 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 	return 0;
 }
 
+int wsc_build_vendor_extension_opaque(uint8_t *out, size_t *olen, uint8_t *oui, uint16_t len, uint8_t *buf)
+{
+	if (!out || !oui)
+		return -1;
+
+
+	bufptr_put(out, oui, 3);
+	*olen = 3;
+
+	bufptr_put(out, buf, len);
+	*olen += len;
+
+	return 0;
+}
+
 int wsc_build_vendor_extension(uint8_t *out, size_t *olen, uint8_t *oui, ...)
 {
 	uint8_t attr, alen;
@@ -346,7 +361,7 @@ int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 }
 
 int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
-		 uint8_t *ven, size_t venlen,
+		 struct wsc_vendor_ie *ven_ies, uint8_t num_ven_ies,
 		 uint8_t **m2, uint16_t *m2_size)
 {
 #if 0
@@ -630,28 +645,25 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 #endif
 
 		/* user passed vendor extension buffer starting with oui */
-		if (ven && venlen > 0 && venlen < rlen) {
+		for (i = 0; i < num_ven_ies; i++) {
+			if (ven_ies && num_ven_ies > 0 && ven_ies[i].len < rlen) {
+				uint8_t *ie_buf;
+				uint8_t ie_buflen = 3 + /* oui */
+						    ven_ies[i].len; /* payload */
 
-			/* XXX
-			 * E.g: 'ven' buffer should be prepared as following -
-			 *
-			 * uint8_t oui[] = "\x00\x10\x20";
-			 * uint8_t out[256] = {0};
-			 * size_t olen = 256;
-			 *
-			 * wsc_build_vendor_extension(out, &olen, oui,
-			 *		ATTR_BRIDGE, 6, "br-lan",
-			 *		ATTR_PROTO, 0x6, "static",
-			 *		ATTR_VID, 2, "\x11\x22",
-			 *		ATTR_BK_SSID, 8, "TestSsid",
-			 *		ATTR_BK_KEY, 0xa, "1234567890",
-			 *		-1);
-			 *
-			 * It is important that exact length for the attribute
-			 * values must be passed for any attribute type.
-			 * Otherwise, the above function will segfault.
-			 */
-			wsc_put(&r, &rlen, ATTR_VENDOR_EXTENSION, ven, venlen);
+				ie_buf = calloc(1, ie_buflen);
+				if (!ie_buf)
+					continue;
+
+				memcpy(ie_buf, (uint8_t *) ven_ies[i].oui, 3);
+				memcpy(ie_buf + 3,
+				       (uint8_t *) ven_ies[i].payload,
+				       ven_ies[i].len);
+
+				wsc_put(&r, &rlen, ATTR_VENDOR_EXTENSION,
+					ie_buf, ie_buflen);
+				free(ie_buf);
+			}
 		}
 
 		/* compute HMAC of the settings buffer using "authkey" */

@@ -182,6 +182,12 @@
 #define ATTR_BK_SSID              (0x4A)
 #define ATTR_BK_KEY              (0x4B)
 
+struct wsc_vendor_ie {
+	uint8_t oui[3];
+	uint16_t len;
+	uint8_t *payload;
+};
+
 struct wps_credential {
 	uint8_t ssid[32];
 	size_t ssidlen;
@@ -224,6 +230,9 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size);
 int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr,
 		     uint8_t *out, uint16_t *olen);
 
+int wsc_build_vendor_extension_opaque(uint8_t *out, size_t *olen, uint8_t *oui,
+				      uint16_t len, uint8_t *buf);
+
 /**
  * Prepares WSC vendor extension buffer from any number of {attr,len,value} tuples
  * @param[in|out] out  pointer to output buffer
@@ -243,7 +252,7 @@ int wsc_build_m1(struct wps_credential *in,
 
 
 int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
-		 uint8_t *ext, size_t extlen,
+		 struct wsc_vendor_ie *ven_ies, uint8_t num_ven_ies,
 		 uint8_t **m2, uint16_t *m2_size);
 
 int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
