@@ -271,57 +271,6 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 	return 0;
 }
 
-int wsc_build_vendor_extension_opaque(uint8_t *out, size_t *olen, uint8_t *oui, uint16_t len, uint8_t *buf)
-{
-	if (!out || !oui)
-		return -1;
-
-
-	bufptr_put(out, oui, 3);
-	*olen = 3;
-
-	bufptr_put(out, buf, len);
-	*olen += len;
-
-	return 0;
-}
-
-int wsc_build_vendor_extension(uint8_t *out, size_t *olen, uint8_t *oui, ...)
-{
-	uint8_t attr, alen;
-	va_list args;
-
-
-	if (!out || !oui)
-		return -1;
-
-
-	bufptr_put(out, oui, 3);
-	*olen = 3;
-
-	va_start(args, oui);
-	do {
-		uint8_t *adata = NULL;
-
-		attr = (uint8_t)va_arg(args, int);
-		if (attr == 0xff)
-			break;
-
-		alen = (uint8_t)va_arg(args, int);
-		adata = (uint8_t *)va_arg(args, void *);
-
-		bufptr_put_u8(out, attr);
-		bufptr_put_u8(out, alen);
-		if (alen && adata)
-			bufptr_put(out, adata, alen);
-
-		*olen += 2 + alen;
-	} while(1);
-
-	va_end(args);
-	return 0;
-}
-
 int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 		     uint16_t *olen)
 {
@@ -656,8 +605,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 					continue;
 
 				memcpy(ie_buf, (uint8_t *) ven_ies[i].oui, 3);
-				memcpy(ie_buf + 3,
-				       (uint8_t *) ven_ies[i].payload,
+				memcpy(ie_buf + 3, ven_ies[i].payload,
 				       ven_ies[i].len);
 
 				wsc_put(&r, &rlen, ATTR_VENDOR_EXTENSION,
