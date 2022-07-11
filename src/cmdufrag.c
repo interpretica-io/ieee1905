@@ -24,8 +24,6 @@
 #include "cmdu.h"
 #include "cmdufrag.h"
 
-
-
 static struct cmdu_frag *alloc_frag(struct cmdu_buff *cmdu, size_t len)
 {
 	struct cmdu_frag *frag = NULL;
@@ -182,6 +180,27 @@ out_free:
 	return NULL;
 }
 
+static int getcurrtime(struct timeval *out)
+{
+	struct timespec nowts = { 0 };
+	struct timeval now = { 0 };
+	int ret;
+
+	ret = clock_gettime(CLOCK_MONOTONIC_RAW, &nowts);
+	if (!ret) {
+		now.tv_sec = nowts.tv_sec;
+		now.tv_usec = nowts.tv_nsec / 1000;
+	} else {
+		ret = gettimeofday(&now, NULL);
+	}
+
+	now.tv_usec = (now.tv_usec / 1000) * 1000;
+	out->tv_sec = now.tv_sec;
+	out->tv_usec = now.tv_usec;
+
+	return ret;
+}
+
 static struct cmdu_frag_rx *cmdufrag_lookup(void *rxfq, uint16_t type,
 					    uint16_t mid, uint8_t fid,
 					    uint8_t *origin)
@@ -255,7 +274,7 @@ static struct cmdu_frag_rx *cmdu_create_rxfrag(struct cmdu_buff *cmdu,
 	frag->last = frag;
 	frag->tlen = cmdu->datalen;	//0;
 	frag->numfrags = 1;
-	gettimeofday(&tsp, NULL);
+	getcurrtime(&tsp);
 	frag->ageing_time = timeout;
 	timeradd_msecs(&tsp, frag->ageing_time, &frag->ageing_tmo);
 	frag->ageing_tmo.tv_usec = (frag->ageing_tmo.tv_usec / 1000) * 1000;
@@ -367,11 +386,10 @@ static void cmdu_frag_ageout(struct cmdufrag_queue *st, struct hlist_head *head,
 	struct timeval now = { 0 };
 
 
-	gettimeofday(&now, NULL);
-	now.tv_usec = (now.tv_usec / 1000) * 1000;
+	getcurrtime(&now);
 
 	hlist_for_each_entry_safe(frag, tmp, head, hlist) {
-		if (timercmp(&frag->ageing_tmo, &now, <=)) {
+		if (!timercmp(&frag->ageing_tmo, &now, >)) {
 			st->pending_cnt--;
 			hlist_del(&frag->hlist, head);
 			fprintf(stderr, "Fragments from " MACFMT " aged out.\n",
@@ -397,7 +415,7 @@ static void cmdu_fragqueue_ageing_timer_run(atimer_t *t)
 	struct timeval nu;
 	int i;
 
-	gettimeofday(&nu, NULL);
+	getcurrtime(&nu);
 
 	fprintf(stderr, "\n Timer now = %jd.%jd   cnt = %d\n",
 		(intmax_t) nu.tv_sec, (intmax_t) nu.tv_usec, st->pending_cnt);
@@ -410,12 +428,11 @@ static void cmdu_fragqueue_ageing_timer_run(atimer_t *t)
 	}
 
 	remain_cnt = st->pending_cnt;
-	st->next_tmo.tv_sec = min_next_tmo.tv_sec;
-	st->next_tmo.tv_usec = min_next_tmo.tv_usec;
+	timeradd(&nu, &min_next_tmo, &st->next_tmo);
 
 	if (remain_cnt) {
-		uint32_t tmo_msecs = st->next_tmo.tv_sec * 1000 +
-					st->next_tmo.tv_usec / 1000;
+		uint32_t tmo_msecs =
+			min_next_tmo.tv_sec * 1000 + min_next_tmo.tv_usec / 1000;
 
 		if (tmo_msecs > 0)
 			timer_set(&st->ageing_timer, tmo_msecs);
