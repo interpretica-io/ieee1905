@@ -88,7 +88,8 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 				int t = atoi(op->v.string);
 
 				if ((t == 5 && ap->band == I1905_CONFIG_REGISTRAR_5G) ||
-				    (t == 2 && ap->band == I1905_CONFIG_REGISTRAR_2G)) {
+				    (t == 2 && ap->band == I1905_CONFIG_REGISTRAR_2G) ||
+				    (t == 6 && ap->band == I1905_CONFIG_REGISTRAR_6G)) {
 
 					found = true;
 					break;
@@ -106,7 +107,20 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 	if (!found)
 		uci_add_section(ctx, pkg, section_type, &sec);
 
-	uci_add_option(ctx, pkg, sec, "band", ap->band == 0 ? "2" : "5" , false);
+	switch (ap->band) {
+	case I1905_CONFIG_REGISTRAR_2G:
+		uci_add_option(ctx, pkg, sec, "band", "2", false);
+		break;
+	case I1905_CONFIG_REGISTRAR_5G:
+		uci_add_option(ctx, pkg, sec, "band", "5", false);
+		break;
+	case I1905_CONFIG_REGISTRAR_6G:
+		uci_add_option(ctx, pkg, sec, "band", "6", false);
+		break;
+	default:
+		break;
+	}
+
 	uci_add_option(ctx, pkg, sec, "ssid", ap->ssid, false);
 	uci_add_option(ctx, pkg, sec, "key", ap->key, false);
 	if (ap->auth_type == 0x0020) /* WPS_AUTH_WPA2PSK */
@@ -201,8 +215,11 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		if (strstr(val, "2"))
 			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_2G);
 
-		if (strstr(val, "60"))
-			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_60G);
+//		if (strstr(val, "60"))
+//			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_60G);
+
+		if (!strstr(val, "6"))
+			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_6G);
 	}
 
 
@@ -335,6 +352,9 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 			break;
 		case 60:
 			ap->band = I1905_CONFIG_REGISTRAR_60G;
+			break;
+		case 6:
+			ap->band = I1905_CONFIG_REGISTRAR_6G;
 			break;
 		default:
 			free(ap);
@@ -671,7 +691,7 @@ int i1905_dump_config(struct i1905_config *cfg)
 {
 	struct i1905_apconfig *ap;
 	struct i1905_iface_config *ifcfg;
-	uint8_t etoband[] = { 2, 5, 60 };
+	uint8_t etoband[] = { 2, 5, 60, 6 };
 
 	if (!cfg)
 		return -1;
@@ -693,7 +713,7 @@ int i1905_dump_config(struct i1905_config *cfg)
 	fprintf(stderr, " Role: %s\n", cfg->registrar ? "Registrar" : "Non-Registrar");
 	if (cfg->registrar) {
 		list_for_each_entry(ap, &cfg->reglist, list) {
-			if (ap->band < 0 || ap->band > I1905_CONFIG_REGISTRAR_60G)
+			if (ap->band < 0 || ap->band > I1905_CONFIG_REGISTRAR_6G)
 				continue;
 
 			fprintf(stderr, "    Freq band   : %d GHz\n", etoband[ap->band]);

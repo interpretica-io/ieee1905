@@ -70,6 +70,7 @@ static const char *media_type2str(enum i1905_mediatype m)
 	C2S(802_11AF_GHZ)
 	C2S(802_11AX_2_4_GHZ)
 	C2S(802_11AX_5_GHZ)
+	C2S(802_11AX_6_GHZ)
 	C2S(1901_WAVELET)
 	C2S(1901_FFT)
 	C2S(MOCA_V1_1)
@@ -217,6 +218,9 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 
 		if (!!(cfg->registrar & I1905_REGISTRAR_60G))
 			blobmsg_add_string(bb, "", "60GHz");
+
+		if (!!(cfg->registrar & I1905_REGISTRAR_6G))
+			blobmsg_add_string(bb, "", "6GHz");
 
 		blobmsg_close_array(bb, a);
 	} else {

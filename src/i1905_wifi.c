@@ -140,26 +140,35 @@ int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 	uint8_t s = 0;
 	uint32_t channel;
 	enum wifi_bw bw;
-	uint8_t band = 5;
+	enum wifi_band band;
 
 
 	ret = wifi_get_channel(ifname, &channel, &bw);
 	if (ret)
 		return -1;
 
-	if (channel > 0 && channel <= 14)
-		band = 2;
-	else if (channel >= 36 && channel < 200)
-		band = 5;
+	ret = wifi_get_oper_band(ifname, &band);
+	if (ret)
+		return -1;
 
 	ret = wifi_get_oper_stds(ifname, &s);
 	if (ret)
 		return -1;
 
 	if (!!(s & WIFI_AX)) {
-		*std = band == 2 ?
-				I1905_802_11AX_2_4_GHZ :
-				I1905_802_11AX_5_GHZ;
+		switch (band) {
+		case BAND_2:
+			*std = I1905_802_11AX_2_4_GHZ;
+			break;
+		case BAND_5:
+			*std = I1905_802_11AX_5_GHZ;
+			break;
+		case BAND_6:
+			*std = I1905_802_11AX_6_GHZ;
+			break;
+		default:
+			break;
+		}
 		info("802.11ax\n");
 	} else if (!!(s & WIFI_AC)) {
 		*std = I1905_802_11AC_5_GHZ;

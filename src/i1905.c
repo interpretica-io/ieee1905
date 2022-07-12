@@ -380,6 +380,9 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 			} else if (IS_MEDIA_WIFI_5GHZ(n->media) &&
 				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_5_GHZ)) {
 				n->is_registrar = true;
+			} else if (IS_MEDIA_WIFI_6GHZ(n->media) &&
+				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_6_GHZ)) {
+				n->is_registrar = true;
 			}
 		}
 
@@ -1297,6 +1300,8 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 		band = WPS_RF_24GHZ;
 	} else if (IS_MEDIA_WIFI_5GHZ(n->media)) {
 		band = WPS_RF_50GHZ;
+	} else if (IS_MEDIA_WIFI_6GHZ(n->media)) {
+		band = WPS_RF_6GHZ;
 	}
 
 	ret = i1905_get_apsettings_for_band(priv, band, &wsc->cred);

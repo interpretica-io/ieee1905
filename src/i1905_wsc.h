@@ -133,6 +133,7 @@
 #define WPS_RF_24GHZ           (0x01)
 #define WPS_RF_50GHZ           (0x02)
 #define WPS_RF_60GHZ           (0x04)
+#define WPS_RF_6GHZ            (0x08)
 #define ATTR_ASSOC_STATE       (0x1002)
 #define WPS_ASSOC_NOT_ASSOC     (0)
 #define WPS_ASSOC_CONN_SUCCESS  (1)
