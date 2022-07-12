@@ -230,9 +230,6 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size);
 int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr,
 		     uint8_t *out, uint16_t *olen);
 
-int wsc_build_vendor_extension_opaque(uint8_t *out, size_t *olen, uint8_t *oui,
-				      uint16_t len, uint8_t *buf);
-
 /**
  * Prepares WSC vendor extension buffer from any number of {attr,len,value} tuples
  * @param[in|out] out  pointer to output buffer
