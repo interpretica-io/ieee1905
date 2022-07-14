@@ -338,8 +338,8 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 			break;
 		default:
 			free(ap);
-			fprintf(stderr, "Invalid ap band in config\n");
-			return -1;
+			fprintf(stderr, "Ignore ap config for band %d\n", atoi(val));
+			return 0;
 		}
 	}
 
