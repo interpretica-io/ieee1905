@@ -92,39 +92,41 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 			continue;
 		}
 
-		if (use_frag) {
-			uint16_t l = nextfrag->len;
-
-			if (rem <= 4) {
-				nextfrag = alloc_frag(cmdu, FRAG_DATA_SIZE_TLV);
-				if (!nextfrag) {
-					fprintf(stderr, "%s: -ENOMEM\n", __func__);
-					goto out_free;
-				}
-				rem = FRAG_DATA_SIZE_TLV;
-				l = 0;
+		if (tlen < FRAG_DATA_SIZE_TLV) {
+			nextfrag = alloc_frag(cmdu, FRAG_DATA_SIZE_TLV);
+			if (!nextfrag) {
+				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				goto out_free;
 			}
+			rem = FRAG_DATA_SIZE_TLV;
 
-			if (tlen <= rem) {
-				memcpy(&nextfrag->data[l], ptr, tlen);
-				nextfrag->len += tlen;
-				rem -= tlen;
-				continue;
-			}
+			memcpy(&nextfrag->data[0], ptr, tlen);
+			nextfrag->len += tlen;
+			use_frag = true;
+			rem -= tlen;
+			continue;
+		}
 
-			nextfrag->data[l] = p->type;
-			buf_put_be16(&nextfrag->data[l + 1], rem - TLV_HLEN);
-			memcpy(&nextfrag->data[l + 3], ptr + 3, rem);
-			nextfrag->len += rem;
-		} else {
+		if (!cmdu->datalen) {
 			uint8_t *pos = cmdu->tail;
 
 			cmdu_put(cmdu, ptr, rem);
-			/* update last tlv's length in cmdu */
+			/* update tlv's length in cmdu */
 			buf_put_be16(pos + 1, rem - TLV_HLEN);
-			use_frag = true;
+		} else {
+			nextfrag = alloc_frag(cmdu, FRAG_DATA_SIZE_TLV);
+			if (!nextfrag) {
+				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				goto out_free;
+			}
+			rem = FRAG_DATA_SIZE_TLV;
+			nextfrag->data[0] = p->type;
+			buf_put_be16(&nextfrag->data[1], rem - TLV_HLEN);
+			memcpy(&nextfrag->data[3], ptr + 3, rem);
+			nextfrag->len += rem;
 		}
 
+		use_frag = true;
 		flen = tlen - rem;
 		ptr += rem;
 
