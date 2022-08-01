@@ -667,7 +667,8 @@ int i1905_is_tlv_device_info_valid(struct tlv *t)
 	return remlen ? 0 : 1;
 }
 
-int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
+int i1905_dm_neighbor_update_devinfo(struct i1905_private *priv,
+				     struct i1905_device *rdev, struct tlv *t)
 {
 	struct tlv_device_info *devinfo =
 				(struct tlv_device_info *)t->data;
@@ -741,6 +742,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_device *rdev, struct tlv *t)
 			}
 		}
 
+		neigh_set_1905_slave(&priv->neigh_q, rif->macaddr);
 		offset = sizeof(struct local_interface) + tif->sizeof_mediainfo;
 	}
 
@@ -1042,8 +1044,16 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 			     struct tlv *t)
 {
+	struct i1905_interface_private *ifpriv = iface->priv;
+	struct i1905_private *priv = ifpriv ? ifpriv->i1905private : NULL;
 	struct i1905_device *rdev = NULL;
 	int ret = 0;
+
+
+	if (!priv) {
+		warn("%s: i1905 private context is NULL\n", __func__);
+		return -1;
+	}
 
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
@@ -1051,9 +1061,10 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 		return -99;
 	}
 
+
 	switch (t->type) {
 	case TLV_TYPE_DEVICE_INFORMATION_TYPE:
-		ret = i1905_dm_neighbor_update_devinfo(rdev, t);
+		ret = i1905_dm_neighbor_update_devinfo(priv, rdev, t);
 		break;
 	case TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES:
 		ret = i1905_dm_neighbor_update_brlist(rdev, t);
