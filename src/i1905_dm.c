@@ -661,7 +661,7 @@ int i1905_is_tlv_device_info_valid(struct tlv *t)
 		}
 
 		remlen -= tif->sizeof_mediainfo;
-		offset = sizeof(struct local_interface);
+		offset = sizeof(struct local_interface) + tif->sizeof_mediainfo;
 	}
 
 	return remlen ? 0 : 1;
