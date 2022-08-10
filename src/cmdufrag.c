@@ -54,6 +54,51 @@ static struct cmdu_buff *alloc_cmdu(size_t size)
 	return cmdu;
 }
 
+#ifndef IEEE1905_CMDU_FRAGMENT_TLV_BOUNDARY
+struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
+{
+	struct cmdu_buff *cmdu = NULL;
+	struct cmdu_frag *frag = NULL;
+	struct tlv *p = NULL;
+	uint8_t *pos = data;
+	int rem = datalen;
+	size_t sz;
+
+
+
+	if (datalen < FRAG_DATA_SIZE_TLV)
+		return NULL;
+
+	cmdu = alloc_cmdu(FRAG_DATA_SIZE_TLV);
+	if (!cmdu)
+		return NULL;
+
+	cmdu_put(cmdu, pos, FRAG_DATA_SIZE_TLV);
+	rem -= FRAG_DATA_SIZE_TLV;
+	pos += FRAG_DATA_SIZE_TLV;
+
+	while (rem) {
+		sz = rem > FRAG_DATA_SIZE_TLV ? FRAG_DATA_SIZE_TLV : rem;
+
+		frag = alloc_frag(cmdu, sz);
+		if (!frag) {
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			goto out_free;
+		}
+		memcpy(frag->data, pos, sz);
+		frag->len = sz;
+		pos += sz;
+		rem -= sz;
+	}
+
+	return cmdu;
+
+out_free:
+	cmdu_free(cmdu);
+	return NULL;
+}
+
+#else
 struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 {
 	struct cmdu_frag *nextfrag = NULL;
@@ -181,6 +226,7 @@ out_free:
 	cmdu_free(cmdu);
 	return NULL;
 }
+#endif /* IEEE1905_CMDU_FRAGMENT_TLV_BOUNDARY */
 
 static int getcurrtime(struct timeval *out)
 {
