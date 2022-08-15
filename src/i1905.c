@@ -818,14 +818,6 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 
 	iface = i1905_interface_priv(ifpriv);
 
-#if 1	//TODO: unblock when overridding is available
-	if (!data && is_cmdu_tlv_required(type)) {
-		err("%s: Invalid cmdu. %s requires tlv data\n", __func__,
-		    cmdu_type2str(type));
-		return -1;
-	}
-#endif
-
 	if (datalen > FRAG_DATA_SIZE) {
 		return i1905_cmdu_fragment_and_tx(ifpriv, dst, src,
 						  type, mid, data, datalen,
