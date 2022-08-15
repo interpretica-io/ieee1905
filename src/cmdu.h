@@ -296,6 +296,9 @@ int cmdu_put(struct cmdu_buff *c, uint8_t *bytes, int len);
 /** Append End-Of-Message TLV to a CMDU */
 int cmdu_put_eom(struct cmdu_buff *c);
 
+/** Remove End-Of-Message TLV from a CMDU */
+int cmdu_pull_eom(struct cmdu_buff *c);
+
 struct tlv *cmdu_extract_tlv(struct cmdu_buff *c, uint8_t tlv_type);
 struct tlv *cmdu_peek_tlv(struct cmdu_buff *c, uint8_t tlv_type);
 

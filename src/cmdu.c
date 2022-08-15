@@ -595,6 +595,16 @@ int cmdu_put_eom(struct cmdu_buff *c)
 	return cmdu_put(c, eom, sizeof(eom));
 }
 
+int cmdu_pull_eom(struct cmdu_buff *c)
+{
+	if (!c || c->datalen < 3)
+		return -1;
+
+	c->tail -= 3;
+	c->datalen -= 3;
+	return 0;
+}
+
 struct tlv *cmdu_reserve_tlv(struct cmdu_buff *c, uint16_t tlv_datalen)
 {
 	uint16_t len = tlv_datalen + TLV_HLEN;
