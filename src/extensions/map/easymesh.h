@@ -1,13 +1,14 @@
 /*
- * map2.h - Easymesh-r2 CMDUs and TLVs definition in flat format.
+ * easymesh.h - WFA Easymesh CMDUs and TLVs definition in flat format.
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2022 IOPSYS Software Solutions AB.
+ * All rights reserved.
  *
  * See LICENSE file for license related information.
  *
  */
-#ifndef MAP2_H
-#define MAP2_H
+#ifndef EASYMESH_H
+#define EASYMESH_H
 
 
 #include <stdint.h>
@@ -1016,4 +1017,4 @@ struct tlv_bbss_config {
 } __attribute__((packed));
 
 
-#endif /* MAP2_H */
+#endif /* EASYMESH_H */

@@ -22,7 +22,7 @@
 
 #include "1905_tlvs.h"
 #include "cmdu.h"
-#include "map2.h"
+#include "easymesh.h"
 #include "map_module.h"
 
 #define cmdu_mask_setbit(m, f)						\

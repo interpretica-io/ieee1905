@@ -1,5 +1,5 @@
 /*
- * map2.c - implements multi-ap plugin to ieee1905.
+ * map.c - implements multi-ap plugin to ieee1905.
  *
  * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *
@@ -31,8 +31,8 @@
 #include "1905_tlvs.h"
 #include "i1905_extension.h"
 
-#include "map2.h"
-#include "map2_i.h"
+#include "easymesh.h"
+#include "map.h"
 #include "map_module.h"
 
 #ifndef BIT

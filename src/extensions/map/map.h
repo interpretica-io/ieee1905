@@ -1,5 +1,5 @@
 /*
- * map2_i.h - header for internal use of multi-ap plugin.
+ * map.h - header for internal use of multi-ap plugin. Not for export.
  *
  * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
  *

@@ -21,8 +21,8 @@
 #include <libubus.h>
 #include <easy/easy.h>
 
-#include "map2.h"
-#include "map2_i.h"
+#include "easymesh.h"
+#include "map.h"
 
 #include "map_module.h"
 
