@@ -13,6 +13,7 @@
 
 #include <stdint.h>
 
+
 #define CMDU_1905_ACK                                  0x8000
 #define CMDU_AP_CAPABILITY_QUERY                       0x8001
 #define CMDU_AP_CAPABILITY_REPORT                      0x8002
@@ -43,15 +44,41 @@
 
 #define CMDU_CHANNEL_SCAN_REQUEST                      0x801b
 #define CMDU_CHANNEL_SCAN_REPORT                       0x801c
+#if (EASYMESH_VERSION > 2)
+#define CMDU_DPP_CCE_INDICATION                        0x801d
+#define CMDU_1905_REKEY_REQUEST                        0x801e
+#define CMDU_1905_DECRYPT_FAIL                         0x801f
+#endif /* EASYMESH_VERSION */
 #define CMDU_CAC_REQUEST                               0x8020
 #define CMDU_CAC_TERMINATION                           0x8021
 #define CMDU_CLIENT_DISASSOCIATION_STATS               0x8022
+#if (EASYMESH_VERSION > 2)
+#define CMDU_SERVICE_PRIORITIZATION_REQUEST            0x8023
+#endif /* EASYMESH_VERSION */
 #define CMDU_ERROR_RESPONSE                            0x8024
 #define CMDU_ASSOCIATION_STATUS_NOTIFICATION           0x8025
 #define CMDU_TUNNELED                                  0x8026
 #define CMDU_BACKHAUL_STA_CAPABILITY_QUERY             0x8027
 #define CMDU_BACKHAUL_STA_CAPABILITY_REPORT            0x8028
+#if (EASYMESH_VERSION > 2)
+#define CMDU_PROXIED_ENCAP_DPP                         0x8029
+#define CMDU_DIRECT_ENCAP_DPP                          0x802a
+#define CMDU_RECONFIG_TRIGGER                          0x802b
+#define CMDU_BSS_CONFIG_REQUEST                        0x802c
+#define CMDU_BSS_CONFIG_RESPONSE                       0x802d
+#define CMDU_BSS_CONFIG_RESULT                         0x802e
+#define CMDU_CHIRP_NOTIFICATION                        0x802f
+#define CMDU_1905_ENCAP_EAPOL                          0x8030
+#define CMDU_DPP_BOOTSTRAPING_URI                      0x8031
+#define CMDU_ANTICIPATED_CHANNEL_PREFERENCE            0x8032
+#endif /* EASYMESH_VERSION */
+
 #define CMDU_FAILED_CONNECTION                         0x8033
+#if (EASYMESH_VERSION > 2)
+#define CMDU_AGENT_LIST                                0x8035
+#define CMDU_ANTICIPATED_CHANNEL_USAGE                 0x8036
+#define CMDU_QOS_MANAGEMENT_NOTIFICATION               0x8037
+#endif /* EASYMESH_VERSION */
 
 #define LAST_MAP_CMDU                                  CMDU_FAILED_CONNECTION
 #define MAP_CMDU_TYPE_MAX                              LAST_MAP_CMDU
@@ -93,22 +120,47 @@
 #define MAP_TLV_HIGHER_LAYER_DATA                      0xA0
 #define MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS           0xA2
 #define MAP_TLV_ERROR_CODE                             0xA3
-
 #define MAP_TLV_CHANNEL_SCAN_REPORTING_POLICY          0xA4
 #define MAP_TLV_CHANNEL_SCAN_CAPABILITY                0xA5
 #define MAP_TLV_CHANNEL_SCAN_REQ                       0xA6
 #define MAP_TLV_CHANNEL_SCAN_RES                       0xA7
 #define MAP_TLV_TIMESTAMP                              0xA8
+
+#if (EASYMESH_VERSION > 2)
+#define MAP_TLV_1905_SECURITY_CAPS                     0xA9
+#define MAP_TLV_AP_WIFI6_CAPS                          0xAA
+#define MAP_TLV_MIC                                    0xAB
+#define MAP_TLV_ENCRYPTED_PAYLOAD                      0xAC
+#endif
+
 #define MAP_TLV_CAC_REQ                                0xAD
 #define MAP_TLV_CAC_TERMINATION                        0xAE
 #define MAP_TLV_CAC_COMPLETION_REPORT                  0xAF
+
+#if (EASYMESH_VERSION > 2)
+#define MAP_TLV_ASSOCIATED_WIFI6_STA_STATUS            0xB0
+#endif
+
 #define MAP_TLV_CAC_STATUS_REPORT                      0xB1
 #define MAP_TLV_CAC_CAPABILITY                         0xB2
 #define MAP_TLV_MULTIAP_PROFILE                        0xB3
 #define MAP_TLV_PROFILE2_AP_CAPABILITY                 0xB4
 #define MAP_TLV_DEFAULT_8021Q_SETTINGS                 0xB5
 #define MAP_TLV_TRAFFIC_SEPARATION_POLICY              0xB6
+#if (EASYMESH_VERSION > 2)
+#define MAP_TLV_BSS_CONFIGURATION_REPORT               0xB7
+#define MAP_TLV_BSSID                                  0xB8
+#define MAP_TLV_SERVICE_PRIORITIZATION_RULE            0xB9
+#define MAP_TLV_DSCP_MAPPING_TABLE                     0xBA
+#define MAP_TLV_BSS_CONFIGURATION_REQUEST              0xBB
+#endif
+
 #define MAP_TLV_PROFILE2_ERR_CODE                      0xBC
+
+#if (EASYMESH_VERSION > 2)
+#define MAP_TLV_BSS_CONFIGURATION_RESPONSE             0xBD
+#endif
+
 #define MAP_TLV_AP_RADIO_ADV_CAPABILITY                0xBE
 #define MAP_TLV_ASSOCIATION_STATUS_NOTIF               0xBF
 #define MAP_TLV_SOURCE_INFO                            0xC0
@@ -123,11 +175,38 @@
 #define MAP_TLV_STATUS_CODE                            0xC9
 #define MAP_TLV_REASON_CODE                            0xCA
 #define MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY          0xCB
+
+#if (EASYMESH_VERSION > 2)
+#define MAP_TLV_AKM_SUITE_CAPS                         0xCC
+#define MAP_TLV_1905_ENCAP_DPP                         0xCD
+#define MAP_TLV_1905_ENCAP_EAPOL                       0xCE
+#define MAP_TLV_DPP_BOOTSTRAP_URI_NOTIFICATION         0xCF
+#endif
+
 #define MAP_TLV_BACKHAUL_BSS_CONFIG                    0xD0
+
+#if (EASYMESH_VERSION > 2)
+#define MAP_TLV_DPP_MESSAGE                            0xD1
+#define MAP_TLV_DPP_CCE_INDICATION                     0xD2
+#define MAP_TLV_DPP_CHIRP_VALUE                        0xD3
+#define MAP_TLV_DEVICE_INVENTORY                       0xD4
+#define MAP_TLV_AGENT_LIST                             0xD5
+#define MAP_TLV_ANTICIPATED_CHANNEL_PREF               0xD6
+#define MAP_TLV_ANTICIPATED_CHANNEL_USAGE              0xD7
+#define MAP_TLV_SPATIAL_REUSE_REQUEST                  0xD8
+#define MAP_TLV_SPATIAL_REUSE_REPORT                   0xD9
+#define MAP_TLV_SPATIAL_REUSE_CONFIG_RESPONSE          0xDA
+#define MAP_TLV_QOS_MANAGEMENT_POLICY                  0xDB
+#define MAP_TLV_QOS_MANAGEMENT_DESCRIPTOR              0xDC
+#define MAP_TLV_CONTROLLER_CAPS                        0xDD
+#endif
 
 
 #define MULTIAP_PROFILE_1                              0x01
 #define MULTIAP_PROFILE_2                              0x02
+#if (EASYMESH_VERSION > 2)
+#define MULTIAP_PROFILE_3                              0x03
+#endif
 
 #define SUPPORTED_SERVICE_MULTIAP_CONTROLLER           0x00
 #define SUPPORTED_SERVICE_MULTIAP_AGENT                0x01
@@ -1016,5 +1095,311 @@ struct tlv_bbss_config {
 #define BBSS_CONFIG_P2_BSTA_DISALLOWED	0x40
 } __attribute__((packed));
 
+
+#if (EASYMESH_VERSION > 2)
+
+/** TLV: 1905 layer security capability */
+#define SECURITY_PROTOCOL_DPP		0x00
+#define SECURITY_MIC_HMAC_SHA256	0x00
+#define SECURITY_ENC_AES_SIV		0x00
+
+struct tlv_1905_security_cap {
+	uint8_t protocol;
+	uint8_t mic;
+	uint8_t enc;
+} __attribute__ ((packed));
+
+
+/** TLV: MIC */
+struct tlv_mic {
+	uint8_t flag;
+	uint8_t	itc[6];
+	uint8_t src[6];
+	uint16_t len;
+	uint8_t mic[];
+} __attribute__ ((packed));
+
+
+/** TLV: Encrypted Payload */
+struct tlv_enc_payload {
+	uint8_t etc[6];
+	uint8_t	src[6];
+	uint8_t dst[6];
+	uint16_t len;
+	uint8_t enc[];
+} __attribute__ ((packed));
+
+
+/** TLV: 1905 Encap EAPOL */
+struct tlv_1905_encap_eapol {
+	uint8_t eapol[0];
+} __attribute__ ((packed));
+
+
+
+/** TLV: DPP Chirp */
+#define DPP_CHIRP_ENROLLEE_MAC_PRESENT  BIT(7)
+#define DPP_CHIRP_HASH_VALIDITY         BIT(6)
+
+struct dpp_chirp_enrollee {
+	uint8_t flag;
+	macaddr_t addr[];
+} __attribute__ ((packed));
+
+struct tlv_dpp_chirp {
+	struct dpp_chirp_enrollee dst;
+	uint8_t hashlen;
+	uint8_t hash[];
+} __attribute__ ((packed));
+
+
+/** TLV: BSS configuration report */
+struct tlv_bss_configuration_report {
+	uint8_t num_radio;
+	struct bss_configuration_report_radio {
+		uint8_t ruid[6];
+		uint8_t num_bss;
+		struct bss_configuration_report_bss {
+			uint8_t bssid[6];
+#define BSS_CONFIG_BBSS                 BIT(7)
+#define BSS_CONFIG_FBSS                 BIT(6)
+#define BSS_CONFIG_R1_DISALLOWED        BIT(5)
+#define BSS_CONFIG_R2_DISALLOWED        BIT(4)
+#define BSS_CONFIG_MBSSID               BIT(3)
+#define BSS_CONFIG_TX_MBSSID            BIT(2)
+			uint8_t flag;
+			uint8_t rsvd;
+			uint8_t ssidlen;
+			uint8_t ssid[];
+		} __attribute__ ((packed)) bss[];
+	} __attribute__ ((packed)) radio[];
+} __attribute__ ((packed));
+
+
+/** TLV: Device inventory */
+struct device_inventory_sn {
+	uint8_t lsn;
+	uint8_t sn[];		/* serial number (<= 64 octets) */
+} __attribute__ ((packed));
+
+struct device_inventory_sv {
+	uint8_t lsv;
+	uint8_t sv[];		/* software version (<= 64 octets) */
+} __attribute__ ((packed));
+
+struct device_inventory_ee {
+	uint8_t lee;
+	uint8_t ee[];		/* execution env (<= 64 octets) */
+} __attribute__ ((packed));
+
+struct device_inventory_radio {
+	uint8_t ruid[6];
+	uint8_t lcv;
+	uint8_t cv[];		/* chipset vendor (<= 64 octets) */
+} __attribute__ ((packed));
+
+struct tlv_device_inventory {
+	struct device_inventory_sn slnum;
+	struct device_inventory_sv swver;
+	struct device_inventory_ee exenv;
+	uint8_t num_radio;
+	struct device_inventory_radio radio[];
+} __attribute__ ((packed));
+
+
+/** TLV: Agent list */
+struct tlv_agent_list {
+	uint8_t num_agent;
+	struct agent_list_info {
+		uint8_t aladdr[6];
+		uint8_t profile;
+		uint8_t security;
+	} __attribute__ ((packed)) agent[];
+} __attribute__ ((packed));
+
+
+/** TLV: AKM suite capabilities */
+struct akm_suite {
+	uint8_t oui[3];
+	uint8_t type;
+} __attribute__ ((packed));
+
+struct bbss_akm_suite {
+	uint8_t num;
+	struct akm_suite suite[];
+} __attribute__ ((packed));
+
+struct fbss_akm_suite {
+	uint8_t num;
+	struct akm_suite suite[];
+} __attribute__ ((packed));
+
+struct tlv_akm_suite_caps {
+	struct bbss_akm_suite bbss;
+	struct fbss_akm_suite fbss;
+} __attribute__ ((packed));
+
+
+/** TLV: 1905 Encap DPP */
+#define ENCAP_DPP_ENROLLEE_MAC_PRESENT		BIT(7)
+#define ENCAP_DPP_FRAME_INDICATOR		BIT(5)
+
+struct encap_dpp_enrollee {
+	uint8_t flag;
+	macaddr_t addr[];
+} __attribute__ ((packed));
+
+struct encap_dpp_frame {
+	uint8_t type;		/* DPP public action type, or 255 for GAS */
+	uint16_t len;
+	uint8_t frame[];
+} __attribute__ ((packed));
+
+struct tlv_1905_encap_dpp {
+	struct encap_dpp_enrollee dst;
+	struct encap_dpp_frame frame;
+} __attribute__ ((packed));
+
+
+/** TLV: DPP bootstrapping URI notification */
+struct tlv_dpp_uri_bootstrap {
+	uint8_t ruid[6];
+	uint8_t bssid[6];
+	uint8_t bsta[6];
+	uint8_t uri[];
+} __attribute__ ((packed));
+
+
+/** TLV: DPP CCE indication */
+struct tlv_dpp_cce {
+	uint8_t enable;
+} __attribute__ ((packed));
+
+
+/** TLV: BSS configuration request/response */
+struct tlv_bss_configuration {
+	uint8_t data[1];
+} __attribute__ ((packed));
+
+
+/** TLV: DPP message */
+struct tlv_dpp_message {
+	uint8_t frame[1];
+} __attribute__ ((packed));
+
+
+/** TLV: Anticipated channel preference */
+struct channel_list {
+	uint8_t num_channel;
+	uint8_t channel[];
+} __attribute__((packed));
+
+struct opclass_channel {
+	uint8_t opclass;
+	struct channel_list chlist;
+	uint8_t rsvd[4];
+} __attribute__((packed));
+
+struct tlv_anticipated_channel_pref {
+	uint8_t num_opclass;
+	struct opclass_channel och[];
+} __attribute__ ((packed));
+
+
+/** TLV: Anticipated channel usage */
+struct ru_bitmask {
+	uint8_t len;
+	uint8_t mask[];
+} __attribute__((packed));
+
+struct tlv_anticipated_channel_usage {
+	uint8_t opclass;
+	uint8_t channel;
+	uint8_t bssid[6];
+	uint8_t num_usage;
+	struct anticipated_channel_usage_entry {
+		uint32_t burst_start_time;
+		uint32_t burst_len;
+		uint32_t burst_rep;
+		uint32_t burst_int;
+		struct ru_bitmask bitmask;
+		uint8_t txid[6];
+		uint8_t pwrlevel;
+		uint8_t reason;
+		uint8_t rsvd[4];
+	} __attribute__ ((packed)) usage[];
+} __attribute__ ((packed));
+
+
+/** TLV: Spatial reuse request */
+#define SR_BSSCOLOR_MASK			0x3f
+#define SR_PBSSCOLOR				BIT(6)
+
+#define SR_FLAG_HESIGA_VALUE15_ALLOWED		BIT(4)
+#define SR_FLAG_SRG_VALID			BIT(3)
+#define SR_FLAG_NON_SRG_OFFSET_VALID		BIT(2)
+#define SR_FLAG_PSR_DISALLOWED			BIT(0)
+
+struct tlv_sr_request {
+	uint8_t ruid[6];
+	uint8_t bsscolor;
+	uint8_t flag;
+	uint8_t non_srg_obss_pd_max_offset;
+	uint8_t srg_obss_pd_min_offset;
+	uint8_t srg_obss_pd_max_offset;
+	uint8_t srg_bsscolor_bmp[8];
+	uint8_t srg_pbssid_bmp[8];
+	uint8_t rsvd[2];
+} __attribute__((packed));
+
+
+/** TLV: Spatial reuse report */
+struct tlv_sr_report {
+	uint8_t ruid[6];
+	uint8_t bsscolor;
+	uint8_t flag;
+	uint8_t non_srg_obss_pd_max_offset;
+	uint8_t srg_obss_pd_min_offset;
+	uint8_t srg_obss_pd_max_offset;
+	uint8_t srg_bsscolor_bmp[8];
+	uint8_t srg_pbssid_bmp[8];
+	uint8_t nbr_bsscolor_bmp[8];
+	uint8_t rsvd[2];
+} __attribute__((packed));
+
+
+/** TLV: Spatial reuse config response */
+struct tlv_sr_config_response {
+	uint8_t ruid[6];
+	uint8_t code;
+} __attribute__((packed));
+
+
+/** TLV: QoS management policy */
+struct tlv_qos_management_policy {
+	uint8_t num_mscs_disallowed;
+	struct sta_macaddr mscs_disallowed;
+	uint8_t num_scs_disallowed;
+	struct sta_macaddr scs_disallowed;
+} __attribute__((packed));
+
+
+/** TLV: QoS management descriptor */
+struct tlv_qos_management_desc {
+	uint16_t qmid;
+	uint8_t bssid[6];
+	uint8_t sta[6];
+	uint8_t desc[];
+} __attribute__((packed));
+
+
+/** TLV: Controller capability */
+struct tlv_controller_cap {
+#define CONTROLLER_KIBMIB_COUNTER_SUPPORTED	BIT(7)
+	uint8_t flag;
+	uint8_t rsvd[];
+} __attribute__ ((packed));
+
+#endif /* EASYMESH_VERSION > 2 */
 
 #endif /* EASYMESH_H */
