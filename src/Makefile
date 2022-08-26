@@ -1,9 +1,11 @@
+CC ?= gcc
 EXECS = ieee1905d
 CFLAGS+=-I. -D_GNU_SOURCE
 CFLAGS+= -ggdb3 -Wall -Werror
 CFLAGS += -I/usr/include/libnl3
 
 CFLAGS += -DWIFI_EASYMESH
+CFLAGS += -DEASYMESH_VERSION=4
 
 ifeq ($(CC),clang)
 	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
@@ -38,6 +40,12 @@ OBJS =  cmdu_input.o  \
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
 OBJS += i1905_wifi.o
 endif
+
+
+OBJS += aes-siv.o \
+	i1905_security.o \
+	i1905_eapol.o
+
 
 LIBOBJS = cmdu.o \
 	cmdu_ackq.o \
