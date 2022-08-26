@@ -59,7 +59,6 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
 {
 	struct cmdu_buff *cmdu = NULL;
 	struct cmdu_frag *frag = NULL;
-	struct tlv *p = NULL;
 	uint8_t *pos = data;
 	int rem = datalen;
 	size_t sz;
