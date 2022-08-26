@@ -488,7 +488,7 @@ int i1905_process_eapol(struct i1905_eapol_sm *sm, uint8_t *addr, uint8_t *buf, 
 	frm = (struct eapol_frame *)buf;
 	flen = BUF_GET_BE16(frm->length);
 
-	fprintf(stderr, "EAPOL: Received frame (ver = %d, type = %d, flen = %zu), rx-size = %zd\n",
+	fprintf(stderr, "EAPOL: Received frame (ver = %d, type = %d, flen = %zu), rx-size = %zu\n",
 		frm->version, frm->type, flen, len);
 
 	if (frm->type != EAPOL_KEY_FRAME) {

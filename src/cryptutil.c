@@ -497,7 +497,6 @@ int AES_WRAP_128(uint8_t *key, uint8_t *plain, size_t plen,
 	}
 
 	*clen += len;
-	fprintf(stderr, "%s: Final cipher-len = %zd\n", __func__, *clen);
 	ret = 0;
 
 out:
@@ -536,7 +535,6 @@ int AES_UNWRAP_128(uint8_t *key, uint8_t *cipher, size_t clen,
 
 	ret = 0;
 	*plen += len;
-	fprintf(stderr, "%s: Final plain-len = %zd\n", __func__, *plen);
 
 out:
 	EVP_CIPHER_CTX_free(ctx);

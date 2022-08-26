@@ -281,7 +281,7 @@ int cmdu_encrypt(struct cmdu_buff *cmdu, uint8_t *key, uint8_t *etc,
 	addr[3] = dst;
 	len[3] = 6;
 
-	printf("sizeof(out) = %zd\n", sizeof(out));
+	printf("sizeof(out) = %zu\n", sizeof(out));
 
 	ret = AES_SIV_ENCRYPT(key, 32, p, plen, 4, addr, len, out);
 	if (ret) {
