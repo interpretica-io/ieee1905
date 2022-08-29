@@ -277,6 +277,7 @@ int i1905_process_eapol_msg3(struct i1905_eapol_sm *sm, uint8_t *addr,
 	}
 
 	gtk_keyidx = gk->keyid & 0x3;
+	(void)gtk_keyidx;	//unused now
 	bufprintf(gtk, gtk_kdelen, "Msg3 KeyData");
 
 	if (memcmp(sm->anonce, msg3->nonce, NONCE_LEN)) {
