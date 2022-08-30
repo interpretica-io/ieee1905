@@ -27,6 +27,27 @@
 #include "i1905_dm.h"
 #include "i1905.h"
 
+//TODO: move to utils
+static int getcurrtime(struct timeval *out)
+{
+	struct timespec nowts = { 0 };
+	struct timeval now = { 0 };
+	int ret;
+
+	ret = clock_gettime(CLOCK_MONOTONIC_RAW, &nowts);
+	if (!ret) {
+		now.tv_sec = nowts.tv_sec;
+		now.tv_usec = nowts.tv_nsec / 1000;
+	} else {
+		ret = gettimeofday(&now, NULL);
+	}
+
+	now.tv_usec = (now.tv_usec / 1000) * 1000;
+	out->tv_sec = now.tv_sec;
+	out->tv_usec = now.tv_usec;
+
+	return ret;
+}
 
 struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 				       const char *ifname, enum neigh_type type,
@@ -49,7 +70,7 @@ struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 	if (type != NEIGH_TYPE_UNKNOWN)
 		e->type = type;
 
-	gettimeofday(&tsp, NULL);
+	getcurrtime(&tsp);
 	e->ageing_time = timeout;
 	timeradd_msecs(&tsp, e->ageing_time, &e->ageing_tmo);
 
@@ -108,17 +129,10 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 	struct i1905_private *priv = container_of(st, struct i1905_private, neigh_q);
 
 
-	gettimeofday(&now, NULL);
-	now.tv_usec = (now.tv_usec / 1000) * 1000;
-
+	getcurrtime(&now);
 
 	hlist_for_each_entry_safe(e, tmp, head, hlist) {
-		/* fprintf(stderr, "%s(): Checking for ageout: e->ageout = (%lu.%lu), now = (%lu.%lu)\n",
-			__func__,
-			e->ageing_tmo.tv_sec, e->ageing_tmo.tv_usec,
-			now.tv_sec, now.tv_usec); */
-
-		if (timercmp(&e->ageing_tmo, &now, <=)) {
+		if (!timercmp(&e->ageing_tmo, &now, >)) {
 			/* schedule a one-time probing for this entry after 1s.
 			 * If no response within 5s, then delete it from this
 			 * active list.
@@ -153,15 +167,10 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 				}
 			}
 		} else {
-
 			timersub(&e->ageing_tmo, &now, &new_next_tmo);
 			if (!timercmp(min_next_tmo, &new_next_tmo, <)) {
 				min_next_tmo->tv_sec = new_next_tmo.tv_sec;
 				min_next_tmo->tv_usec = new_next_tmo.tv_usec;
-				/* fprintf("next-tmo = (%lu.%lu)\n",
-				 *	   min_next_tmo->tv_sec,
-				 *	   min_next_tmo->tv_usec);
-				 */
 			}
 		}
 	}
@@ -170,37 +179,26 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 static void neigh_ageing_timer_run(atimer_t *t)
 {
 	struct neigh_queue *st = container_of(t, struct neigh_queue, ageing_timer);
-	//struct timeval *next_tmo = &st->next_tmo;
 	struct timeval min_next_tmo = { .tv_sec = 999999 };
 	int remain_cnt = 0;
-	int i;
 	struct timeval nu;
+	int i;
 
-	gettimeofday(&nu, NULL);
+	getcurrtime(&nu);
 
-	/* fprintf(stderr, "\n ----Timer now = %lu.%lu  --- cnt = %d---\n",
-		nu.tv_sec, nu.tv_usec, st->pending_cnt); */
-
-	//spin_lock(&st->hash_lock);
 	for (i = 0; i < NEIGH_ENTRIES_MAX; i++) {
 		if (hlist_empty(&st->table[i]))
 			continue;
 
-		//fprintf(stderr, "i = %d\t", i);
 		neigh_entry_ageout(st, &st->table[i], &min_next_tmo);
 	}
 
 	remain_cnt = st->pending_cnt;
-	st->next_tmo.tv_sec = min_next_tmo.tv_sec;
-	st->next_tmo.tv_usec = min_next_tmo.tv_usec;
+	timeradd(&nu, &min_next_tmo, &st->next_tmo);
 
-	//spin_unlock(&st->hash_lock);
 	if (remain_cnt) {
 		uint32_t tmo_msecs =
-			st->next_tmo.tv_sec * 1000 + st->next_tmo.tv_usec / 1000;
-
-		/* printf("%s(): remain = %d next_tmo = {(%lu s, %lu us) %u}\n",
-		       __func__, remain_cnt, next_tmo->tv_sec, next_tmo->tv_usec, tmo_msecs); */
+			min_next_tmo.tv_sec * 1000 + min_next_tmo.tv_usec / 1000;
 
 		if (tmo_msecs > 0)
 			timer_set(&st->ageing_timer, tmo_msecs);
@@ -461,7 +459,7 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		}
 
 		strncpy(e->ifname, ifname, 15);
-		gettimeofday(&tsp, NULL);
+		getcurrtime(&tsp);
 		e->ageing_time = timeout;
 		timeradd_msecs(&tsp, e->ageing_time, &e->ageing_tmo);
 		e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
