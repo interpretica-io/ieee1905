@@ -93,7 +93,7 @@ static void neigh_probing_timer_run(atimer_t *t)
 			continue;
 
 		inet_ntop(x->ip.family, &x->ip.addr, ipbuf, sizeof(ipbuf));
-		snprintf(cmd, 255, "arping -c 2 -w 1 %s &", ipbuf);
+		snprintf(cmd, 255, "arping -c 2 -w 1 -I %s %s &", e->ifname, ipbuf);
 		system(cmd); /* Flawfinder: ignore */
 	}
 }
