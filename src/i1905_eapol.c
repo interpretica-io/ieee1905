@@ -17,6 +17,7 @@
 
 #include "debug.h"
 #include "util.h"
+#include "timer.h"
 #include "bufutil.h"
 #include "cryptutil.h"
 
@@ -433,6 +434,8 @@ int i1905_process_eapol_msg2(struct i1905_eapol_sm *sm, uint8_t *addr,
 	int ret;
 
 
+	sm->state = PTKCALCNEGOTIATING;
+	sm->num_timeout = 0;
 	/* derive ptk for this 'addr' */
 	memset(&PTK, 0, sizeof(PTK));
 	ret = i1905_calc_ptk(sm->pmk, sm->pmklen,
@@ -448,6 +451,7 @@ int i1905_process_eapol_msg2(struct i1905_eapol_sm *sm, uint8_t *addr,
 
 	/* msg2 MIC already verified in i1905_process_eapol() */
 
+	sm->state = PTKINITNEGOTIATING;
 	//bufprintf(PTK.kck, PTK.kck_len, "msg2 PTK kck");
 	ret = i1905_send_eapol_msg3(sm, addr, msg2, &PTK);
 	if (ret) {
@@ -464,6 +468,7 @@ int i1905_process_eapol_msg2(struct i1905_eapol_sm *sm, uint8_t *addr,
 int i1905_process_eapol_msg4(struct i1905_eapol_sm *sm, uint8_t *addr,
 			     struct eapol_frame *msg4)
 {
+	sm->state = PTKINITDONE;
 	//TODO verify replay-cnt
 	// start enc
 
@@ -651,4 +656,48 @@ int i1905_send_eapol_msg1(struct i1905_eapol_sm *sm, uint8_t *addr, uint8_t *non
 	free(frm);
 
 	return ret;
+}
+
+void i1905_eapol_timer_cb(atimer_t *t)
+{
+	struct i1905_eapol_sm *sm = container_of(t, struct i1905_eapol_sm, tm);
+
+	sm->num_timeout++;
+	if (sm->num_timeout > I1905_EAPOL_MSG_RETRY_MAX) {
+		//i1905_eapol_sm_reset();
+		sm->state = TIMEOUT;
+		return;
+	}
+
+	switch (sm->state) {
+	case PTKSTART:
+	case PTKCALCNEGOTIATING:
+		sm->state = PTKSTART;
+		timer_set(t, 2000);
+		break;
+	case PTKINITNEGOTIATING:
+		timer_set(t, 2000);
+		break;
+	default:
+		break;
+	}
+}
+
+struct i1905_eapol_sm *i1905_eapol_sm_alloc(void)
+{
+	struct i1905_eapol_sm *sm = calloc(1, sizeof(*sm));
+
+	if (!sm)
+		fprintf(stderr, "%s: ENOMEM\n", __func__);
+
+	timer_init(&sm->tm, i1905_eapol_timer_cb);
+	return sm;
+}
+
+void i1905_eapol_sm_free(struct i1905_eapol_sm *sm)
+{
+	if (sm) {
+		memset(sm, 0, sizeof(*sm));
+		free(sm);
+	}
 }

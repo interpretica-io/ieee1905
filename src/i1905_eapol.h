@@ -77,10 +77,34 @@ struct gtk_kde {
 #define GTK_KDE_LEN	37
 #define GTK_KEY_ID	1
 
+enum i1905_eapol_sm_state {
+	INITPMK,
+	PTKSTART,
+	PTKCALCNEGOTIATING,
+	PTKINITNEGOTIATING,
+	PTKINITDONE,
+	KEYERROR,
+	TIMEOUT = KEYERROR,
+	IDLE,
+	REKEYNEGOTIATING,
+	REKEYESTABLISHED,
+};
+
+enum i1905_eapol_sm_state_supplicant {
+	UNKNOWN,
+	STAKEYSTART,
+	MICOK,
+	FAILED,
+};
+
 struct i1905_eapol_sm {
 	uint8_t own_macaddr[6];
 	uint8_t aa[6];
 	uint8_t sa[6];
+	enum i1905_eapol_sm_state state;
+	atimer_t tm;
+	uint8_t num_timeout;
+#define I1905_EAPOL_MSG_RETRY_MAX	3
 	bool secured;
 	bool reset_snonce;
 	uint8_t gtk[GTK_LEN];
