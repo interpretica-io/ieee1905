@@ -1488,6 +1488,8 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 		i1905_set_ebtable_rules(iface->macaddr, iface->aladdr);
 	}
 
+	i1905_get_known_neighbors(priv, (char *)ifname);
+
 	return iface;
 }
 
