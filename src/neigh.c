@@ -114,8 +114,9 @@ static void neigh_probing_timer_run(atimer_t *t)
 			continue;
 
 		inet_ntop(x->ip.family, &x->ip.addr, ipbuf, sizeof(ipbuf));
-		snprintf(cmd, 255, "arping -c 2 -w 1 -I %s %s &", e->ifname, ipbuf);
-		system(cmd); /* Flawfinder: ignore */
+		snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -D %s &", e->ifname, ipbuf);
+		dbg("Probe cmd is %s\n", cmd);
+		runCmd(cmd); /* Flawfinder: ignore */
 	}
 }
 
@@ -432,7 +433,6 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
-	struct timeval new_next_tmo = { 0 };
 
 
 	e = neigh_lookup(nq, macaddr);
@@ -461,8 +461,8 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		strncpy(e->ifname, ifname, 15);
 		getcurrtime(&tsp);
 		e->ageing_time = timeout;
-		timeradd_msecs(&tsp, e->ageing_time, &e->ageing_tmo);
-		e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
+//		timeradd_msecs(&tsp, e->ageing_time, &e->ageing_tmo);
+//		e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
 
 		if (ip) {
 			list_for_each_entry(ipaddr, &e->iplist, list) {
@@ -482,12 +482,10 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		}
 
 		if (timer_pending(&q->ageing_timer)) {
-			timersub(&e->ageing_tmo, &tsp, &new_next_tmo);
 
-			if (timercmp(&q->next_tmo, &new_next_tmo, >)) {
-				q->next_tmo.tv_sec = new_next_tmo.tv_sec;
-				q->next_tmo.tv_usec = new_next_tmo.tv_usec;
-
+			if (timercmp(&q->next_tmo, &e->ageing_tmo, >)) {
+				q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
+				q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 				timer_set(&q->ageing_timer, e->ageing_time);
 				//fprintf(stderr, "Update ageout timer for " MACFMT "========>\n",
 				//	MAC2STR(macaddr));
@@ -505,6 +503,9 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 	e = neigh_entry_create(macaddr, state, ifname, type, timeout, cookie);
 	if (e) {
 		int idx = neigh_hash(macaddr);
+		struct ip_address_entry *ipaddr;
+		bool ipknown = false;
+
 
 		pthread_mutex_lock(&q->qlock);
 		hlist_add_head(&e->hlist, &q->table[idx]);
@@ -527,6 +528,23 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
 			q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, e->ageing_time);
+		}
+
+		if (ip) {
+			list_for_each_entry(ipaddr, &e->iplist, list) {
+				if (ipaddr_equal(&ipaddr->ip, ip))
+					ipknown = true;
+			}
+
+			if (!ipknown) {
+				struct ip_address_entry *new;
+
+				new = calloc(1, sizeof(*new));
+				if (new) {
+					memcpy(&new->ip, ip, sizeof(*ip));
+					list_add_tail(&new->list, &e->iplist);
+				}
+			}
 		}
 
 		pthread_mutex_unlock(&q->qlock);
