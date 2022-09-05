@@ -102,9 +102,9 @@ static void neigh_probing_timer_run(atimer_t *t)
 {
 	struct neigh_entry *e = container_of(t, struct neigh_entry, probing_timer);
 	struct ip_address_entry *x;
+	struct timeval now = {0};
 
-
-	dbg("Probe " MACFMT " ===>\n", MAC2STR(e->macaddr));
+	getcurrtime(&now);
 
 	list_for_each_entry(x, &e->iplist, list) {
 		char cmd[256] = {0};
@@ -115,7 +115,7 @@ static void neigh_probing_timer_run(atimer_t *t)
 
 		inet_ntop(x->ip.family, &x->ip.addr, ipbuf, sizeof(ipbuf));
 		snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -D %s &", e->ifname, ipbuf);
-		dbg("Probe cmd is %s\n", cmd);
+		dbg("[%jd.%jd]  %s\n", now.tv_sec, now.tv_usec, cmd);
 		runCmd(cmd); /* Flawfinder: ignore */
 	}
 }
@@ -135,8 +135,7 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 	hlist_for_each_entry_safe(e, tmp, head, hlist) {
 		if (!timercmp(&e->ageing_tmo, &now, >)) {
 			/* schedule a one-time probing for this entry after 1s.
-			 * If no response within 5s, then delete it from this
-			 * active list.
+			 * If it does not become reachable within 15s, then delete it.
 			 */
 			if (e->state != NEIGH_STATE_REACHABLE) {
 				if (!e->probing) {
@@ -433,36 +432,38 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
+	struct timeval tsp = { 0 };
 
+
+	getcurrtime(&tsp);
 
 	e = neigh_lookup(nq, macaddr);
 	if (e) {
-		struct timeval tsp = { 0 };
 		struct ip_address_entry *ipaddr;
 		bool ipknown = false;
 
-		dbg7("Update: macaddr = " MACFMT " state = 0x%04x\n",
-		     MAC2STR(macaddr), state);
+		dbg("[%jd.%jd] Neigh " MACFMT " changed. state 0x%04x -> 0x%04x\n",
+		    tsp.tv_sec, tsp.tv_usec, MAC2STR(macaddr), e->state, state);
 
 		pthread_mutex_lock(&q->qlock);
 		e->state = state;
 		if (type != NEIGH_TYPE_UNKNOWN)
 			e->type = type;
 
-		/* reset probing if state becomes reachable */
-		if ((e->state == NEIGH_STATE_REACHABLE) &&
-				(e->probing || timer_pending(&e->probing_timer))) {
-			dbg7("Resetting PROBING timer for " MACFMT "\n",
-			     MAC2STR(e->macaddr));
-			timer_del(&e->probing_timer);
-			e->probing = 0;
-		}
-
 		strncpy(e->ifname, ifname, 15);
-		getcurrtime(&tsp);
-		e->ageing_time = timeout;
-//		timeradd_msecs(&tsp, e->ageing_time, &e->ageing_tmo);
-//		e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
+
+		if (e->state == NEIGH_STATE_REACHABLE) {
+			if (e->probing || timer_pending(&e->probing_timer)) {
+				/* stop probing timer as state becomes reachable */
+				timer_del(&e->probing_timer);
+				e->probing = 0;
+			}
+
+			/* reset ageing timer for entry */
+			e->ageing_time = timeout;
+			timeradd_msecs(&tsp, e->ageing_time, &e->ageing_tmo);
+			e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
+		}
 
 		if (ip) {
 			list_for_each_entry(ipaddr, &e->iplist, list) {
@@ -481,17 +482,7 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			}
 		}
 
-		if (timer_pending(&q->ageing_timer)) {
-
-			if (timercmp(&q->next_tmo, &e->ageing_tmo, >)) {
-				q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
-				q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
-				timer_set(&q->ageing_timer, e->ageing_time);
-				//fprintf(stderr, "Update ageout timer for " MACFMT "========>\n",
-				//	MAC2STR(macaddr));
-			}
-		} else {
-			//fprintf(stderr, "Start ageout timer ========>\n");
+		if (!timer_pending(&q->ageing_timer)) {
 			q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
 			q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, e->ageing_time);
@@ -520,11 +511,9 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			if (timercmp(&q->next_tmo, &e->ageing_tmo, >)) {
 				q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
 				q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
-
 				timer_set(&q->ageing_timer, e->ageing_time);
 			}
 		} else {
-			//fprintf(stderr, "Start ageout timer ========>\n");
 			q->next_tmo.tv_sec = e->ageing_tmo.tv_sec;
 			q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, e->ageing_time);
