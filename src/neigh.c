@@ -115,7 +115,7 @@ static void neigh_probing_timer_run(atimer_t *t)
 
 		inet_ntop(x->ip.family, &x->ip.addr, ipbuf, sizeof(ipbuf));
 		snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -D %s &", e->ifname, ipbuf);
-		dbg("[%jd.%jd]  %s\n", now.tv_sec, now.tv_usec, cmd);
+		dbg("[%jd.%jd]  %s\n", (uintmax_t)now.tv_sec, (uintmax_t)now.tv_usec, cmd);
 		runCmd(cmd); /* Flawfinder: ignore */
 	}
 }
@@ -139,11 +139,13 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 			 */
 			if (e->state != NEIGH_STATE_REACHABLE) {
 				if (!e->probing) {
-					dbg7("probing timer started for " MACFMT "\n",
-							MAC2STR(e->macaddr));
+					dbg7("probing timer started for " MACFMT " probe count = %d \n",
+							MAC2STR(e->macaddr), e->probe_cnt);
 					timer_init(&e->probing_timer, neigh_probing_timer_run);
 					timer_set(&e->probing_timer, 1000);
-					e->probing = 1;
+					e->probe_cnt++;
+					if (e->probe_cnt > MAX_PROBE_COUNT)
+						e->probing = 1;
 
 					/* give 1+15s for probing the entry to complete */
 					e->ageing_time = 16000;
@@ -158,6 +160,8 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 				} else {
 					dbg7("probing done!, remove entry for " MACFMT "\n",
 							MAC2STR(e->macaddr));
+					dbg("Removing probe entry[%jd.%jd] \n", (uintmax_t)now.tv_sec,
+							(uintmax_t)now.tv_usec);
 					st->pending_cnt--;
 					hlist_del(&e->hlist, head);
 					/* fprintf(stderr, MACFMT " state = 0x%04x aged out!\n",
@@ -443,7 +447,7 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		bool ipknown = false;
 
 		dbg("[%jd.%jd] Neigh " MACFMT " changed. state 0x%04x -> 0x%04x\n",
-		    tsp.tv_sec, tsp.tv_usec, MAC2STR(macaddr), e->state, state);
+		    (uintmax_t)tsp.tv_sec, (uintmax_t)tsp.tv_usec, MAC2STR(macaddr), e->state, state);
 
 		pthread_mutex_lock(&q->qlock);
 		e->state = state;
@@ -453,11 +457,12 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		strncpy(e->ifname, ifname, 15);
 
 		if (e->state == NEIGH_STATE_REACHABLE) {
-			if (e->probing || timer_pending(&e->probing_timer)) {
+			if (timer_pending(&e->probing_timer)) {
 				/* stop probing timer as state becomes reachable */
 				timer_del(&e->probing_timer);
-				e->probing = 0;
 			}
+			e->probing = 0;
+			e->probe_cnt = 0;
 
 			/* reset ageing timer for entry */
 			e->ageing_time = timeout;

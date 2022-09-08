@@ -15,6 +15,7 @@
 
 #define NEIGH_ENTRIES_MAX		128
 #define NEIGH_AGEOUT_DEFAULT		60000	/* msecs */
+#define MAX_PROBE_COUNT			2
 
 #ifndef MAC_ADDR_HASH
 #define MAC_ADDR_HASH(a)	(a[0] ^ a[1] ^ a[2] ^ a[3] ^ a[4] ^ a[5])
@@ -58,6 +59,7 @@ struct neigh_entry {
 
 	uint32_t ageing_time;    /* in msecs */
 	struct timeval ageing_tmo;
+	int probe_cnt;
 };
 
 struct neigh_queue {
