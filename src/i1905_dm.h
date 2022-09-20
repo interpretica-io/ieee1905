@@ -33,7 +33,6 @@ enum i1905_registrar_type {
 	I1905_REGISTRAR_2G    = 1 << 0,
 	I1905_REGISTRAR_5G    = 1 << 1,
 	I1905_REGISTRAR_60G   = 1 << 2,
-	I1905_REGISTRAR_6G    = 1 << 3,
 
 	//_I1905_REGISTRAR_MAX,
 	//I1905_NUM_REGISTRAR = _I1905_REGISTRAR_MAX,
@@ -156,9 +155,9 @@ enum i1905_mediatype {
 	I1905_802_11AC_5_GHZ             = (0x0105),
 	I1905_802_11AD_60_GHZ            = (0x0106),
 	I1905_802_11AF_GHZ               = (0x0107),
-	I1905_802_11AX_2_4_GHZ           = (0x0108),  /* 11ax */
-	I1905_802_11AX_5_GHZ             = (0x0109),  /* 11ax */
-	I1905_802_11AX_6_GHZ             = (0x010a),  /* 11ax */
+#ifdef WIFI_EASYMESH
+	I1905_802_11AX                   = (0x0108),  /* 11ax */
+#endif
 	I1905_1901_WAVELET               = (0x0200),
 	I1905_1901_FFT                   = (0x0201),
 	I1905_MOCA_V1_1                  = (0x0300),
@@ -171,23 +170,18 @@ enum i1905_mediatype {
 
 
 #define IS_MEDIA_WIFI(m)	\
-	((m) >= I1905_802_11B_2_4_GHZ && (m) <= I1905_802_11AX_6_GHZ)
+	((m) >= I1905_802_11B_2_4_GHZ && (m) < I1905_1901_WAVELET)
 
 
 #define IS_MEDIA_WIFI_5GHZ(m)			\
 	((m) == I1905_802_11A_5_GHZ ||		\
 	 (m) == I1905_802_11N_5_GHZ ||		\
-	 (m) == I1905_802_11AC_5_GHZ ||		\
-	 (m) == I1905_802_11AX_5_GHZ)
+	 (m) == I1905_802_11AC_5_GHZ)
 
 #define IS_MEDIA_WIFI_2GHZ(m)			\
 	((m) == I1905_802_11B_2_4_GHZ ||	\
 	 (m) == I1905_802_11G_2_4_GHZ ||	\
-	 (m) == I1905_802_11N_2_4_GHZ ||	\
-	 (m) == I1905_802_11AX_2_4_GHZ)
-
-#define IS_MEDIA_WIFI_6GHZ(m)			\
-	((m) == I1905_802_11AX_6_GHZ)
+	 (m) == I1905_802_11N_2_4_GHZ)
 
 struct i1905_fwdrule {
 	struct list_head iflist;	/* list of ifnames/macaddres FIXME */
@@ -267,6 +261,7 @@ struct i1905_interface {
 
 	void *device;			/**< points to struct 1905_device it belongs to */
 
+	int band;			/**< freq-band in GHz */
 	enum i1905_mediatype media;	/**< media type of this interface */
 	uint8_t *mediainfo;		/**< ieee80211_info, ieee1901_info etc. depending on media type */
 

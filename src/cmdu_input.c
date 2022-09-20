@@ -631,8 +631,7 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		dbg("WiFi interface %s  media = %u\n", ifs->ifname, ifs->media);
 
 		if ((IS_MEDIA_WIFI_2GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) ||
-		    (IS_MEDIA_WIFI_5GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ) ||
-		    (IS_MEDIA_WIFI_6GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_6_GHZ)) {
+		    (IS_MEDIA_WIFI_5GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ)) {
 
 			if (!((struct i1905_interface_private *)ifs->priv)->configured) {
 				ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from);

@@ -294,7 +294,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		uint32_t seg0_idx, seg1_idx;
 		uint32_t bandwidth;
 		uint32_t channel;
-		uint8_t band = 5;
+		uint32_t band = 0;
 		int ret;
 
 		info("%s: is WiFi ", ifname);
@@ -309,6 +309,11 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 		wifi = (struct ieee80211_info *)n->mediainfo;
 
+		/* get operating band */
+		ret = platform_wifi_get_freqband(ifname, &band);
+		if (!ret)
+			n->band = band;
+
 		/* get channel and bandwidth */
 		ret = platform_wifi_get_channel(ifname, &channel, &bandwidth,
 						&seg0_idx, &seg1_idx);
@@ -317,10 +322,14 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 			wifi->ap_channel_seg1_idx = seg1_idx;
 			wifi->ap_bandwidth = bandwidth;
 
-			if (channel > 0 && channel <= 14)
-				band = 2;
-			else if (channel >= 36 && channel < 200)
-				band = 5;
+			if (band == 0) {
+				if (channel > 0 && channel <= 14)
+					band = 2;
+				else if (channel >= 36 && channel < 200)
+					band = 5;
+
+				n->band = band;
+			}
 		}
 
 		/* get standard */
@@ -374,14 +383,13 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 			n->authenticated ? "": "not-");
 
 		if (wifi->role == IEEE80211_ROLE_AP) {
-			if (IS_MEDIA_WIFI_2GHZ(n->media) &&
-			    i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ)) {
+			if (i1905_is_registrar(priv)) {
+				n->is_registrar = true;
+			} else if (IS_MEDIA_WIFI_2GHZ(n->media) &&
+				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ)) {
 				n->is_registrar = true;
 			} else if (IS_MEDIA_WIFI_5GHZ(n->media) &&
 				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_5_GHZ)) {
-				n->is_registrar = true;
-			} else if (IS_MEDIA_WIFI_6GHZ(n->media) &&
-				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_6_GHZ)) {
 				n->is_registrar = true;
 			}
 		}
@@ -1296,13 +1304,15 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	//wifi_get_supp_security(n->ifname, &auth, &enc);
 	//wifi_get_wps_device_info(n->ifname, struct wps_device *info);
 
-	if (IS_MEDIA_WIFI_2GHZ(n->media)) {
+	if (n->band == 2)
 		band = WPS_RF_24GHZ;
-	} else if (IS_MEDIA_WIFI_5GHZ(n->media)) {
+	else if (n->band == 5)
 		band = WPS_RF_50GHZ;
-	} else if (IS_MEDIA_WIFI_6GHZ(n->media)) {
-		band = WPS_RF_6GHZ;
-	}
+	else if (n->band == 60)
+		band = WPS_RF_60GHZ;
+	else
+		band = n->band;
+
 
 	ret = i1905_get_apsettings_for_band(priv, band, &wsc->cred);
 	if (ret) {
@@ -1883,12 +1893,19 @@ bool i1905_has_registrar(void *priv, uint8_t freqband)
 	return false;
 }
 
+bool i1905_is_registrar(void *priv)
+{
+	struct i1905_private *p = priv;
+
+	if (p && p->cfg.registrar == I1905_CONFIG_REGISTRAR_ALL)
+		return true;
+
+	return false;
+}
+
 int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 				   struct wps_credential *ap)
 {
-	if (band != WPS_RF_24GHZ && band != WPS_RF_50GHZ)
-		return -1;
-
 	dbg("%s: init apconfig for wsc band = %u\n", __func__, band);
 
 	ap->band = band;
@@ -1921,17 +1938,21 @@ int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 	}
 
 	list_for_each_entry(ap, &p->cfg.reglist, list) {
-		if (!(BIT(ap->band) & band))
-			continue;
+		if (band == ap->band) {
+			cred->band = ap->band;
+		} else {
+			if (!(BIT(ap->band) & band))
+				continue;
 
-		if (!!(band & WPS_RF_24GHZ))
-			cred->band = WPS_RF_24GHZ;
-		else if (!!(band & WPS_RF_50GHZ))
-			cred->band = WPS_RF_50GHZ;
-		else if (!!(band & WPS_RF_60GHZ))
-			cred->band = WPS_RF_60GHZ;
-		else
-			continue;
+			if (!!(band & WPS_RF_24GHZ))
+				cred->band = WPS_RF_24GHZ;
+			else if (!!(band & WPS_RF_50GHZ))
+				cred->band = WPS_RF_50GHZ;
+			else if (!!(band & WPS_RF_60GHZ))
+				cred->band = WPS_RF_60GHZ;
+			else
+				continue;
+		}
 
 		memcpy(cred->ssid, ap->ssid, ap->ssidlen);
 		cred->ssidlen = ap->ssidlen;
@@ -2090,9 +2111,8 @@ int i1905_init(void **priv, void *opts)
 
 	i1905_dump_config(&p->cfg);
 
-	dbg("%s:  priv = %p  registrar (2G = %d, 5G = %d))\n", __func__, p,
-	    !!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_2G)),
-	    !!(p->cfg.registrar & BIT(I1905_CONFIG_REGISTRAR_5G)));
+	dbg("%s:  priv = %p  mode = %s )\n", __func__, p,
+			p->cfg.registrar ? "registrar" : "enrollee");
 
 
 	ret = i1905_init_al(p);

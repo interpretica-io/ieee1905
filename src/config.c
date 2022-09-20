@@ -63,6 +63,7 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 	struct uci_element *e;
 	struct uci_option *op;
 	bool found = false;
+	char bandstr[8] = {0};
 
 
 	ctx = uci_alloc_context();
@@ -87,10 +88,7 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 			if (op->type == UCI_TYPE_STRING && !strncmp(x->name, "band", 4)) {
 				int t = atoi(op->v.string);
 
-				if ((t == 5 && ap->band == I1905_CONFIG_REGISTRAR_5G) ||
-				    (t == 2 && ap->band == I1905_CONFIG_REGISTRAR_2G) ||
-				    (t == 6 && ap->band == I1905_CONFIG_REGISTRAR_6G)) {
-
+				if (t == ap->band) {
 					found = true;
 					break;
 				}
@@ -98,7 +96,7 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 		}
 
 		if (found) {
-			fprintf(stderr, "section 'ap' for band %d present\n",
+			fprintf(stderr, "section 'ap' for band %u present\n",
 				ap->band);
 			break;
 		}
@@ -107,20 +105,8 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 	if (!found)
 		uci_add_section(ctx, pkg, section_type, &sec);
 
-	switch (ap->band) {
-	case I1905_CONFIG_REGISTRAR_2G:
-		uci_add_option(ctx, pkg, sec, "band", "2", false);
-		break;
-	case I1905_CONFIG_REGISTRAR_5G:
-		uci_add_option(ctx, pkg, sec, "band", "5", false);
-		break;
-	case I1905_CONFIG_REGISTRAR_6G:
-		uci_add_option(ctx, pkg, sec, "band", "6", false);
-		break;
-	default:
-		break;
-	}
-
+	snprintf(bandstr, sizeof(bandstr) - 1, "%u", ap->band);
+	uci_add_option(ctx, pkg, sec, "band", bandstr, false);
 	uci_add_option(ctx, pkg, sec, "ssid", ap->ssid, false);
 	uci_add_option(ctx, pkg, sec, "key", ap->key, false);
 	if (ap->auth_type == 0x0020) /* WPS_AUTH_WPA2PSK */
@@ -209,17 +195,19 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 	if (tb[I1905_REGISTRAR]) {
 		const char *val = tb[I1905_REGISTRAR]->v.string;
 
-		if (strstr(val, "5"))
-			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_5G);
 
-		if (strstr(val, "2"))
-			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_2G);
+		if (!strstr(val, "*")) {
+			cfg->registrar = I1905_CONFIG_REGISTRAR_ALL;
+		} else {
+			if (strstr(val, "5"))
+				cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_5G);
 
-//		if (strstr(val, "60"))
-//			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_60G);
+			if (strstr(val, "2"))
+				cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_2G);
 
-		if (!strstr(val, "6"))
-			cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_6G);
+			if (strstr(val, "60"))
+				cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_60G);
+		}
 	}
 
 
@@ -342,25 +330,15 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 
 	if (tb[I1905_AP_BAND]) {
 		const char *val = tb[I1905_AP_BAND]->v.string;
+		int band = atoi(val);
 
-		switch (atoi(val)) {
-		case 2:
-			ap->band = I1905_CONFIG_REGISTRAR_2G;
-			break;
-		case 5:
-			ap->band = I1905_CONFIG_REGISTRAR_5G;
-			break;
-		case 60:
-			ap->band = I1905_CONFIG_REGISTRAR_60G;
-			break;
-		case 6:
-			ap->band = I1905_CONFIG_REGISTRAR_6G;
-			break;
-		default:
+		if (band < 0) {
+			fprintf(stderr, "Ignore ap config for band %d\n", band);
 			free(ap);
-			fprintf(stderr, "Ignore ap config for band %d\n", atoi(val));
 			return 0;
 		}
+
+		ap->band = band;
 	}
 
 	if (tb[I1905_AP_SSID]) {
@@ -658,7 +636,7 @@ int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
 		return -1;
 
 	memset(ap, 0, sizeof(*ap));
-	ap->band = I1905_CONFIG_REGISTRAR_5G;
+	ap->band = 0;
 	ap->ssidlen = 0;
 	ap->keylen = 0;
 	ap->auth_type = 0x0020;  /* WPS_AUTH_WPA2PSK */
@@ -691,7 +669,6 @@ int i1905_dump_config(struct i1905_config *cfg)
 {
 	struct i1905_apconfig *ap;
 	struct i1905_iface_config *ifcfg;
-	uint8_t etoband[] = { 2, 5, 60, 6 };
 
 	if (!cfg)
 		return -1;
@@ -713,10 +690,7 @@ int i1905_dump_config(struct i1905_config *cfg)
 	fprintf(stderr, " Role: %s\n", cfg->registrar ? "Registrar" : "Non-Registrar");
 	if (cfg->registrar) {
 		list_for_each_entry(ap, &cfg->reglist, list) {
-			if (ap->band < 0 || ap->band > I1905_CONFIG_REGISTRAR_6G)
-				continue;
-
-			fprintf(stderr, "    Freq band   : %d GHz\n", etoband[ap->band]);
+			fprintf(stderr, "    Freq band   : %u GHz\n", ap->band);
 			fprintf(stderr, "    AP-creds\n");
 			fprintf(stderr, "      Ssid      : %s\n", ap->ssid);
 			fprintf(stderr, "      Auth: 0x%x\n", ap->auth_type);

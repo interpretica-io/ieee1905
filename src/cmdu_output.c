@@ -320,9 +320,13 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 
 		memcpy(liface->macaddr, ifs->macaddr, 6);
 		BUF_PUT_BE16(liface->mediatype, ifs->media);
-		if (IS_MEDIA_WIFI(ifs->media))
+		if (IS_MEDIA_WIFI(ifs->media)) {
 			liface->sizeof_mediainfo = sizeof(struct ieee80211_info);
-		else
+#ifdef WIFI_EASYMESH
+			if (ifs->media == I1905_802_11AX)
+				liface->sizeof_mediainfo = 0;
+#endif
+		} else
 			liface->sizeof_mediainfo = 0;
 
 		if (liface->sizeof_mediainfo && ifs->mediainfo) {

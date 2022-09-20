@@ -32,11 +32,14 @@ enum i1905_apband_config {
 	I1905_CONFIG_REGISTRAR_2G,
 	I1905_CONFIG_REGISTRAR_5G,
 	I1905_CONFIG_REGISTRAR_60G,
-	I1905_CONFIG_REGISTRAR_6G,
+	I1905_CONFIG_REGISTRAR_NUM,
 };
 
+#define I1905_CONFIG_REGISTRAR_NONE	0
+#define I1905_CONFIG_REGISTRAR_ALL	0xff
+
 struct i1905_apconfig {
-	enum i1905_apband_config band;
+	uint32_t band;
 	size_t ssidlen;
 	uint8_t ssid[32];
 	size_t keylen;

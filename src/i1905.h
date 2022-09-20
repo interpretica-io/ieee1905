@@ -105,6 +105,7 @@ int i1905_register_nlevents(struct i1905_private *priv);
 void i1905_unregister_nlevents(struct i1905_private *priv);
 
 bool i1905_has_registrar(void *priv, uint8_t freqband);
+bool i1905_is_registrar(void *priv);
 
 int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 			       bool is_brif, int br_ifindex, bool dellink);

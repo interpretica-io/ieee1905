@@ -134,6 +134,38 @@ int platform_wifi_get_channel(const char *ifname, uint32_t *channel,
 	return ret;
 }
 
+int platform_wifi_get_freqband(const char *ifname, uint32_t *band)
+{
+	enum wifi_band b;
+	int ret;
+
+	*band = 0;
+	ret = wifi_get_oper_band(ifname, &b);
+	if (ret)
+		return -1;
+
+	info("Oper-band: %d\n", b);
+	switch (b) {
+	case BAND_2:
+		*band = 2;
+		break;
+	case BAND_5:
+		*band = 5;
+		break;
+	case BAND_60:
+		*band = 60;
+		break;
+	case BAND_6:
+		*band = 6;
+		break;
+	default:
+		ret = -1;
+		break;
+	}
+
+	return ret;
+}
+
 int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 {
 	int ret;
@@ -151,25 +183,16 @@ int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 	if (ret)
 		return -1;
 
+	info("Oper-band: %d\n", band);
 	ret = wifi_get_oper_stds(ifname, &s);
 	if (ret)
 		return -1;
 
+	info("Oper-Standards: %d\n", s);
+
 	if (!!(s & WIFI_AX)) {
-		switch (band) {
-		case BAND_2:
-			*std = I1905_802_11AX_2_4_GHZ;
-			break;
-		case BAND_5:
-			*std = I1905_802_11AX_5_GHZ;
-			break;
-		case BAND_6:
-			*std = I1905_802_11AX_6_GHZ;
-			break;
-		default:
-			break;
-		}
 		info("802.11ax\n");
+		*std = I1905_802_11AX;
 	} else if (!!(s & WIFI_AC)) {
 		*std = I1905_802_11AC_5_GHZ;
 		info("802.11ac\n");

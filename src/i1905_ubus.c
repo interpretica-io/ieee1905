@@ -68,9 +68,9 @@ static const char *media_type2str(enum i1905_mediatype m)
 	C2S(802_11AC_5_GHZ)
 	C2S(802_11AD_60_GHZ)
 	C2S(802_11AF_GHZ)
-	C2S(802_11AX_2_4_GHZ)
-	C2S(802_11AX_5_GHZ)
-	C2S(802_11AX_6_GHZ)
+#ifdef WIFI_EASYMESH
+	C2S(802_11AX)
+#endif
 	C2S(1901_WAVELET)
 	C2S(1901_FFT)
 	C2S(MOCA_V1_1)
@@ -219,9 +219,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		if (!!(cfg->registrar & I1905_REGISTRAR_60G))
 			blobmsg_add_string(bb, "", "60GHz");
 
-		if (!!(cfg->registrar & I1905_REGISTRAR_6G))
-			blobmsg_add_string(bb, "", "6GHz");
-
 		blobmsg_close_array(bb, a);
 	} else {
 		blobmsg_add_u8(bb, "registrar", false);
@@ -254,6 +251,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 				   "up" : "down");
 
 		blobmsg_add_string(bb, "media", media_type2str(iface->media));
+		blobmsg_add_u32(bb, "band", iface->band);
 
 		sprintf(ouistring, "%02x%02x%02x", iface->genphy.oui[0],
 			iface->genphy.oui[1], iface->genphy.oui[2]);

@@ -214,11 +214,13 @@ static int mapclient_sub_cb(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct ubus_subscriber *s = container_of(obj, struct ubus_subscriber, obj);
 	struct mapmodule_context *mod = container_of(s, struct mapmodule_context, sub);
+	/*
 	char *str;
 
 	str = blobmsg_format_json(msg, true);
 	fprintf(stdout, "Received notification '%s': %s\n", type, str);
 	free(str);
+	*/
 
 	if (mod->sub_cb)
 		mod->sub_cb(mod->bus, mod->priv, msg);
