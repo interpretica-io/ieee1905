@@ -366,6 +366,7 @@ struct tlv_metric_report_policy {
 		uint8_t util_threshold;
 #define INCLUDE_STA_STATS		0x80
 #define INCLUDE_STA_LINK_METRICS	0x40
+#define INCLUDE_STA_STATUS_REPORT	0x20
 		uint8_t include;
 	} policy[];
 } __attribute__((packed));
@@ -1150,6 +1151,17 @@ struct tlv_dpp_chirp {
 	struct dpp_chirp_enrollee dst;
 	uint8_t hashlen;
 	uint8_t hash[];
+} __attribute__ ((packed));
+
+
+/** TLV: Associated Wi-Fi 6 STA Status Report */
+struct tlv_assoc_wifi6_sta_status_report {
+	uint8_t macaddr[6];
+	uint8_t num_queue;
+	struct assoc_sta_status_report_queue {
+		uint8_t tid;
+		uint8_t qsize;
+	} __attribute__ ((packed)) queue[];
 } __attribute__ ((packed));
 
 
