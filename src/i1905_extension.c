@@ -304,3 +304,21 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 	*mid = !ret ? msgid : 0xffff;
 	return ret;
 }
+
+int ieee1905_get_alid(void *ieee1905, uint8_t *aladdr)
+{
+	struct i1905_context *i1905;
+	struct i1905_private *p;
+
+	if (!ieee1905 || !aladdr)
+		return -1;
+
+	i1905 = (struct i1905_context *)ieee1905;
+	if (!i1905->context)
+		return -1;
+
+	p = i1905->context;
+	memcpy(aladdr, p->dm.self.aladdr, 6);
+
+	return 0;
+}
