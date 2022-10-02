@@ -19,5 +19,4 @@ ieee1905d
 *.xml
 src/xcp
 .DS_Store
-src/tests/mapclient1
-src/tests/mapclient2
+src/extensions/***/mapclient*

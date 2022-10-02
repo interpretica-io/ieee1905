@@ -13,7 +13,10 @@ UTIL-OBJS += cntlrsync.o
 endif
 
 
-all: libmaputil.so $(MAP_PLUGIN)
+all: libmaputil.so $(MAP_PLUGIN) tests
+
+tests:
+	$(MAKE) -C tests all
 
 libmaputil.so: $(UTIL-OBJS)
 	$(CC) -shared -Wl,-soname,libmaputil.so $^ -o $@
@@ -38,3 +41,5 @@ install:
 
 clean:
 	rm -f *.o *.so*
+
+.PHONY: tests clean

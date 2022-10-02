@@ -1,7 +1,12 @@
 
 CC ?= gcc
-CFLAGS += -g -Wall -I../.. -I../../extensions/map
-LDFLAGS += -L../.. -L../../extensions/map
+CFLAGS += -g -Wall -I../../../ -I../../.. -I../../../extensions/map
+LDFLAGS += -L../../../ -L../.. -L../../../extensions/map
+
+ifeq ($(CC),clang)
+	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
+endif
+
 
 LIBS = -lubox -lubus -ljson-c -lblobmsg_json -luci -leasy
 LIBS += -lmaputil -lieee1905 -lmidgen
