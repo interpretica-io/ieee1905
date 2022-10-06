@@ -43,12 +43,7 @@ int timer_del(atimer_t *t)
 
 int timer_pending(atimer_t *t)
 {
-	int ret;
-
 	struct uloop_timeout *ut = (struct uloop_timeout *)t;
 
-	ret = uloop_timeout_remaining(ut);
-
-	return (ret < 0) ? 0 : 1;
+	return ut->pending == true ? 1 : 0;
 }
-
