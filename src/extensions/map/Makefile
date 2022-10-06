@@ -2,9 +2,17 @@
 CFLAGS += -I. -I../.. -O2 -Wall -g -Werror
 LDFLAGS += -L.
 
+ifeq ($(CC),clang)
+	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
+endif
+
 MAP_PLUGIN = map.so
 OBJS = map.o \
        map_module.o
+
+OBJS += aes-siv.o \
+	i1905_security.o \
+	i1905_eapol.o
 
 UTIL-OBJS = maputil.o
 

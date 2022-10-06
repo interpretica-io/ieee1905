@@ -42,9 +42,9 @@ OBJS += i1905_wifi.o
 endif
 
 
-OBJS += aes-siv.o \
-	i1905_security.o \
-	i1905_eapol.o
+#OBJS += aes-siv.o \
+#	i1905_security.o \
+#	i1905_eapol.o
 
 
 LIBOBJS = cmdu.o \
