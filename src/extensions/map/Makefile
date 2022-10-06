@@ -10,9 +10,12 @@ MAP_PLUGIN = map.so
 OBJS = map.o \
        map_module.o
 
+v=$(patsubst -DEASYMESH_VERSION=%,%,$(filter -DEASYMESH_VERSION=%,$(CFLAGS)))
+ifeq (4,$(v))
 OBJS += aes-siv.o \
 	i1905_security.o \
 	i1905_eapol.o
+endif
 
 UTIL-OBJS = maputil.o
 

@@ -4,8 +4,8 @@ CFLAGS +=-I. -D_GNU_SOURCE
 CFLAGS += -ggdb3 -Wall -Werror
 CFLAGS += -I/usr/include/libnl3
 
-#CFLAGS += -DWIFI_EASYMESH
-#CFLAGS += -DEASYMESH_VERSION=4
+CFLAGS += -DWIFI_EASYMESH
+CFLAGS += -DEASYMESH_VERSION=4
 
 ifeq ($(CC),clang)
 	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
