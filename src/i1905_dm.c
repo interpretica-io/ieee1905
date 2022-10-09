@@ -110,7 +110,7 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_device *rdev = NULL;
 
-	//TODO: improve lookup
+
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
 		if (hwaddr_equal(rdev->aladdr, aladdr)) {
 			/* reset ageout */
@@ -120,54 +120,6 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	}
 
 	return NULL;
-}
-
-struct i1905_net_neighbor *i1905_dm_neighbor_nbr_lookup(struct i1905_device *rdev,
-							uint8_t *aladdr)
-{
-	struct i1905_net_neighbor *rnbr = NULL;
-
-
-	list_for_each_entry(rnbr, &rdev->nbrlist, list) {
-		if (hwaddr_equal(rnbr->aladdr, aladdr))
-			return rnbr;
-	}
-
-	return NULL;
-}
-
-struct i1905_net_neighbor *i1905_dm_neighbor_nbr_create(void)
-{
-	struct i1905_net_neighbor *rnbr;
-
-	rnbr = calloc(1, sizeof(*rnbr));
-	if (!rnbr) {
-		fprintf(stderr, "-ENOMEM\n");
-		return NULL;
-	}
-
-	//INIT_LIST_HEAD(&rnbr->riflist);
-	INIT_LIST_HEAD(&rnbr->metriclist);
-
-	return rnbr;
-}
-
-int i1905_dm_neighbor_nbrlist_flush(struct i1905_interface *iface, uint8_t *aladdr)
-{
-	struct i1905_device *rdev = NULL;
-
-
-	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
-	if (!rdev) {
-		fprintf(stderr, "ALERT! received response from unknown device\n");
-		return -1;
-	}
-
-	//TODO: rnbr->metriclist - remove unused
-	list_flush(&rdev->nbrlist, struct i1905_net_neighbor, list);
-	rdev->num_neighbor_1905 = 0;
-
-	return 0;
 }
 
 struct i1905_neighbor_interface *i1905_dm_interface_peer_create(struct i1905_interface *iface)
@@ -284,6 +236,33 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 	iface->num_links = 0;
 }
 
+void i1905_invalidate_links(struct i1905_interface *iface)
+{
+	struct i1905_neighbor_interface *link;
+
+	list_for_each_entry(link, &iface->nbriflist, list) {
+		link->invalid = true;
+	}
+}
+
+void i1905_free_invalid_links(struct i1905_interface *iface)
+{
+	struct i1905_neighbor_interface *link, *tmp;
+
+
+	list_for_each_entry_safe(link, tmp, &iface->nbriflist, list) {
+		if (!link->invalid)
+			continue;
+
+		if (timer_pending(&link->staletimer))
+			timer_del(&link->staletimer);
+
+		list_del(&link->list);
+		iface->num_links--;
+		free(link);
+	}
+}
+
 void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 {
 	if (!iface)
@@ -309,12 +288,12 @@ void i1905_dm_neighbor_free(struct i1905_device *dev)
 	list_flush(&dev->ipv4list, struct i1905_ipv4, list);
 	list_flush(&dev->ipv6list, struct i1905_ipv6, list);
 	list_flush(&dev->vendorlist, struct i1905_vendor_info, list);
-	list_flush(&dev->nbrlist, struct i1905_net_neighbor, list);
 	//list_flush(&dev->l2_nbrlist, struct i1905_l2_neighbor, list);
 	list_flush(&dev->brlist, struct i1905_bridge_tuple, list);
 
 	list_for_each_entry_safe(iface, tmp, &dev->iflist, list) {
 		list_del(&iface->list);
+		dev->num_interface--;
 		i1905_dm_neighbor_interface_free(iface);
 	}
 
@@ -366,7 +345,6 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 	INIT_LIST_HEAD(&rdev->vendorlist);
 	INIT_LIST_HEAD(&rdev->iflist);
 	//INIT_LIST_HEAD(&rdev->non1905_nbrlist);
-	INIT_LIST_HEAD(&rdev->nbrlist);
 	INIT_LIST_HEAD(&rdev->l2_nbrlist);
 	INIT_LIST_HEAD(&rdev->brlist);
 	//INIT_LIST_HEAD(&rdev->reglist);
@@ -379,7 +357,7 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 }
 
 #if 0
-struct i1905_neighbor_interface *i1905_dm_neighbor_nbr_lookup(struct i1905_interface *rif,
+struct i1905_neighbor_interface *i1905_dm_link_lookup(struct i1905_interface *rif,
 							      uint8_t *nbr_nbr_aladdr)
 {
 	struct i1905_neighbor_interface *nif = NULL;
@@ -428,6 +406,7 @@ void i1905_dm_neighbor_free_invalid_interfaces(struct i1905_device *rdev)
 	list_for_each_entry_safe(rif, tmp, &rdev->iflist, list) {
 		if (rif->invalid) {
 			list_del(&rif->list);
+			rdev->num_interface--;
 			i1905_dm_neighbor_interface_free(rif);
 		}
 	}
@@ -459,7 +438,7 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 		rdev->num_interface++;
 	}
 
-	/* XXX: replace old non-1905 nbrlist with this one */
+	/* XXX: replace old non-1905 neighbor list with this one */
 	list_flush(&rif->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
 	rdev->num_neighbor_non1905 -= rif->num_neighbor_non1905;
 	rif->num_neighbor_non1905 = 0;
@@ -481,10 +460,11 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 	return 0;
 }
 
-int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
+int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
+				     struct i1905_device *rdev, struct tlv *t)
 {
-	struct tlv_1905neighbor *nbr =
-				(struct tlv_1905neighbor *)t->data;
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct tlv_1905neighbor *nbr = (struct tlv_1905neighbor *)t->data;
 	struct i1905_interface *rif;
 	uint16_t remlen = tlv_length(t);
 	int j;
@@ -506,40 +486,57 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_device *rdev, struct tlv *t)
 		rdev->num_interface++;
 	}
 
-	/* free (any existing) 1905 links over this interface */
-	i1905_free_interface_links(rif);
+	/* invalidate current links over 'rif' */
+	i1905_invalidate_links(rif);
+	rdev->num_neighbor_1905 = 0;
 
 	remlen -= 6;	/* local_macaddr */
 	j = 0;
 
 	while (remlen >= sizeof(struct i1905_neighbor)) {
-		struct i1905_net_neighbor *rdev_nbr = NULL;
-		struct i1905_neighbor_interface *nif;
+		struct i1905_device *rrdev = NULL;
+		struct i1905_neighbor_interface *nif = NULL;
 
-		nif = i1905_dm_interface_peer_create(rif);
+
+		nif = i1905_dm_peer_lookup(rif, nbr->nbr[j].aladdr);
 		if (nif) {
+			nif->invalid = 0;
+		} else {
+			nif = i1905_dm_interface_peer_create(rif);
+			if (!nif) {
+				fprintf(stderr, "-ENOMEM\n");
+				return -1;
+			}
 			memcpy(nif->aladdr, nbr->nbr[j].aladdr, 6);
-			//XXX: nif->macaddr  - unknown here
-			nif->has_bridge = nbr->nbr[j].has_bridge;
+
 			list_add_tail(&nif->list, &rif->nbriflist);
 			rif->num_links++;
+		}
 
-			rdev_nbr = i1905_dm_neighbor_nbr_lookup(rdev, nif->aladdr);
-			if (!rdev_nbr) {
-				rdev_nbr = i1905_dm_neighbor_nbr_create();
-				if (rdev_nbr) {
-					memcpy(rdev_nbr->aladdr, nif->aladdr, 6);
-					memcpy(rdev_nbr->local_macaddr, rif->macaddr, 6);
-					rdev_nbr->br_present = nif->has_bridge;
-					list_add_tail(&rdev_nbr->list, &rdev->nbrlist);
-					rdev->num_neighbor_1905++;
-				}
+		/* 'nif->macaddr' is unknown here. It will be populated from
+		 * link-metric response.
+		 */
+		nif->has_bridge = nbr->nbr[j].has_bridge;
+
+		/* create neighbor-neighbor device if not known */
+		rrdev = i1905_dm_neighbor_lookup(iface, nif->aladdr);
+		if (!rrdev) {
+			rrdev = i1905_dm_neighbor_create();
+			if (rrdev) {
+				memcpy(rrdev->aladdr, nif->aladdr, 6);
+				rrdev->tsp = time(NULL);
+				list_add_tail(&rrdev->list, &self->topology.devlist);
+				self->topology.num_devices++;
 			}
 		}
+		rdev->num_neighbor_1905++;
 
 		remlen -= sizeof(struct i1905_neighbor);
 		j++;
 	}
+
+	/* delete links that are no longer valid through 'rif' */
+	i1905_free_invalid_links(rif);
 
 	return 0;
 }
@@ -757,9 +754,9 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_private *priv,
 
 int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *t)
 {
-	uint16_t remlen = tlv_length(t);
 	struct tlv_tx_linkmetric *txl = NULL;
 	struct tlv_rx_linkmetric *rxl = NULL;
+	uint16_t remlen = tlv_length(t);
 	struct tx_link_info *txlinfo;
 	struct rx_link_info *rxlinfo;
 	struct i1905_interface *rif;
@@ -801,28 +798,34 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		rdev->num_interface++;
 	}
 
-	/* replace old nbrlist with this one */
-	i1905_free_interface_links(rif);
-
+	/* invalidate current links through 'rif' before updating below */
+	i1905_invalidate_links(rif);
 
 	while (remlen >= remlen_min) {
 		struct i1905_neighbor_interface *nif;
-
-		nif = i1905_dm_interface_peer_create(rif);
-		if (!nif) {
-			fprintf(stderr, "-ENOMEM\n");
-			return -1;
-		}
+		int newlink = 0;
 
 		if (t->type == TLV_TYPE_TRANSMITTER_LINK_METRIC && txl) {
 			txlinfo = (struct tx_link_info *)&txl->link[j];
 
-			memcpy(nif->aladdr, txl->neighbor_aladdr, 6);
 
+			nif = i1905_dm_peer_lookup(rif, txl->neighbor_aladdr);
+			if (nif) {
+				nif->invalid = 0;
+			} else {
+				nif = i1905_dm_interface_peer_create(rif);
+				if (!nif) {
+					fprintf(stderr, "-ENOMEM\n");
+					return -1;
+				}
+				newlink = 1;
+			}
+
+			memcpy(nif->aladdr, txl->neighbor_aladdr, 6);
 			memcpy(nif->macaddr, txlinfo->neighbor_macaddr, 6);
 			BUF_PUT_BE16(nif->media, txlinfo->mediatype);
 			nif->has_bridge = txlinfo->has_bridge;
-			nif->metric.br_present = txlinfo->has_bridge;	// FIXME
+			nif->metric.br_present = txlinfo->has_bridge;
 			nif->metric.tx_errors = txlinfo->errors;
 			nif->metric.tx_packets = txlinfo->packets;
 			nif->metric.available = txlinfo->availability;
@@ -833,8 +836,20 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		} else if (t->type == TLV_TYPE_RECEIVER_LINK_METRIC && rxl) {
 			rxlinfo = (struct rx_link_info *)&rxl->link[j];
 
-			memcpy(nif->aladdr, rxl->neighbor_aladdr, 6);
 
+			nif = i1905_dm_peer_lookup(rif, rxl->neighbor_aladdr);
+			if (nif) {
+				nif->invalid = 0;
+			} else {
+				nif = i1905_dm_interface_peer_create(rif);
+				if (!nif) {
+					fprintf(stderr, "-ENOMEM\n");
+					return -1;
+				}
+				newlink = 1;
+			}
+
+			memcpy(nif->aladdr, rxl->neighbor_aladdr, 6);
 			memcpy(nif->macaddr, rxlinfo->neighbor_macaddr, 6);
 			BUF_PUT_BE16(nif->media, rxlinfo->mediatype);
 			nif->metric.rx_errors = rxlinfo->errors;
@@ -844,10 +859,16 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			remlen -= sizeof(struct rx_link_info);
 		}
 
-		list_add_tail(&nif->list, &rif->nbriflist);
-		rif->num_links++;
+		if (newlink) {
+			list_add_tail(&nif->list, &rif->nbriflist);
+			rif->num_links++;
+		}
+
 		j++;
 	}
+
+	/* delete links that are no longer valid through 'rif' */
+	i1905_free_invalid_links(rif);
 
 	return 0;
 }
@@ -1074,7 +1095,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 		ret = i1905_dm_neighbor_update_non1905_nbrlist(rdev, t);
 		break;
 	case TLV_TYPE_NEIGHBOR_DEVICE_LIST:
-		ret = i1905_dm_neighbor_update_nbrlist(rdev, t);
+		ret = i1905_dm_neighbor_update_nbrlist(iface, rdev, t);
 		break;
 	case TLV_TYPE_POWER_OFF_INTERFACE:
 		break;

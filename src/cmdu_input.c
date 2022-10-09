@@ -284,6 +284,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	}
 
 
+	/* bridge capabilities */
 	if (tv[1][0]) {
 		int num = 0;
 
@@ -295,6 +296,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		}
 	}
 
+	/* non-1905 neighbor list */
 	if (tv[2][0]) {
 		int num = 0;
 
@@ -306,10 +308,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		}
 	}
 
-
-	/* flush old nbrlist */
-	i1905_dm_neighbor_nbrlist_flush(iface, aladdr_origin);
-
+	/* 1905 neighbor list */
 	if (tv[3][0]) {
 		int num = 0;
 
@@ -406,8 +405,6 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 	struct tlv *tv[2][16];
 	int num = 0;
 	int ret;
-
-
 
 
 	iface = i1905_ifname_to_interface(priv, ifname);

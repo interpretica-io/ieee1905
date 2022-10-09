@@ -62,6 +62,33 @@ static void i1905_sighandler(int sig)
 	signal_pending = sig;
 }
 
+int if_getmediatype_try_parent(const char *ifname, enum if_mediatype *mtype)
+{
+	char parent[18] = {0};
+
+	if_getmediatype(ifname, mtype);
+	if (*mtype == IF_MEDIA_WIFI) {
+		// already wifi, no need to check the parent interface
+		return 0;
+	}
+
+	if (*mtype != IF_MEDIA_ETH) {
+		// something other than ETH: not handled here
+		return 0;
+	}
+
+	if (0 != platform_wifi_get_4addr_parent(ifname, parent)) {
+		return 0;
+	}
+
+	if (strlen(parent) == 0) {
+		// parent name empty
+		return 0;
+	}
+
+	return if_getmediatype(parent, mtype);
+}
+
 static struct i1905_extmodule *i1905_lookup_extension(struct i1905_private *p,
 						      const char *name)
 {
@@ -285,7 +312,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 	dbg("%s: %s: ifindex = %d\n", __func__, n->ifname, n->ifindex);
 	if_gethwaddr(ifname, n->macaddr);
 	if_getflags(ifname, &n->ifstatus);
-	if_getmediatype(ifname, &mtype);		//TODO: move to init
+	if_getmediatype_try_parent(ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
 		uint32_t role = IEEE80211_ROLE_UNKNOWN;

@@ -188,6 +188,7 @@ int if_getmediatype(const char *ifname, enum if_mediatype *mtype)
 	return 0;
 }
 
+
 int if_brportnum(const char *ifname)
 {
 	char path[512] = {0};

@@ -95,6 +95,9 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 	}
 
 	list_for_each_entry(nif, &iface->nbriflist, list) {
+		if (nif->media == I1905_MEDIA_UNKNOWN)
+			nif->media = iface->media;
+
 		if (!IS_MEDIA_WIFI(iface->media)) {
 			nif->metric.br_present = iface->is_brif ? true : false;
 			nif->metric.tx_errors = s.tx_errors;
@@ -202,7 +205,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		/* get associated STAs */
 		platform_wifi_get_assoclist(iface->ifname, stas, &numb);
 
-		/* replace old non-1905 nbrlist */
+		/* replace old non-1905 neighbor list */
 		list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
 		iface->num_neighbor_non1905 = 0;
 
@@ -247,7 +250,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	}
 
 	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
-	if_getmediatype(iface->ifname, &mtype);
+	if_getmediatype_try_parent(iface->ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
 		enum i1905_mediatype std = I1905_MEDIA_UNKNOWN;

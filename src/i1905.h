@@ -259,8 +259,6 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 
 void i1905_dm_neighbor_free(struct i1905_device *dev);
 
-int i1905_dm_neighbor_nbrlist_flush(struct i1905_interface *iface, uint8_t *aladdr);
-
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 					      uint8_t *aladdr);
 
@@ -275,5 +273,6 @@ struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *if
 void i1905_free_interface_links(struct i1905_interface *iface);
 
 
+int if_getmediatype_try_parent(const char *ifname, enum if_mediatype *mtype);
 
 #endif /* I1905_H */

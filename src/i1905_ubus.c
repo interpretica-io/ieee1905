@@ -344,12 +344,10 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 	blobmsg_add_u32(bb, "num_device", num_immediate_neighbors);
 	aa = blobmsg_open_array(bb, "device");
 	list_for_each_entry(nbr, &self->topology.devlist, list) {
+		struct i1905_net_non1905_neighbor *non;
 		char nbr_almacstr[18] = {0};
-		//struct i1905_device *rdev;
 		struct i1905_ipv4 *ipv4;
 		struct i1905_ipv6 *ipv6;
-		struct i1905_net_non1905_neighbor *non;
-		struct i1905_net_neighbor *nbrnbr;
 		void *t, *tt;
 
 
@@ -362,8 +360,6 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_add_string(bb, "version", nbr->version == I1905_VERSION_DOT_1 ?
 				   "1905.1" : "1905.1a");
 
-
-		//TODO: registrar if any?
 
 		blobmsg_add_string(bb, "name", nbr->name);
 		blobmsg_add_string(bb, "manufacturer", nbr->manufacturer);
@@ -496,45 +492,40 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 
 
 		aaa = blobmsg_open_array(bb, "ieee1905_neighbors");
-		list_for_each_entry(nbrnbr, &nbr->nbrlist, list) {
-			struct i1905_net_neighbor_metric *met;
-			char macstr[18] = {0};
-			char alstr[18] = {0};
+		list_for_each_entry(rif, &nbr->iflist, list) {
+			struct i1905_neighbor_interface *nnlink = NULL;
 
-			tt = blobmsg_open_table(bb, "");
-			hwaddr_ntoa(nbrnbr->local_macaddr, macstr);
-			hwaddr_ntoa(nbrnbr->aladdr, alstr);
-			blobmsg_add_string(bb, "macaddress", macstr);
-			blobmsg_add_string(bb, "neighbor_device_id", alstr);
-			blobmsg_add_u32(bb, "num_metrics", nbrnbr->num_metrics);
-
-
-			aaaa = blobmsg_open_array(bb, "metric");
-			list_for_each_entry(met, &nbrnbr->metriclist, list) {
+			list_for_each_entry(nnlink, &rif->nbriflist, list) {
+				char macstr[18] = {0};
+				char alstr[18] = {0};
 				char mmacstr[18] = {0};
+				void *ttt;
+
 
 				tt = blobmsg_open_table(bb, "");
+				hwaddr_ntoa(rif->macaddr, macstr);
+				hwaddr_ntoa(nnlink->aladdr, alstr);
+				blobmsg_add_string(bb, "macaddress", macstr);
+				blobmsg_add_string(bb, "neighbor_device_id", alstr);
+				blobmsg_add_u32(bb, "num_metrics", 1);	/* always latest one */
 
-				hwaddr_ntoa(met->peer_macaddr, mmacstr);
+				aaaa = blobmsg_open_array(bb, "metric");
+				ttt = blobmsg_open_table(bb, "");
+				hwaddr_ntoa(nnlink->macaddr, mmacstr);
 				blobmsg_add_string(bb, "neighbor_macaddress", mmacstr);
-
-				blobmsg_add_u8(bb, "has_bridge",
-						met->m.br_present ? true : false);
-
-				blobmsg_add_u32(bb, "tx_errors", met->m.tx_errors);
-				blobmsg_add_u32(bb, "rx_errors", met->m.rx_errors);
-				blobmsg_add_u32(bb, "tx_packets", met->m.tx_packets);
-				blobmsg_add_u32(bb, "rx_packets", met->m.rx_packets);
-
-				blobmsg_add_u32(bb, "max_macrate", met->m.max_rate);
-				blobmsg_add_u32(bb, "max_phyrate", met->m.max_phyrate);
-				blobmsg_add_u32(bb, "link_available", met->m.available);
-				blobmsg_add_u32(bb, "rssi", met->m.rssi);
+				blobmsg_add_u8(bb, "has_bridge", nnlink->has_bridge ? true : false);
+				blobmsg_add_u32(bb, "tx_errors", nnlink->metric.tx_errors);
+				blobmsg_add_u32(bb, "rx_errors", nnlink->metric.rx_errors);
+				blobmsg_add_u32(bb, "tx_packets", nnlink->metric.tx_packets);
+				blobmsg_add_u32(bb, "rx_packets", nnlink->metric.rx_packets);
+				blobmsg_add_u32(bb, "max_macrate", nnlink->metric.max_rate);
+				blobmsg_add_u32(bb, "max_phyrate", nnlink->metric.max_phyrate);
+				blobmsg_add_u32(bb, "link_available", nnlink->metric.available);
+				blobmsg_add_u32(bb, "rssi", nnlink->metric.rssi);
+				blobmsg_close_table(bb, ttt);
+				blobmsg_close_array(bb, aaaa);
 				blobmsg_close_table(bb, tt);
 			}
-			blobmsg_close_array(bb, aaaa);
-
-			blobmsg_close_table(bb, tt);
 		}
 		blobmsg_close_array(bb, aaa);
 

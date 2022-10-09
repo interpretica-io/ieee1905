@@ -70,47 +70,7 @@ struct i1905_metric {
 	uint32_t available;		/* in percentage */
 	uint32_t max_rate;		/* max throughput at MAC layer */
 	uint32_t max_phyrate;
-	uint8_t rssi;			/* FIXME: average rssi */
-};
-
-#if 0	//XXX: remove
-/* remote interface */
-struct i1905_rinterface {
-	uint8_t macaddr[6];
-	uint32_t tsp_topology;
-	uint32_t tsp_bpdu;
-	struct list_head list;
-};
-#endif
-
-/**
- * @brief Represents link metric of a 1905 link of a 1905 neighbor.
- *
- */
-struct i1905_net_neighbor_metric {
-	uint8_t peer_macaddr[6];
-	struct i1905_metric m;
-	struct list_head list;
-};
-
-/**
- * @brief Represents a 1905 neighbor of 1905 device as reported in its Topology Response.
- *
- * It is expected that a 1905 device reports only immediate 1905 neighbor
- * devices in a Topology response, and not all 1905 nodes that are reachable from
- * it.
- * TODO: check when a 1905 device behaves differently and reports all that are
- * reachable from it.
- */
-struct i1905_net_neighbor {
-	uint8_t local_macaddr[6];	/**< interface macaddress of the sending 1905 device */
-	uint8_t aladdr[6];		/**< ALID of the 1905 neighbor device of the sender */
-	bool br_present;		/**< whether L2 bridge is present between sender and the 1905 neighbor */
-	//uint8_t num_ifaces;
-	//struct list_head riflist;	/* list of struct i1905_rinterface */
-	uint8_t num_metrics;		/**< link metric of the 1905 link with the neighbor */
-	struct list_head metriclist;	/**< XXX: needed? list of i1905_net_neighbor_metric */
-	struct list_head list;
+	uint8_t rssi;			/* rcpi (0..255) */
 };
 
 /**
@@ -222,6 +182,7 @@ struct i1905_neighbor_interface {
 	time_t tsp;			/**< timestamp when this link was last updated */
 	atimer_t staletimer;		/**< free the link when not updated for too long */
 	struct i1905_interface *iface;	/**< reference back to the i1905_interface this link connects to */
+	bool invalid;
 };
 
 /**
@@ -369,7 +330,6 @@ struct i1905_device {
 	struct list_head vendorlist;	/**< list of struct i1905_vendor_info */
 	struct list_head iflist;	/**< list of struct i1905_interface */
 	struct list_head non1905_nbrlist;
-	struct list_head nbrlist;       /**< list of struct i1905_net_neighbor */
 	struct list_head l2_nbrlist;
 	struct list_head brlist;	/**< list of struct i1905_bridge_tuple */
 
