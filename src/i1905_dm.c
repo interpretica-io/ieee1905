@@ -764,12 +764,16 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 	struct rx_link_info *rxlinfo;
 	struct i1905_interface *rif;
 	uint16_t remlen_min = 0;
-	uint8_t *rif_macaddr;
-	int j;
+	uint8_t *rif_macaddr = NULL;
+	int j = 0;
 
+
+	if (remlen < 12)
+		return 0;
 
 	remlen -= 12;	/* sender's 'aladdr' and its 'neighbor_aladdr' */
-	j = 0;
+	if (remlen < 6)	/* i.e. sizeof(local_macaddr) */
+		return 0;
 
 	if (t->type == TLV_TYPE_TRANSMITTER_LINK_METRIC) {
 		txl = (struct tlv_tx_linkmetric *)t->data;
