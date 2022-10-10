@@ -824,13 +824,13 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			memcpy(nif->aladdr, txl->neighbor_aladdr, 6);
 			memcpy(nif->macaddr, txlinfo->neighbor_macaddr, 6);
 			BUF_PUT_BE16(nif->media, txlinfo->mediatype);
-			nif->has_bridge = txlinfo->has_bridge;
-			nif->metric.br_present = txlinfo->has_bridge;
-			nif->metric.tx_errors = txlinfo->errors;
-			nif->metric.tx_packets = txlinfo->packets;
-			nif->metric.available = txlinfo->availability;
-			nif->metric.max_rate = txlinfo->max_throughput;
-			nif->metric.max_phyrate = txlinfo->phyrate;
+			nif->has_bridge = txlinfo->has_bridge == 0 ? false : true;
+			nif->metric.br_present = txlinfo->has_bridge == 0 ? false : true;
+			BUF_PUT_BE32(nif->metric.tx_errors, txlinfo->errors);
+			BUF_PUT_BE32(nif->metric.tx_packets, txlinfo->packets);
+			BUF_PUT_BE16(nif->metric.available, txlinfo->availability);
+			BUF_PUT_BE16(nif->metric.max_rate, txlinfo->max_throughput);
+			BUF_PUT_BE16(nif->metric.max_phyrate, txlinfo->phyrate);
 
 			remlen -= sizeof(struct tx_link_info);
 		} else if (t->type == TLV_TYPE_RECEIVER_LINK_METRIC && rxl) {
@@ -852,8 +852,8 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			memcpy(nif->aladdr, rxl->neighbor_aladdr, 6);
 			memcpy(nif->macaddr, rxlinfo->neighbor_macaddr, 6);
 			BUF_PUT_BE16(nif->media, rxlinfo->mediatype);
-			nif->metric.rx_errors = rxlinfo->errors;
-			nif->metric.rx_packets = rxlinfo->packets;
+			BUF_PUT_BE32(nif->metric.rx_errors, rxlinfo->errors);
+			BUF_PUT_BE32(nif->metric.rx_packets, rxlinfo->packets);
 			nif->metric.rssi = rxlinfo->rssi;
 
 			remlen -= sizeof(struct rx_link_info);
