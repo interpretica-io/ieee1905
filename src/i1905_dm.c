@@ -494,7 +494,6 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 	j = 0;
 
 	while (remlen >= sizeof(struct i1905_neighbor)) {
-		struct i1905_device *rrdev = NULL;
 		struct i1905_neighbor_interface *nif = NULL;
 
 
@@ -519,14 +518,18 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 		nif->has_bridge = nbr->nbr[j].has_bridge;
 
 		/* create neighbor-neighbor device if not known */
-		rrdev = i1905_dm_neighbor_lookup(iface, nif->aladdr);
-		if (!rrdev) {
-			rrdev = i1905_dm_neighbor_create();
-			if (rrdev) {
-				memcpy(rrdev->aladdr, nif->aladdr, 6);
-				rrdev->tsp = time(NULL);
-				list_add_tail(&rrdev->list, &self->topology.devlist);
-				self->topology.num_devices++;
+		if (!hwaddr_equal(nif->aladdr, self->aladdr)) {
+			struct i1905_device *rrdev = NULL;
+
+			rrdev = i1905_dm_neighbor_lookup(iface, nif->aladdr);
+			if (!rrdev) {
+				rrdev = i1905_dm_neighbor_create();
+				if (rrdev) {
+					memcpy(rrdev->aladdr, nif->aladdr, 6);
+					rrdev->tsp = time(NULL);
+					list_add_tail(&rrdev->list, &self->topology.devlist);
+					self->topology.num_devices++;
+				}
 			}
 		}
 		rdev->num_neighbor_1905++;
