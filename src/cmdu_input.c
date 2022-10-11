@@ -320,6 +320,8 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		}
 	}
 
+	i1905_free_all_invalid_links(iface, aladdr_origin);
+
 	//TODO: tv[4], tv[5]
 
 	return 0;
@@ -1231,14 +1233,14 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 
 	/* update with origin's aladdr if available */
 	if (rxf->dev_ifname[0] != '\0') {
-		struct i1905_neighbor_interface *peer = NULL;
+		struct i1905_neighbor_interface *link = NULL;
 		struct i1905_interface *iface = NULL;
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
-			peer = i1905_dm_peer_lookup(iface, src);
-			if (peer)
-				memcpy(rxf->aladdr, peer->aladdr, 6);
+			link = i1905_link_neighbor_lookup(iface, src);
+			if (link)
+				memcpy(rxf->aladdr, link->aladdr, 6);
 		}
 	}
 

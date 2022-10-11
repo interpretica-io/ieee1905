@@ -55,6 +55,10 @@
 #define I1905_IMMEDIATE_NEIGHBOR_AGEOUT         65000	/* msecs */
 
 
+#define prlink(m,a,b,c,d)	\
+	dbg("%s: %s {" MACFMT ", " MACFMT " ---- " MACFMT ", " MACFMT "}\n", \
+	    __func__, m, MAC2STR(a), MAC2STR(b), MAC2STR(c), MAC2STR(d));
+
 
 static void i1905_dm_interface_peer_staletimer_cb(atimer_t *t)
 {
@@ -122,7 +126,7 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	return NULL;
 }
 
-struct i1905_neighbor_interface *i1905_dm_interface_peer_create(struct i1905_interface *iface)
+struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface)
 {
 	struct i1905_neighbor_interface *ifpeer;
 
@@ -167,8 +171,8 @@ struct i1905_ipv6 *i1905_dm_ipv6_create(void)
 	return ip;
 }
 
-struct i1905_neighbor_interface *i1905_dm_interface_peer_lookup(struct i1905_interface *iface,
-								uint8_t *ifpeer_macaddr)
+struct i1905_neighbor_interface *i1905_link_neighbor_interface_lookup(struct i1905_interface *iface,
+								      uint8_t *ifpeer_macaddr)
 {
 	struct i1905_neighbor_interface *ifpeer = NULL;
 
@@ -183,12 +187,14 @@ struct i1905_neighbor_interface *i1905_dm_interface_peer_lookup(struct i1905_int
 	return NULL;
 }
 
-struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *iface,
-						      uint8_t *macaddr)
+struct i1905_neighbor_interface *i1905_link_neighbor_lookup(struct i1905_interface *iface,
+							    uint8_t *macaddr)
 {
 	struct i1905_neighbor_interface *ifpeer = NULL;
 
 	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
+		prlink("Lookup link", ifpeer->aladdr, ifpeer->macaddr, iface->macaddr, iface->aladdr);
+
 		if (hwaddr_equal(ifpeer->macaddr, macaddr) ||
 		    hwaddr_equal(ifpeer->aladdr, macaddr)) {
 
@@ -236,12 +242,14 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 	iface->num_links = 0;
 }
 
+
 void i1905_invalidate_links(struct i1905_interface *iface)
 {
 	struct i1905_neighbor_interface *link;
 
 	list_for_each_entry(link, &iface->nbriflist, list) {
 		link->invalid = true;
+		prlink("Invalidate link", link->aladdr, link->macaddr, iface->macaddr, iface->aladdr);
 	}
 }
 
@@ -257,9 +265,29 @@ void i1905_free_invalid_links(struct i1905_interface *iface)
 		if (timer_pending(&link->staletimer))
 			timer_del(&link->staletimer);
 
+		prlink("Free invalid link", link->aladdr, link->macaddr, iface->macaddr, iface->aladdr);
 		list_del(&link->list);
 		iface->num_links--;
 		free(link);
+	}
+}
+
+void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr)
+{
+	struct i1905_device *dev;
+
+	dev = i1905_dm_neighbor_lookup(iface, aladdr);
+	if (dev) {
+		struct i1905_interface *rif;
+		int i = 0;
+
+		list_for_each_entry(rif, &dev->iflist, list) {
+			i1905_free_invalid_links(rif);
+			dbg("Interface " MACFMT ", num-links = %d\n",
+			    MAC2STR(rif->macaddr), rif->num_links);
+			i += rif->num_links;
+		}
+		dev->num_neighbor_1905 = i;
 	}
 }
 
@@ -488,7 +516,6 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 
 	/* invalidate current links over 'rif' */
 	i1905_invalidate_links(rif);
-	rdev->num_neighbor_1905 = 0;
 
 	remlen -= 6;	/* local_macaddr */
 	j = 0;
@@ -497,11 +524,11 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 		struct i1905_neighbor_interface *nif = NULL;
 
 
-		nif = i1905_dm_peer_lookup(rif, nbr->nbr[j].aladdr);
+		nif = i1905_link_neighbor_lookup(rif, nbr->nbr[j].aladdr);
 		if (nif) {
-			nif->invalid = 0;
+			nif->invalid = false;
 		} else {
-			nif = i1905_dm_interface_peer_create(rif);
+			nif = i1905_link_create(rif);
 			if (!nif) {
 				fprintf(stderr, "-ENOMEM\n");
 				return -1;
@@ -532,14 +559,21 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 				}
 			}
 		}
-		rdev->num_neighbor_1905++;
 
 		remlen -= sizeof(struct i1905_neighbor);
 		j++;
 	}
 
+	/* Do not delete invalid links yet, as subsequent nbrlist update for the
+	 * same topology-response cmdu can come with the same interface macaddr
+	 * as this one.
+	 * Only after seeing the all the tlv_1905neighbor entries in a topology-
+	 * response can we infer if a link has become invalid or not.
+	 */
+#if 0
 	/* delete links that are no longer valid through 'rif' */
 	i1905_free_invalid_links(rif);
+#endif
 
 	return 0;
 }
@@ -816,11 +850,11 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			txlinfo = (struct tx_link_info *)&txl->link[j];
 
 
-			nif = i1905_dm_peer_lookup(rif, txl->neighbor_aladdr);
+			nif = i1905_link_neighbor_lookup(rif, txl->neighbor_aladdr);
 			if (nif) {
-				nif->invalid = 0;
+				nif->invalid = false;
 			} else {
-				nif = i1905_dm_interface_peer_create(rif);
+				nif = i1905_link_create(rif);
 				if (!nif) {
 					fprintf(stderr, "-ENOMEM\n");
 					return -1;
@@ -844,11 +878,11 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			rxlinfo = (struct rx_link_info *)&rxl->link[j];
 
 
-			nif = i1905_dm_peer_lookup(rif, rxl->neighbor_aladdr);
+			nif = i1905_link_neighbor_lookup(rif, rxl->neighbor_aladdr);
 			if (nif) {
-				nif->invalid = 0;
+				nif->invalid = false;
 			} else {
-				nif = i1905_dm_interface_peer_create(rif);
+				nif = i1905_link_create(rif);
 				if (!nif) {
 					fprintf(stderr, "-ENOMEM\n");
 					return -1;
@@ -874,8 +908,10 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		j++;
 	}
 
+#if 0
 	/* delete links that are no longer valid through 'rif' */
 	i1905_free_invalid_links(rif);
+#endif
 
 	return 0;
 }
@@ -1186,9 +1222,9 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 				dbg("%s: update iflink\n", __func__);
 
 				/* add this macaddr as if_peer if not already done */
-				if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
+				if_peer = i1905_link_neighbor_interface_lookup(iface, macaddr);
 				if (!if_peer) {
-					if_peer = i1905_dm_interface_peer_create(iface);
+					if_peer = i1905_link_create(iface);
 					dbg("%s: *** %s created if_peer\n", __func__, iface->ifname);
 					if (if_peer) {
 						dbg("***NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
@@ -1227,9 +1263,9 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		rdev->num_interface++;
 
 		/* add this macaddr as if_peer if not already done */
-		if_peer = i1905_dm_interface_peer_lookup(iface, macaddr);
+		if_peer = i1905_link_neighbor_interface_lookup(iface, macaddr);
 		if (!if_peer) {
-			if_peer = i1905_dm_interface_peer_create(iface);
+			if_peer = i1905_link_create(iface);
 			if (if_peer) {
 				dbg("+++ NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
 				    MAC2STR(aladdr), MAC2STR(macaddr));

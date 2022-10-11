@@ -267,11 +267,12 @@ struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *
 							   uint8_t *ifmacaddr);
 
 
-struct i1905_neighbor_interface *i1905_dm_peer_lookup(struct i1905_interface *iface,
+struct i1905_neighbor_interface *i1905_link_neighbor_lookup(struct i1905_interface *iface,
 						      uint8_t *macaddr);
 
 void i1905_free_interface_links(struct i1905_interface *iface);
 
+void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr);
 
 int if_getmediatype_try_parent(const char *ifname, enum if_mediatype *mtype);
 
