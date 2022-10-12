@@ -442,7 +442,18 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 
 	/* append 1905 neighbors */
 	list_for_each_entry(lif, &self->iflist, list) {
+		bool has_neighbor = false;
 		int rem = 256;
+
+		list_for_each_entry(nif, &lif->nbriflist, list) {
+			if (nif->direct) {
+				has_neighbor = true;
+				break;
+			}
+		}
+
+		if (!has_neighbor)
+			continue;
 
 		dbg7("%s: Adding 1905nbr for iface %s (" MACFMT ")\n", __func__,
 		     lif->ifname, MAC2STR(lif->macaddr));
