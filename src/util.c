@@ -168,27 +168,6 @@ void bufprintf(uint8_t *buf, int len, const char *label)
 	//_bufprintf(buf, len, label);
 }
 
-/* This function checks only if interface is of 802.11 type.
- * By default an interface is otherwise assumed to be 802.3 ethernet.
- * TODO: for PLD, MOCA etc.
- */
-int if_getmediatype(const char *ifname, enum if_mediatype *mtype)
-{
-	struct stat s;
-	char path[512] = {0};
-
-	*mtype = IF_MEDIA_ETH;
-	memset(&s, 0, sizeof(struct stat));
-	snprintf(path, 512, "/sys/class/net/%s/phy80211", ifname);
-	if (lstat(path, &s) != -1) {
-		if ((s.st_mode & S_IFMT) == S_IFLNK)
-			*mtype = IF_MEDIA_WIFI;
-	}
-
-	return 0;
-}
-
-
 int if_brportnum(const char *ifname)
 {
 	char path[512] = {0};

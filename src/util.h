@@ -57,7 +57,6 @@ enum if_mediatype {
 	IF_MEDIA_UNKNOWN,
 };
 
-int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
 int if_brportnum(const char *ifname);
 

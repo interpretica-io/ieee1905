@@ -11,6 +11,8 @@ ifeq ($(CC),clang)
 	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
 endif
 
+CFLAGS += -DWIFI_EASYMESH
+
 header-files=cmdu.h cmdu_ackq.h 1905_tlvs.h i1905_wsc.h bufutil.h \
 	timer_impl.h i1905_extension.h
 

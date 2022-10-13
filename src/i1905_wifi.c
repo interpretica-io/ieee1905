@@ -19,6 +19,7 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <net/if_arp.h>
 #include <linux/if_packet.h>
 #include <net/ethernet.h>
@@ -51,6 +52,28 @@ uint8_t wifi_rssi_to_rcpi(int rssi)
 	return (rssi + 110) * 2;
 }
 
+int is_wifi_interface(const char *ifname)
+{
+	char parent[16] = {0};
+	char path[512] = {0};
+	struct stat s;
+
+	memset(&s, 0, sizeof(struct stat));
+	snprintf(path, 512, "/sys/class/net/%s/phy80211", ifname);
+	if (lstat(path, &s) != -1) {
+		if ((s.st_mode & S_IFMT) == S_IFLNK)
+			return 1;
+	}
+
+	/* WDS interface also has WiFi mediatype */
+	if (platform_wifi_get_4addr_parent(ifname, parent) == 0 &&
+	    strlen(parent)) {
+		return 1;
+	}
+
+	return 0;
+}
+
 int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr,
 				       struct i1905_metric *metric)
 {
@@ -59,6 +82,14 @@ int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr,
 
 
 	ret = wifi_get_sta_info(ifname, sta_macaddr, &sta);
+#ifdef WIFI_EASYMESH
+	if (ret) {
+		char parent[16] = {0};
+
+		if (!wifi_get_4addr_parent(ifname, parent))
+			ret = wifi_get_sta_info(parent, sta_macaddr, &sta);
+	}
+#endif
 	if (!ret) {
 		metric->tx_errors = sta.stats.tx_err_pkts;
 		metric->rx_errors = sta.stats.rx_fail_pkts;

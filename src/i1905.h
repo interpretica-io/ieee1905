@@ -274,6 +274,6 @@ void i1905_free_interface_links(struct i1905_interface *iface);
 
 void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr);
 
-int if_getmediatype_try_parent(const char *ifname, enum if_mediatype *mtype);
+int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
 #endif /* I1905_H */

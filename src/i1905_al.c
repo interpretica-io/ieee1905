@@ -250,7 +250,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	}
 
 	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
-	if_getmediatype_try_parent(iface->ifname, &mtype);
+	if_getmediatype(iface->ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
 		enum i1905_mediatype std = I1905_MEDIA_UNKNOWN;
