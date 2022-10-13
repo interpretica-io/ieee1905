@@ -96,10 +96,9 @@ static void fill_random_bytes(uint8_t *buf, size_t len, unsigned int seed)
 
 void fuzz_cmdu_internal(void *priv, struct cmdu_buff *frm)
 {
-	//struct map_private *p = (struct map_private *)priv;
-	struct tlv *t;
-	int len = frm->datalen;
 	int mutation = cmdu_get_mid(frm) % 5;
+	int len = frm->datalen;
+	struct tlv *t;
 
 
 	cmdu_for_each_tlv(t, frm->data, len) {
@@ -172,93 +171,50 @@ int map_notify_clients_fuzzed_cmdu(void *priv, struct cmdu_buff *frm)
 	return ret;
 }
 
-#if 0
-typedef int (*cmdu_handler_t)(const char *ifname, uint8_t *from,
-			      struct cmdu_buff *rxf, void *priv, void *cookie);
+int map_event_cb(void *priv, const char *ev, size_t len)
+{
+	struct map_private *p = (struct map_private *)priv;
 
-static struct cmdu_ftable {
-	uint16_t type;
-	cmdu_handler_t func;
-} mapftable[] = {
-	{ .type = 0x00, .func = map_handle_topology_discovery },
-	{ .type = 0x01, .func = map_handle_topology_notification },
-	{ .type = 0x02, .func = map_handle_topology_query },
-	{ .type = 0x03, .func = map_handle_topology_response },
-	{ .type = 0x04, .func = map_handle_vendor_request },
-	{ .type = 0x07, .func = map_handle_ap_autoconfig_search },
-	{ .type = 0x08, .func = map_handle_ap_autoconfig_response },
-	{ .type = 0x09, .func = map_handle_ap_autoconfig_wsc },
-	{ .type = 0x0d, .func = map_handle_higherlayer_query },
-	{ .type = 0x0e, .func = map_handle_higherlayer_response },
-};
-size_t mapftable_size = ARRAY_SIZE(mapftable);
-#endif
+	UNUSED(p);
+	UNUSED(ev);
+	UNUSED(len);
+
+	return 0;
+}
 
 int map_process_cmdu(void *priv, struct cmdu_buff *frm)
 {
 	struct map_private *p = (struct map_private *)priv;
-	uint16_t type;
 	int ret;
-	//int i;
 
 
 	if (!frm)
 		return -1;
 
-	type = cmdu_get_type(frm);
+	ret = !p->fuzz_cmdus ? map_notify_clients(p, frm) :
+				map_notify_clients_fuzzed_cmdu(p, frm);
 
-	fprintf(stderr, "%s(): ++++++++++++++++++> type = %s (0x%04x)\n", __func__,
-		map_cmdu_type2str(type), type);
-
-	ret = !p->fuzz_cmdus ? map_notify_clients(p, frm) : map_notify_clients_fuzzed_cmdu(p, frm);
 	UNUSED(ret);
-
-#if 0
-	for (i = 0; i < mapftable_size; i++) {
-		if (mapftable.type == type && mapftable.func)
-			ret = mapftable.func(frm->dev_ifname,
-					     frm->origin,
-					     frm,
-					     priv,
-					     NULL);
-	}
-#endif
 
 	return CMDU_OK;
 }
 
 void timer_cb(atimer_t *t)
 {
-	//struct map_private *p = container_of(t, struct map_private, t);
-
-	fprintf(stderr, "--- heartbeat ---\n");
-	timer_set(t, 1000);
+	UNUSED(t);
 }
 
 int map_start(void *priv)
 {
-	struct map_private *p = (struct map_private *)priv;
-
-	fprintf(stderr, "%s() TODO ====>\n", __func__);
-
-	fprintf(stderr, "Starting heartbeat...\n");
-	timer_set(&p->t, 1000);
-
+	UNUSED(priv);
 	return 0;
 }
 
 int map_stop(void *priv)
 {
-	struct map_private *p = (struct map_private *)priv;
-
-	fprintf(stderr, "%s() TODO ====>\n", __func__);
-
-	fprintf(stderr, "Stopping heartbeat\n");
-	timer_del(&p->t);
-
+	UNUSED(priv);
 	return 0;
 }
-
 
 struct i1905_cmdu_extension i1905_map_extension[] = {
 	{ .type = CMDU_TYPE_TOPOLOGY_DISCOVERY },
@@ -291,6 +247,7 @@ struct i1905_extmodule map = {
 	.from_newtype = 0x8000,
 	.to_newtype = 0x8033,
 	.process_cmdu = map_process_cmdu,
+	.event_cb = map_event_cb,
 };
 
 static int map_init_private(struct map_private *p)
@@ -302,7 +259,6 @@ int map_init(void **priv, struct i1905_context *ieee1905)
 {
 	struct map_private *p;
 
-	fprintf(stderr, "%s() ====> &map = %p\n", __func__, &map);
 	p = calloc(1, sizeof(struct map_private));
 	if (!p)
 		return -1;
@@ -336,8 +292,6 @@ static int map_exit(void *priv)
 		timer_del(&p->t);
 		map_unregister_modules(p);
 		map_remove_object(p);
-
-		fprintf(stderr, "%s() free priv data\n", __func__);
 		free(p);
 	}
 

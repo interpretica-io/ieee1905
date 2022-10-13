@@ -354,9 +354,12 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 static void i1905_dm_immediate_neighbor_agetimer_cb(atimer_t *t)
 {
 	struct i1905_device *rdev = container_of(t, struct i1905_device, immediate_nbr_agetimer);
+	struct i1905_private *priv = i1905_selfdevice_to_context(rdev->dev);
 
 	dbg("invalidate immediate neighbor " MACFMT "\n", MAC2STR(rdev->aladdr));
 	rdev->is_immediate_neighbor = 0;
+
+	i1905_extmodules_notify(priv, IEEE1905_NBR_REMOVED, rdev->aladdr);
 }
 
 struct i1905_device *i1905_dm_neighbor_create(void)
@@ -528,6 +531,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 		nif = i1905_link_neighbor_lookup(rif, nbr->nbr[j].aladdr);
 		if (nif) {
 			nif->invalid = false;
+			prlink("Valid link", nbr->nbr[j].aladdr, nif->macaddr, rif->macaddr, rif->aladdr);
 		} else {
 			nif = i1905_link_create(rif);
 			if (!nif) {
@@ -1179,6 +1183,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	struct i1905_interface *rif = NULL;
 	struct i1905_device *rdev = NULL;
 	bool newdev = false;
+	bool newnbr = false;
 
 
 
@@ -1201,6 +1206,9 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 	rdev->tsp = time(NULL);
 	if (cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY) {
+		if (!rdev->is_immediate_neighbor)
+			newnbr = true;
+
 		rdev->is_immediate_neighbor = 1;
 		timer_set(&rdev->immediate_nbr_agetimer, I1905_IMMEDIATE_NEIGHBOR_AGEOUT);
 	}
@@ -1212,6 +1220,12 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 		i1905_send_topology_notification(priv, iface->ifname);
 		i1905_send_topology_discovery(iface);
+
+		if (newnbr)
+			i1905_extmodules_notify(priv, IEEE1905_NBR_ADDED,
+						rdev->aladdr,
+						macaddr,
+						iface->macaddr);
 	}
 
 	/* record macaddr of origin interface if not already done */

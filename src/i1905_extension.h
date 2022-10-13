@@ -66,6 +66,7 @@ struct i1905_extmodule {
 	uint16_t from_newtype;
 	uint16_t to_newtype;
 	cmdu_res_t (*process_cmdu)(void *priv, struct cmdu_buff *rxf);
+	int (*event_cb)(void *priv, const char *event, size_t len);
 	void *handle;
 	struct list_head list;
 };

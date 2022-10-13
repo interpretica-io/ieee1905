@@ -63,6 +63,13 @@ static void i1905_sighandler(int sig)
 	signal_pending = sig;
 }
 
+struct i1905_private *i1905_selfdevice_to_context(struct i1905_selfdevice *dev)
+{
+	struct i1905_dm *dm = container_of(dev, struct i1905_dm, self);
+
+	return container_of(dm, struct i1905_private, dm);
+}
+
 int if_getmediatype(const char *ifname, enum if_mediatype *mtype)
 {
 	*mtype = IF_MEDIA_ETH;

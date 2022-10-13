@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdarg.h>
 #include <dlfcn.h>
 #include <sys/time.h>
 
@@ -220,6 +221,65 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions,
 	}
 
 	return ret;
+}
+
+static int i1905_extmodules_notify_event(struct i1905_private *priv, char *msg,
+					 size_t len)
+{
+	struct i1905_extmodule *m;
+
+	list_for_each_entry(m, &priv->extlist, list) {
+		if (m->event_cb)
+			m->event_cb(m->priv, msg, len);
+	}
+
+	return 0;
+}
+
+int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...)
+{
+	char evbuf[512] = {0};
+	va_list ap;
+
+
+	va_start(ap, event);
+
+	switch (event) {
+	case IEEE1905_NBR_REMOVED:
+		{
+			uint8_t *nbr_aladdr = (uint8_t *)va_arg(ap, void *);
+
+			snprintf(evbuf, sizeof(evbuf) - 1,
+				 "ieee1905.neighbor.del '{\"nbr_alid\":\""MACFMT
+				 "\", \"is1905\":true }'",
+				 MAC2STR(nbr_aladdr));
+		}
+		break;
+	case IEEE1905_NBR_ADDED:
+		{
+			uint8_t *nbr_aladdr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *nbr_ifmacaddr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *rx_ifmacaddr = (uint8_t *)va_arg(ap, void *);
+
+			snprintf(evbuf, sizeof(evbuf) - 1,
+				 "ieee1905.neighbor.add '{\"nbr_alid\":\"" MACFMT
+				 "\", \"nbr_ifname\":\"" MACFMT
+				 "\", \"rx_ifname\":\"" MACFMT
+				 "\", \"is1905\":true }'",
+				 MAC2STR(nbr_aladdr),
+				 MAC2STR(nbr_ifmacaddr),
+				 MAC2STR(rx_ifmacaddr));
+		}
+		break;
+	default:
+		va_end(ap);
+		return 0;
+	}
+
+	va_end(ap);
+	i1905_extmodules_notify_event(priv, evbuf, strlen(evbuf));
+
+	return 0;
 }
 
 int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,

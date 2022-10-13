@@ -20,6 +20,9 @@
 
 #define OBJECT_INVALID	((uint32_t)-1)
 
+#define IEEE1905_NBR_REMOVED	0x1
+#define IEEE1905_NBR_ADDED	0x2
+
 struct i1905_private {
 	struct i1905_config cfg;
 	atimer_t hbtimer;
@@ -83,6 +86,7 @@ static inline void *i1905_interface_priv(struct i1905_interface_private *p)
 	return p->iface;
 }
 
+struct i1905_private *i1905_selfdevice_to_context(struct i1905_selfdevice *dev);
 
 int i1905_extension_register(struct i1905_private *p, char *name);
 int i1905_extension_unregister(struct i1905_private *p, char *name);
@@ -240,6 +244,8 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 					     const char *name);
 int i1905_unload_extmodule(struct i1905_extmodule *mod);
+
+int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...);
 
 int extmodules_load(int argc, char *argv[], struct list_head *extensions);
 int extmodules_unload(struct list_head *extensions);
