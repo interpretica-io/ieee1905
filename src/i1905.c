@@ -1113,14 +1113,11 @@ static void i1905_free_interface_socket_1905(struct i1905_interface *iface,
 
 static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 {
-	int res;
 	struct i1905_interface_private *ifpriv =
 		container_of(fd, struct i1905_interface_private, uloop_lldp);
 	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
-#ifdef I1905_RXQ_CMDU
 	struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
-#endif
-
+	int res;
 
 
 	for (;;) {
@@ -1169,7 +1166,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		cmdu_enqueue(&priv->rxqueue, rxf);
 		cmdu_queue_signal(&priv->rxqueue);
 #else
-		/* nothing to do with lldp frames */
+		i1905_process_lldp(priv, rxf);
 		cmdu_free(rxf);
 		ifpriv->rxlldp = NULL;
 #endif

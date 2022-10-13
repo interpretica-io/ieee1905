@@ -159,6 +159,7 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 
 
 int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf);
+int i1905_process_lldp(struct i1905_private *priv, struct cmdu_buff *rxf);
 
 
 int i1905_send_bridge_discovery(struct i1905_interface *iface);

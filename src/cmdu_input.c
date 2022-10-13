@@ -1285,3 +1285,31 @@ out:
 
 	return ret;
 }
+
+int i1905_process_lldp(struct i1905_private *priv, struct cmdu_buff *rxf)
+{
+	uint8_t *src;
+
+	if (rxf->cdata)
+		return -1;
+
+	src = cmdu_get_origin(rxf);
+
+	if (rxf->dev_ifname[0] != '\0') {
+		struct i1905_neighbor_interface *link = NULL;
+		struct i1905_interface *iface = NULL;
+
+		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
+		if (iface && src && !hwaddr_is_zero(src)) {
+			link = i1905_link_neighbor_lookup(iface, src);
+			if (link)
+				link->has_bridge = false;
+		}
+
+		/* TODO: lldp received with macaddress in PortID-tlv different
+		 * than 'link->macaddress' - link has bridge in-between.
+		 */
+	}
+
+	return 0;
+}

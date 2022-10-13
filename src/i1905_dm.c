@@ -141,6 +141,7 @@ struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface
 	timer_init(&ifpeer->staletimer, i1905_dm_interface_peer_staletimer_cb);
 	timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 	ifpeer->media = I1905_MEDIA_UNKNOWN;
+	ifpeer->has_bridge = true;
 
 	return ifpeer;
 }
