@@ -559,6 +559,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 				if (rrdev) {
 					memcpy(rrdev->aladdr, nif->aladdr, 6);
 					rrdev->tsp = time(NULL);
+					rrdev->dev = self;
 					list_add_tail(&rrdev->list, &self->topology.devlist);
 					self->topology.num_devices++;
 				}
