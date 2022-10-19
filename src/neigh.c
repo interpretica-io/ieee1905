@@ -89,6 +89,7 @@ static void neigh_entry_delete(struct neigh_entry *e)
 {
 	if (e) {
 		dbg("Removing entry " MACFMT"\n", MAC2STR(e->macaddr));
+		timer_del(&e->probing_timer);
 
 		if (e->cookie)
 			free(e->cookie);
