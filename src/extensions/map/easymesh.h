@@ -222,6 +222,18 @@
 typedef uint8_t macaddr_t[6];
 
 
+/** TLV: Supported Service */
+struct tlv_supported_service {
+	uint8_t num_services;
+	uint8_t services[];
+} __attribute__((packed));
+
+/** TLV: Searched Service */
+struct tlv_searched_service {
+	uint8_t num_services;
+	uint8_t services[];
+} __attribute__((packed));
+
 /** TLV: AP Radio Identifier */
 struct tlv_ap_radio_identifier {
 	uint8_t radio[6];
