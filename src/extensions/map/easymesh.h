@@ -80,7 +80,12 @@
 #define CMDU_QOS_MANAGEMENT_NOTIFICATION               0x8037
 #endif /* EASYMESH_VERSION */
 
+
+#if (EASYMESH_VERSION > 2)
+#define LAST_MAP_CMDU                                  CMDU_QOS_MANAGEMENT_NOTIFICATION
+#else
 #define LAST_MAP_CMDU                                  CMDU_FAILED_CONNECTION
+#endif
 #define MAP_CMDU_TYPE_MAX                              LAST_MAP_CMDU
 
 

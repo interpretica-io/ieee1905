@@ -97,9 +97,16 @@ struct cmdu_buff {
 enum tlv_presence {
 	TLV_PRESENT_UNDEFINED,
 	TLV_PRESENT_ONE,		/**< only one tlv of this type present */
+
 	TLV_PRESENT_MORE,		/**< one or more tlvs of this tlv present */
+	TLV_PRESENT_ONE_OR_MORE = TLV_PRESENT_MORE,
+
 	TLV_PRESENT_OPTIONAL_ONE,	/**< zero or one of this tlv present */
+	TLV_PRESENT_ZERO_OR_ONE = TLV_PRESENT_OPTIONAL_ONE,
+
 	TLV_PRESENT_OPTIONAL_MORE,	/**< zero or more of this tlv present */
+	TLV_PRESENT_ZERO_OR_MORE = TLV_PRESENT_OPTIONAL_MORE,
+
 	TLV_PRESENT_NUM,
 };
 
