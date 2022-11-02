@@ -241,6 +241,27 @@ int is_cmdu_type_response(uint16_t type);
 /** Function to check if a CMDU type must include atleast one TLV */
 int is_cmdu_tlv_required(uint16_t type);
 
+/** Parsing status of received CMDU */
+enum CMDU_STATUS {
+	CMDU_STATUS_OK,
+	CMDU_STATUS_ERR_TLV_MALFORMED,
+	CMDU_STATUS_ERR_TLV_NUM_LESS,	/* mandatory tlv(s) absent */
+	CMDU_STATUS_ERR_TLV_NUM_MORE,
+	CMDU_STATUS_ERR_TLV_NO_EOM,
+	CMDU_STATUS_ERR_TLV_RESIDUE_DATA,
+	CMDU_STATUS_ERR_TLV_LEN_INSUFFICIENT,
+	CMDU_STATUS_ERR_TLV_LEN_OVERFLOW,
+	CMDU_STATUS_ERR_MISC,
+
+	IEEE1905_ERROR_MAXNUM,
+	IEEE1905_ERROR_LAST = IEEE1905_ERROR_MAXNUM - 1,
+};
+
+
+extern int *ieee1905_get_errval(void);
+#define ieee1905_error	(*ieee1905_get_errval())
+
+const char *ieee1905_strerror(int err);
 
 /** Parse a CMDU to get list of the TLVs present in it
  *
