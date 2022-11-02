@@ -873,12 +873,18 @@ static struct tlv_policy_map map_policy[] = {
 	P(CMDU_DPP_CCE_INDICATION),	/* 0x801d */
 	P(CMDU_1905_REKEY_REQUEST),
 	P(CMDU_1905_DECRYPT_FAIL),
+#else
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
 #endif
 	P(CMDU_CAC_REQUEST),		/* 0x8020 */
 	P(CMDU_CAC_TERMINATION),
 	P(CMDU_CLIENT_DISASSOCIATION_STATS),
 #if (EASYMESH_VERSION > 2)
 	P(CMDU_SERVICE_PRIORITIZATION_REQUEST),	/* 0x8023 */
+#else
+	{ 0, NULL },
 #endif
 	P(CMDU_ERROR_RESPONSE),
 	P(CMDU_ASSOCIATION_STATUS_NOTIFICATION),
@@ -896,6 +902,17 @@ static struct tlv_policy_map map_policy[] = {
 	P(CMDU_1905_ENCAP_EAPOL),	/* 0x8030 */
 	P(CMDU_DPP_BOOTSTRAPING_URI),
 	P(CMDU_ANTICIPATED_CHANNEL_PREFERENCE),
+#else
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
+	{ 0, NULL },
 #endif
 	P(CMDU_FAILED_CONNECTION),	/* 0x8033 */
 	{ 0, NULL },
