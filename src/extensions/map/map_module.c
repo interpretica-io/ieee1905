@@ -21,12 +21,12 @@
 #include <libubus.h>
 #include <easy/easy.h>
 
-#include "easymesh.h"
-#include "map.h"
 #include "util.h"
 #include "cmdu.h"
 #include "1905_tlvs.h"
+#include "easymesh.h"
 
+#include "map.h"
 #include "map_module.h"
 
 
