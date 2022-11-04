@@ -19,12 +19,12 @@
 #include "1905_tlvs.h"
 #include "cmdu.h"
 #include "easymesh.h"
-
+#include "map_module.h"
 
 #define CMDU_TYPE_MAP_START	CMDU_1905_ACK
 #define CMDU_TYPE_MAP_END	MAP_CMDU_TYPE_MAX
 
-struct tlv_policy_map {
+struct cmdu_tlv_policy {
 	size_t num;
 	struct tlv_policy *pol;
 };
@@ -64,7 +64,7 @@ DEFINE_POLICY(CMDU_TYPE_TOPOLOGY_QUERY) = {
 	{
 		.type = MAP_TLV_MULTIAP_PROFILE,
 		.present = TLV_PRESENT_ONE,
-		.len = 6
+		.len = 1,
 	},
 };
 
@@ -98,13 +98,35 @@ DEFINE_POLICY(CMDU_TYPE_TOPOLOGY_RESPONSE) = {
 	},
 	{	.type = MAP_TLV_MULTIAP_PROFILE,
 		.present = TLV_PRESENT_ONE,
-		.len = sizeof(struct tlv_map_profile)
+		.len = 1,	/* sizeof(struct tlv_map_profile), */
 	},
 #if (EASYMESH_VERSION > 2)
 	{	.type = MAP_TLV_BSS_CONFIGURATION_REPORT,
 		.present = TLV_PRESENT_ONE,
 	},
 #endif
+};
+
+DEFINE_POLICY(CMDU_TYPE_VENDOR_SPECIFIC) = {
+	/* user defined */
+};
+
+DEFINE_POLICY(CMDU_TYPE_LINK_METRIC_QUERY) = {
+	[0] = {
+		.type = TLV_TYPE_LINK_METRIC_QUERY,
+		.present = TLV_PRESENT_ONE
+	},
+};
+
+DEFINE_POLICY(CMDU_TYPE_LINK_METRIC_RESPONSE) = {
+	[0] = {
+		.type = TLV_TYPE_TRANSMITTER_LINK_METRIC,
+		.present = TLV_PRESENT_OPTIONAL_MORE
+	},
+	[1] = {
+		.type = TLV_TYPE_RECEIVER_LINK_METRIC,
+		.present = TLV_PRESENT_OPTIONAL_MORE
+	},
 };
 
 DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH) = {
@@ -170,7 +192,8 @@ DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE) = {
 #endif
 };
 
-DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M1) = {
+/* WSC-M1 */
+DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC) = {
 	[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES,
 		.present = TLV_PRESENT_ONE,
 		.minlen = 8, /* tlv_ap_radio_basic_cap */
@@ -188,6 +211,8 @@ DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M1) = {
 	},
 };
 
+#if 0
+/* WSC-M2 */
 DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M2) = {
 	[0] = { .type = MAP_TLV_AP_RADIO_IDENTIFIER,
 		.present = TLV_PRESENT_ONE,
@@ -201,6 +226,109 @@ DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M2) = {
 	[3] = { .type = MAP_TLV_TRAFFIC_SEPARATION_POLICY,
 		.present = TLV_PRESENT_OPTIONAL_ONE
 	}
+};
+#endif
+
+DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW) = {
+	[0] = {
+		.type = TLV_TYPE_AL_MAC_ADDRESS_TYPE,
+		.present = TLV_PRESENT_ONE,
+		.len = 6
+	},
+	[1] = {
+		.type = TLV_TYPE_SUPPORTED_ROLE,
+		.present = TLV_PRESENT_ONE,
+		.len = sizeof(struct tlv_supported_role)
+	},
+	[2] = {
+		.type = TLV_TYPE_SUPPORTED_FREQ_BAND,
+		.present = TLV_PRESENT_ONE,
+		.len = sizeof(struct tlv_supported_band)
+	},
+};
+
+DEFINE_POLICY(CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION) = {
+	[0] = {
+		.type = TLV_TYPE_AL_MAC_ADDRESS_TYPE,
+		.present = TLV_PRESENT_ONE,
+		.len = 6
+	},
+	[1] = {
+		.type = TLV_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION,
+		.present = TLV_PRESENT_ONE
+	},
+};
+
+DEFINE_POLICY(CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION) = {
+	[0] = {
+		.type = TLV_TYPE_AL_MAC_ADDRESS_TYPE,
+		.present = TLV_PRESENT_ONE,
+		.len = 6
+	},
+	[1] = {
+		.type = TLV_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION,
+		.present = TLV_PRESENT_ONE,
+		.len = sizeof(struct tlv_pbc_join_notification)
+	},
+};
+
+DEFINE_POLICY(CMDU_TYPE_HIGHER_LAYER_QUERY) = {
+	/* no tlvs */
+};
+
+DEFINE_POLICY(CMDU_TYPE_HIGHER_LAYER_RESPONSE) = {
+	[0] = {
+		.type = TLV_TYPE_AL_MAC_ADDRESS_TYPE,
+		.present = TLV_PRESENT_ONE,
+		.len = 6
+	},
+	[1] = {
+		.type = TLV_TYPE_1905_PROFILE_VERSION,
+		.present = TLV_PRESENT_ONE,
+		.len = sizeof(struct tlv_1905_profile)
+	},
+	[2] = {
+		.type = TLV_TYPE_DEVICE_IDENTIFICATION,
+		.present = TLV_PRESENT_ONE,
+		.len = sizeof(struct tlv_device_identification)
+	},
+	[3] = {
+		.type = TLV_TYPE_CONTROL_URL,
+		.present = TLV_PRESENT_OPTIONAL_ONE
+	},
+	[4] = {
+		.type = TLV_TYPE_IPV4,
+		.present = TLV_PRESENT_OPTIONAL_ONE
+	},
+	[5] = {
+		.type = TLV_TYPE_IPV6,
+		.present = TLV_PRESENT_OPTIONAL_ONE
+	},
+};
+
+DEFINE_POLICY(CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST) = {
+	[0] = {
+		.type = TLV_TYPE_INTERFACE_POWER_CHANGE_INFORMATION,
+		.present = TLV_PRESENT_MORE,
+	},
+};
+
+DEFINE_POLICY(CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE) = {
+	[0] = {
+		.type = TLV_TYPE_INTERFACE_POWER_CHANGE_STATUS,
+		.present = TLV_PRESENT_MORE,
+	},
+};
+
+DEFINE_POLICY(CMDU_TYPE_GENERIC_PHY_QUERY) = {
+	/* no tlvs */
+};
+
+DEFINE_POLICY(CMDU_TYPE_GENERIC_PHY_RESPONSE) = {
+	[0] = {
+		.type = TLV_TYPE_GENERIC_PHY_DEVICE_INFORMATION,
+		.present = TLV_PRESENT_ONE,
+	},
 };
 
 
@@ -827,18 +955,27 @@ DEFINE_POLICY(CMDU_QOS_MANAGEMENT_NOTIFICATION) = {
 };
 #endif /* EASYMESH_VERSION > 2 */
 
-static struct tlv_policy_map map_policy[] = {
+static struct cmdu_tlv_policy map_policy[] = {
 	P(CMDU_TYPE_TOPOLOGY_DISCOVERY),
 	P(CMDU_TYPE_TOPOLOGY_NOTIFICATION),
 	P(CMDU_TYPE_TOPOLOGY_QUERY),
 	P(CMDU_TYPE_TOPOLOGY_RESPONSE),
-	{ 0, NULL },
-	{ 0, NULL },
-	{ 0, NULL },
+	P(CMDU_TYPE_VENDOR_SPECIFIC),
+	P(CMDU_TYPE_LINK_METRIC_QUERY),	/* 0x0005 */
+	P(CMDU_TYPE_LINK_METRIC_RESPONSE),
 	P(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH),
 	P(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE),
-	P(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M1),	/* 0x0009 */
-	P(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M2),
+	P(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC),	/* 0x0009 */
+	/* P_ALT(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, 1), */
+	P(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW),
+	P(CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION),
+	P(CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION),
+	P(CMDU_TYPE_HIGHER_LAYER_QUERY),
+	P(CMDU_TYPE_HIGHER_LAYER_RESPONSE),
+	P(CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST),
+	P(CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE),
+	P(CMDU_TYPE_GENERIC_PHY_QUERY),
+	P(CMDU_TYPE_GENERIC_PHY_RESPONSE),	/* 0x0012 */
 
 	P(CMDU_1905_ACK),	/* 0x8000 */
 	P(CMDU_AP_CAPABILITY_QUERY),
@@ -940,7 +1077,7 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 		idx = type;
 		min_tv = map_policy[idx].num;
 	} else if (type >= CMDU_TYPE_MAP_START && type <= CMDU_TYPE_MAP_END) {
-		idx = type - CMDU_TYPE_MAP_START;
+		idx = type - CMDU_TYPE_MAP_START + CMDU_TYPE_1905_END + 1;
 		min_tv = map_policy[idx].num;
 	} else
 		return -1;
