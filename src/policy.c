@@ -262,28 +262,22 @@ static struct cmdu_tlv_policy i1905_policy[] = {
 int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv)
 {
 	uint16_t type;
-	size_t min_tv;
-	int idx = 0;
 
 
 	if (!cmdu)
 		return -1;
 
 	type = cmdu_get_type(cmdu);
-
-	if (type >= CMDU_TYPE_1905_START && type <= CMDU_TYPE_1905_END) {
-		idx = type;
-		min_tv = i1905_policy[idx].num;
-	} else
+	if (type > CMDU_TYPE_1905_END)
 		return -1;
 
-	if (min_tv == 0)
+	if (i1905_policy[type].num == 0)
 		return 0;
 
-	if (num_tv < min_tv) {
-		fprintf(stderr, "%s: minimum %zu tv needed!\n", __func__, min_tv);
+	if (num_tv < i1905_policy[type].num) {
+		fprintf(stderr, "%s: minimum %zu tv needed!\n", __func__, i1905_policy[type].num);
 		return -1;
 	}
 
-	return cmdu_parse_tlvs(cmdu, tv, i1905_policy[idx].pol, num_tv);
+	return cmdu_parse_tlvs(cmdu, tv, i1905_policy[type].pol, num_tv);
 }
