@@ -283,4 +283,6 @@ void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr
 
 int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
+int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv);
+
 #endif /* I1905_H */

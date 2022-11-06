@@ -17,7 +17,8 @@ OBJS += aes-siv.o \
 	i1905_eapol.o
 endif
 
-UTIL-OBJS = maputil.o
+UTIL-OBJS = maputil.o \
+	policy.o
 
 ifneq (,$(findstring DYNAMIC_CNTLR_SYNC_CONFIG,$(CFLAGS)))
 UTIL-OBJS += cntlrsync.o

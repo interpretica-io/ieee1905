@@ -19,6 +19,7 @@ OBJS =  cmdu_input.o  \
 	cmdu_output.o \
 	config.o \
 	cryptutil.o \
+	policy.o \
 	i1905.o \
 	i1905_dm.o \
 	i1905_al.o \
