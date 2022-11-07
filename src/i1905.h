@@ -31,10 +31,6 @@ struct i1905_private {
 	struct list_head extlist;
 	struct list_head iflist;
 	struct i1905_dm dm;
-#ifdef I1905_RXQ_CMDU
-	struct cmdu_queue rxqueue;
-	struct worker rxwork;
-#endif
 	struct cmdu_ackq txack_q;
 	struct neigh_queue neigh_q;
 
@@ -61,13 +57,11 @@ struct i1905_interface_private {
 	struct cmdufrag_queue rxfrag_queue;
 	void *i1905private;
 
-#ifndef I1905_RXQ_CMDU
 	/* keep track of the latest allocated cmdus for Rx.
 	 * Used mainly for freeing during module exit.
 	 */
 	struct cmdu_buff *rxcmdu;
 	struct cmdu_buff *rxlldp;
-#endif
 	bool registrar;
 	bool configured;
 
@@ -269,6 +263,8 @@ void i1905_dm_neighbor_free(struct i1905_device *dev);
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 					      uint8_t *aladdr);
 
+struct i1905_interface *i1905_lookup_interface(struct i1905_private *p,
+					       char *ifname);
 
 struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *rdev,
 							   uint8_t *ifmacaddr);

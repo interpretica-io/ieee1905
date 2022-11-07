@@ -25,7 +25,6 @@
 #include <libubox/utils.h>
 #include <libubus.h>
 
-#include "worker.h"
 #include "timer.h"
 #include "util.h"
 #include "bufutil.h"

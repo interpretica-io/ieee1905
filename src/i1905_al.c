@@ -36,7 +36,6 @@
 #include <easy/easy.h>
 
 #include "debug.h"
-#include "worker.h"
 #include "bufutil.h"
 #include "util.h"
 #include "timer.h"
@@ -163,6 +162,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 		i1905_rebind_interface(p, iface->priv);
 	}
+
+	if (!strncmp(iface->ifname, "lo", 2))
+		return 0;
 
 	ret = if_isbridge_interface(iface->ifname);
 	if (ret > 0) {

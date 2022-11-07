@@ -32,7 +32,6 @@
 #include "debug.h"
 #include "util.h"
 #include "timer.h"
-#include "worker.h"
 #include "config.h"
 #include "cmdu.h"
 #include "cmdu_ackq.h"
@@ -224,7 +223,8 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_add_u8(bb, "registrar", false);
 	}
 
-	blobmsg_add_u32(bb, "num_interfaces", self->num_interface);
+	/* skip 'lo' as valid interface */
+	blobmsg_add_u32(bb, "num_interfaces", self->num_interface - 1);
 
 	aa = blobmsg_open_array(bb, "interface");
 	list_for_each_entry(iface, &self->iflist, list) {
@@ -234,7 +234,7 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		char ouistring[7] = {0};
 		char parent[16] = {0};
 
-		if (iface->invalid)
+		if (iface->invalid || iface->lo)
 			continue;
 
 		aaa = blobmsg_open_table(bb, "");
@@ -1007,12 +1007,14 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 			return UBUS_STATUS_INVALID_ARGUMENT;
 		}
 
-		iface = list_first_entry(&p->dm.self.iflist,
-					 struct i1905_interface,
-					 list);
+		iface = i1905_lookup_interface(p, "lo");
+		if (!iface) {
+			if (data)
+				free(data);
+			return UBUS_STATUS_INVALID_ARGUMENT;
+		}
 
 		ifpriv = iface->priv;
-
 		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
 				    data, data_len, true);
 	} else {
@@ -1170,7 +1172,6 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 	}
 
 	if (data_len) {
-		//memcpy(rxf->data, data, data_len);
 		cmdu_put(rxf, data, data_len);
 		free(data);
 	}

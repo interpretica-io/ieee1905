@@ -215,6 +215,7 @@ struct i1905_interface {
 	bool pbc_ongoing;		/**< whether PBC is ongoing or not */
 	bool is_registrar;
 
+	bool lo;			/** for cmdu loopback to localhost */
 	bool invalid;
 	bool is_brif;			/**< whether a bridged (slave) interface */
 	uint32_t brport;		/**< bridge port number when is_brif = true */

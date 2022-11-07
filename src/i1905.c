@@ -38,7 +38,6 @@
 #include <easy/easy.h>
 
 #include "debug.h"
-#include "worker.h"
 #include "bufutil.h"
 #include "util.h"
 #include "timer.h"
@@ -206,22 +205,6 @@ int i1905_stop(struct i1905_private *p)
 	return 0;
 }
 
-#ifdef I1905_RXQ_CMDU
-int i1905_cmdu_rxq_handler(void *data)
-{
-	struct i1905_private *p = (struct i1905_private *)data;
-	struct cmdu_buff *rxf;
-	int ret;
-
-	while (1) {
-		rxf = cmdu_dequeue(&p->rxqueue);
-		ret = i1905_process_cmdu(p, rxf);
-	}
-
-	return ret;
-}
-#endif
-
 static void i1905_set_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 {
 	char cmd[512] = {0};
@@ -304,6 +287,11 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 	dbg("%s: %s: ifindex = %d\n", __func__, n->ifname, n->ifindex);
 	if_gethwaddr(ifname, n->macaddr);
 	if_getflags(ifname, &n->ifstatus);
+	if (!strncmp(ifname, "lo", 2)) {
+		n->lo = true;
+		goto done;
+	}
+
 	if_getmediatype(ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
 		struct ieee80211_info *wifi;
@@ -427,6 +415,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		n->pbc_ongoing = false;
 	}
 
+done:
 	n->allow_ifpower = true;
 	n->power = I1905_IFPOWER_ON;	// TODO: if_get_powerstate()
 
@@ -454,6 +443,11 @@ static void i1905_free_interface(struct i1905_private *priv,
 
 	if (free_ifpriv)
 		free_ifpriv(priv, iface);
+
+	if (iface->lo) {
+		free(iface);
+		return;
+	}
 
 	if (IS_MEDIA_WIFI(iface->media) && iface->mediainfo) {
 		free(iface->mediainfo);
@@ -522,12 +516,11 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		    struct cmdu_buff *frm)
 {
 	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
+	int ifindex = iface->ifindex;
 	struct ether_header *eh;
 	struct sockaddr_ll sa;
 	int ret;
 
-
-	/* TODO: if data = NULL or datalen = 0, assume 1905 ACK */
 
 	if (!frm)
 		return -1;
@@ -535,13 +528,11 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 	if (frm->cdata && frm->cdata->hdr.mid == 0)
 		frm->cdata->hdr.mid = cmdu_get_next_mid();
 
-
-	/* copy ethhdr + vlan tag? */
-	frm->head += 4;		// TODO: vlan
-
+	/* prepare ethhdr */
+	frm->head += 4;
 	eh = (struct ether_header *)frm->head;
 	frm->len = frm->datalen + sizeof(struct ether_header) + sizeof(struct cmdu_header);
-	if (hwaddr_is_zero(src)/* || IS_MEDIA_WIFI(iface->media)*/) {
+	if (hwaddr_is_zero(src)) {
 #ifdef CMDU_SA_IS_ALMAC
 		memcpy(eh->ether_shost, iface->aladdr, 6);
 #else
@@ -551,14 +542,15 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		memcpy(eh->ether_shost, src, 6);
 	}
 
-
-	if (hwaddr_is_zero(dst))
+	if (hwaddr_is_zero(dst)) {
+		/* if dst = 0, assume selfdevice */
 		memcpy(eh->ether_dhost, iface->aladdr, 6);
-	else
+	} else {
 		memcpy(eh->ether_dhost, dst, 6);
+	}
 
 	eh->ether_type = htons(ethtype);
-	sa.sll_ifindex = iface->ifindex;
+	sa.sll_ifindex = ifindex;
 	sa.sll_halen = ETH_ALEN;
 	memcpy(sa.sll_addr, dst, 6);
 
@@ -576,7 +568,6 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 	}
 
 	logcmdu(frm->head, frm->len, iface->ifname, 0);
-
 	return 0;
 }
 
@@ -614,7 +605,6 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
 				     frm->data, frm->datalen, lo);
 		lo = false;
-
 		if (ret < 0) {
 			dbg("Error relay mcast through '%s' (err = %d, %s)\n",
 			    ifs->ifname, errno, strerror(errno));
@@ -671,7 +661,6 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 		ifpriv->lastmid[ifpriv->lastmid_idx] = mid;
 		ifpriv->lastmid_idx = (ifpriv->lastmid_idx + 1) % 4;
 #endif
-
 		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
 				     frm->data, frm->datalen, false);
 		if (ret < 0) {
@@ -689,12 +678,10 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			       bool loopback)
 {
 	struct i1905_interface *iface;
-	struct cmdu_buff *frmdup = NULL;
 	struct cmdu_buff *frm = NULL;
 	struct cmdu_frag *frag = NULL;
 	struct i1905_private *priv;
 	uint16_t resp_type;
-	int pending = 0;
 	int ret = 0;
 	int i = 0;
 
@@ -702,6 +689,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 	priv = (struct i1905_private *)ifpriv->i1905private;
 	iface = i1905_interface_priv(ifpriv);
 
+#if 0
 	/* re-enqueue for receive if dst = self */
 	if (hwaddr_equal(dst, iface->aladdr)) {
 		frm = cmdu_alloc_frame(datalen + 3);
@@ -725,39 +713,11 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			cmdu_free(frm);
 			return ret;
 		}
-
-#ifdef I1905_RXQ_CMDU
-		cmdu_enqueue(&priv->rxqueue, frm);
-		cmdu_queue_signal(&priv->rxqueue);
-#else
-		i1905_process_cmdu(priv, frm);
-		cmdu_free(frm);
-#endif
-		return 0;
 	}
-
-	/* for multicast cmdu, a copy of the cmdu will be
-	 * looped back for the extensions to handle in the
-	 * receive path.
-	 */
-	if (hwaddr_is_mcast(dst)) {
-		frmdup = cmdu_clone(frm);
-		if (frmdup && loopback) {
-			//dev_macaddr = zero
-			//dev_ifname = ""
-			memcpy(frmdup->aladdr, iface->aladdr, 6);
-			dbg("TX CLONE\n");
-#ifdef I1905_RXQ_CMDU
-			cmdu_enqueue(&priv->rxqueue, frmdup);
 #endif
-			pending = 1;
-		}
-	}
-
 
 	frm = cmdu_fragment(data, datalen);
 	if (!frm) {
-		//TODO: free frm and frmdup?
 		err("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
@@ -768,10 +728,14 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 	cmdu_set_mid(frm, *mid);
 	cmdu_set_type(frm, type);
 
+	/* when dst = selfdevice, i.e. cmdu is loopedback */
+	if (hwaddr_equal(dst, iface->aladdr))
+		memcpy(frm->aladdr, iface->aladdr, 6);
+
 	err("TX Frag %d (datalen = %d) -->\n", i, frm->datalen);
 	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
-		err("%s: failed to send cmdu!\n", __func__);
+		err("%s: failed!\n", __func__);
 		goto out;
 	}
 
@@ -803,7 +767,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			err("TX Frag-%d (datalen = %d) -->\n", i, ffrm->datalen);
 			ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, ffrm);
 			if (ret < 0) {
-				err("%s: failed to send cmdu!\n", __func__);
+				err("%s: failed!\n", __func__);
 				cmdu_free(ffrm);
 				goto out;
 			}
@@ -819,18 +783,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 				  CMDU_DEFAULT_TIMEOUT, 0, NULL);
 	}
 
-
-	/* process cmdu if pending */
-	if (pending) {
-#ifdef I1905_RXQ_CMDU
-		cmdu_queue_signal(&priv->rxqueue);
-#else
-		i1905_process_cmdu(priv, frmdup);
-#endif
-	}
-
 out:
-	cmdu_free(frmdup);
 	cmdu_free(frm);
 	return ret;
 }
@@ -840,11 +793,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		  uint8_t *data, int datalen, bool loopback)
 {
 	struct i1905_interface *iface;
-	struct cmdu_buff *frmdup = NULL;
 	struct cmdu_buff *frm = NULL;
 	struct i1905_private *priv;
 	uint16_t resp_type;
-	int pending = 0;
 	int ret = 0;
 
 
@@ -865,53 +816,15 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		return -1;
 	}
 
-	ret = cmdu_put(frm, data, datalen) ||
-	      cmdu_put_eom(frm);
-
+	ret = cmdu_put(frm, data, datalen) || cmdu_put_eom(frm);
 	if (ret) {
 		cmdu_free(frm);
 		return ret;
 	}
 
-	priv = (struct i1905_private *)ifpriv->i1905private;
-
-	/* NOTE: in receive path, ifname_to_interface() will
-	 * return -1, meaning no further receive processing by
-	 * the base 1905 will take place.
-	 * It is expected that extensions, if any, will consume
-	 * that looped back cmdu.
-	 */
-	if (hwaddr_equal(dst, iface->aladdr)) {
-		//dev_macaddr = zero
-		//dev_ifname = ""
+	/* when dst = selfdevice, i.e. cmdu is loopedback */
+	if (hwaddr_equal(dst, iface->aladdr))
 		memcpy(frm->aladdr, iface->aladdr, 6);
-#ifdef I1905_RXQ_CMDU
-		cmdu_enqueue(&priv->rxqueue, frm);
-		cmdu_queue_signal(&priv->rxqueue);
-#else
-		i1905_process_cmdu(priv, frm);
-		cmdu_free(frm);
-#endif
-		return 0;
-	}
-
-	/* for multicast cmdu, a copy of the cmdu will be
-	 * looped back for the extensions to handle in the
-	 * receive path.
-	 */
-	if (hwaddr_is_mcast(dst)) {
-		frmdup = cmdu_clone(frm);
-		if (frmdup && loopback) {
-			//dev_macaddr = zero
-			//dev_ifname = ""
-			memcpy(frmdup->aladdr, iface->aladdr, 6);
-			dbg("TX CLONE\n");
-#ifdef I1905_RXQ_CMDU
-			cmdu_enqueue(&priv->rxqueue, frmdup);
-#endif
-			pending = 1;
-		}
-	}
 
 	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
@@ -919,7 +832,6 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 		goto out;
 	}
 
-//out_enqueue:
 	dbg("TX CMDU %s (%d)\n", iface->ifname, iface->ifindex);
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
@@ -929,15 +841,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 				  CMDU_DEFAULT_TIMEOUT, 0, NULL);
 	}
 
-	if (pending) {
-#ifdef I1905_RXQ_CMDU
-		cmdu_queue_signal(&priv->rxqueue);
-#else
-		i1905_process_cmdu(priv, frmdup);
-#endif
-	}
 out:
-	cmdu_free(frmdup);
 	cmdu_free(frm);
 	return ret;
 }
@@ -956,12 +860,8 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		int eth_hdrsize = 14;
 
 
-#ifndef I1905_RXQ_CMDU
 		ifpriv->rxcmdu = cmdu_alloc_default();
 		rxf = ifpriv->rxcmdu;
-#else
-		rxf = cmdu_alloc_default();
-#endif
 		if (!rxf) {
 			err("%s: -ENOMEM\n", __func__);
 			return;
@@ -999,13 +899,9 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 						3 * CMDU_DEFAULT_TIMEOUT);
 		} else {
 			if (rxf->cdata->hdr.fid == 0) {
-#ifdef I1905_RXQ_CMDU
-				cmdu_enqueue(&priv->rxqueue, rxf);
-#else
 				i1905_process_cmdu(priv, rxf);
 				cmdu_free(rxf);
 				ifpriv->rxcmdu = NULL;
-#endif
 			} else {
 				struct cmdu_buff *rxff;
 
@@ -1013,20 +909,12 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 						       rxf, 3 * CMDU_DEFAULT_TIMEOUT);
 				rxff = cmdu_defrag(&ifpriv->rxfrag_queue, rxf);
 				if (rxff) {
-#ifdef I1905_RXQ_CMDU
-					cmdu_enqueue(&priv->rxqueue, rxff);
-#else
 					i1905_process_cmdu(priv, rxff);
 					cmdu_free(rxff);
-#endif
 				}
 			}
-#ifdef I1905_RXQ_CMDU
-			cmdu_queue_signal(&priv->rxqueue);
-#endif
 		}
 	}
-
 
 	dbg("%s: 1905 recv error (err = %d, %s)\n", iface->ifname, errno, strerror(errno));
 	if (!ifpriv->uloop_1905.registered) {
@@ -1066,7 +954,6 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 	}
 
 	ifindex = if_nametoindex(n->ifname);
-	/* fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex); */
 	sa.sll_family = PF_PACKET;
 	sa.sll_protocol = htons(ETHERTYPE_1905);
 	sa.sll_halen = ETH_ALEN;
@@ -1089,7 +976,6 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 		close(sk);
 		return -1;
 	}
-
 
 	priv->sock_1905 = sk;
 	priv->uloop_1905.fd = sk;
@@ -1137,12 +1023,8 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		int eth_hdrsize = 14;
 
 
-#ifndef I1905_RXQ_CMDU
 		ifpriv->rxlldp = cmdu_alloc_default();
 		rxf = ifpriv->rxlldp;
-#else
-		rxf = cmdu_alloc_default();
-#endif
 		if (!rxf) {
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return;
@@ -1161,7 +1043,6 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		}
 
 		//bufprintf(rxf->head, res, "Received lldp data");
-
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
 			/* vlan tagged */
 			eth_hdrsize += 4;
@@ -1174,14 +1055,10 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		memcpy(rxf->dev_macaddr, iface->macaddr, 6);
 		strncpy(rxf->dev_ifname, iface->ifname, 15);
 		memcpy(rxf->origin, rxf->head + 6, 6);
-#ifdef I1905_RXQ_CMDU
-		cmdu_enqueue(&priv->rxqueue, rxf);
-		cmdu_queue_signal(&priv->rxqueue);
-#else
+
 		i1905_process_lldp(priv, rxf);
 		cmdu_free(rxf);
 		ifpriv->rxlldp = NULL;
-#endif
 	}
 
 	dbg("%s: lldp recv error (err = %d, %s)\n", iface->ifname, errno, strerror(errno));
@@ -1210,12 +1087,10 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 		return -1;
 	}
 
-#if 1
 	flags = fcntl(sk, F_GETFL, 0);
 	if (flags != -1) {
 		fcntl(sk, F_SETFL, flags | O_NONBLOCK);
 	}
-#endif
 
 	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
 		fprintf(stderr, "reuseaddr err\n");
@@ -1224,7 +1099,6 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	}
 
 	ifindex = if_nametoindex(n->ifname);
-	/* fprintf(stderr, "%s: ifname = %s ifindex = %d\n", __func__, n->ifname, ifindex); */
 	sa.sll_family = PF_PACKET;
 	sa.sll_protocol = htons(ETHERTYPE_LLDP);
 	sa.sll_halen = ETH_ALEN;
@@ -1247,7 +1121,6 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 		close(sk);
 		return -1;
 	}
-
 
 	priv->sock_lldp = sk;
 	priv->uloop_lldp.fd = sk;
@@ -1397,7 +1270,6 @@ static void i1905_free_interface_priv(struct i1905_private *priv,
 	i1905_free_interface_socket_lldp(iface, p);
 	p->i1905private = NULL;
 
-#ifndef I1905_RXQ_CMDU
 	if (p->rxcmdu) {
 		free(p->rxcmdu);
 		p->rxcmdu = NULL;
@@ -1407,7 +1279,6 @@ static void i1905_free_interface_priv(struct i1905_private *priv,
 		free(p->rxlldp);
 		p->rxlldp = NULL;
 	}
-#endif
 
 	if (IS_MEDIA_WIFI(iface->media))
 		i1905_free_interface_private_wsc(iface);
@@ -1648,6 +1519,10 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
 
+				if (iface->lo)
+					continue;
+
+#if 0	//TODO: only if almac interface is unique
 				if (!p->al_ifindex) {
 					int res;
 
@@ -1666,6 +1541,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 					}
 				}
 				i1905_get_known_neighbors(p, f->ifname);
+#endif
 			}
 		}
 	}
@@ -1801,26 +1677,15 @@ static int i1905_init_al(struct i1905_private *p)
 	int ret;
 
 	i1905_dm_init(&p->dm, &p->cfg);
-
 	cmdu_midgen_init();
 	cmdu_ackq_init(&p->txack_q);
 	neigh_queue_init(&p->neigh_q);
-
-#ifdef I1905_RXQ_CMDU
-	cmdu_queue_init(&p->rxqueue);
-
-	dbg("%s: starting rx worker...\n", __func__);
-	p->rxwork.data = p;
-	p->rxwork.func = i1905_cmdu_rxq_handler;
-	worker_init(&p->rxwork);
-#endif
 
 	ret = i1905_init_interfaces(p);
 	if (ret)
 		return -1;
 
 	i1905_periodic_refresh_self(&p->refreshtimer);
-
 	return 0;
 }
 
@@ -1831,16 +1696,9 @@ static void i1905_exit_al(struct i1905_private *p)
 
 	i1905_free_interfaces(p);
 	i1905_free_master_interfaces(p);
-
-#ifdef I1905_RXQ_CMDU
-	worker_exit(&p->rxwork);
-	cmdu_queue_flush(&p->rxqueue);
-#endif
-
 	neigh_queue_free(&p->neigh_q);
 	cmdu_ackq_free(&p->txack_q);
 	cmdu_midgen_exit();
-
 	i1905_dm_free(&p->dm);
 }
 

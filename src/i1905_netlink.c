@@ -44,7 +44,6 @@
 #include <easy/easy.h>
 
 #include "debug.h"
-#include "worker.h"
 #include "bufutil.h"
 #include "util.h"
 #include "timer.h"

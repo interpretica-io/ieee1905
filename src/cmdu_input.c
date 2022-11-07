@@ -39,7 +39,6 @@
 
 
 #include "debug.h"
-#include "worker.h"
 #include "bufutil.h"
 #include "util.h"
 #include "timer.h"
@@ -92,6 +91,11 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
+	}
+
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard topology discovery from localhost\n");
+		return 0;
 	}
 
 	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
@@ -158,6 +162,10 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard topology notification from localhost\n");
+		return 0;
+	}
 
 	ret = i1905_dm_neighbor_changed(iface, aladdr_origin);
 	if (ret) {
@@ -218,6 +226,11 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
+	}
+
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard topology response from localhost\n");
+		return 0;
 	}
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 6);
@@ -459,6 +472,11 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard ap-autoconfig search from localhost\n");
+		return 0;
+	}
+
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 3);
 	if (ret)
 		return -1;
@@ -525,7 +543,6 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 		return ret;
 	}
 
-
 	return ret;
 }
 
@@ -547,6 +564,11 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
+	}
+
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard ap-autoconfig response from localhost\n");
+		return 0;
 	}
 
 	self = (struct i1905_selfdevice *)iface->device;
@@ -648,6 +670,12 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
+
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard ap-autoconfig renew from localhost\n");
+		return 0;
+	}
+
 	self = (struct i1905_selfdevice *)iface->device;
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 3);
@@ -712,16 +740,11 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 				uint8_t *msg, uint16_t msglen, uint16_t mid,
 				uint8_t *from)
 {
-	//struct i1905_interface *iface = i1905_interface_priv(pif);
-	//struct i1905_interface_private_wsc *wsc = pif->wsc;
-	//struct wps_credential *cred = &pif->wsc->cred;
 	struct i1905_private *priv = pif->i1905private;
 	struct wps_credential cred = {0};
-	//uint8_t e_macaddr[6] = {0};
-	uint8_t band = 0;
 	uint16_t attrlen = 1;
+	uint8_t band = 0;
 	int ret;
-
 
 
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_RF_BANDS, &band, &attrlen);
@@ -931,6 +954,11 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard pbc notification from localhost\n");
+		return 0;
+	}
+
 	self = (struct i1905_selfdevice *)iface->device;
 
 	list_for_each_entry(ifs, &self->iflist, list) {
@@ -1077,6 +1105,11 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
+	if (hwaddr_equal(from, iface->aladdr)) {
+		fprintf(stderr, "Discard higher-layer response from localhost\n");
+		return 0;
+	}
+
 	ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[1][0]);
 	ret |= i1905_dm_neighbor_update(iface, aladdr_origin, tv[2][0]);
 
@@ -1181,9 +1214,14 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
-			link = i1905_link_neighbor_lookup(iface, src);
-			if (link)
-				memcpy(rxf->aladdr, link->aladdr, 6);
+			if (hwaddr_equal(src, iface->aladdr)) {
+				/* cmdu from localhost */
+				memcpy(rxf->aladdr, iface->aladdr, 6);
+			} else {
+				link = i1905_link_neighbor_lookup(iface, src);
+				if (link)
+					memcpy(rxf->aladdr, link->aladdr, 6);
+			}
 		}
 	}
 

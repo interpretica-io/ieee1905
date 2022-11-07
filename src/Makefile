@@ -18,33 +18,28 @@ bin-files=ieee1905d
 OBJS =  cmdu_input.o  \
 	cmdu_output.o \
 	config.o \
-	cryptutil.o \
 	policy.o \
 	i1905.o \
 	i1905_dm.o \
 	i1905_al.o \
-	i1905_wsc.o \
 	i1905_extension.o \
 	i1905_ubus.o \
 	i1905_netlink.o \
 	debug.o \
-	util.o \
-	cmduqueue.o \
 	cmdufrag.o \
 	neigh.o \
-	worker.o \
 	main.o
 
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
 OBJS += i1905_wifi.o
 endif
 
-LIBOBJS = cmdu.o \
-	cmdu_ackq.o \
-	timer.o \
-	i1905_wsc.o \
-	cryptutil.o \
-	util.o
+LIBOBJS = timer.o \
+	  util.o \
+	  cmdu.o \
+	  cmdu_ackq.o \
+	  cryptutil.o \
+	  i1905_wsc.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
 LIBS += -leasy
