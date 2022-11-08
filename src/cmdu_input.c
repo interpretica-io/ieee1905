@@ -83,7 +83,8 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
 
 	if (hwaddr_is_zero(macaddr_origin) || hwaddr_is_zero(aladdr_origin)) {
-		dbg("%s: Discard topo discovery from src = 0!\n", __func__);
+		dbg("%s: Discard topology discovery: tlv-aladdr = " MACFMT ", tlv-macaddr = " MACFMT "\n",
+		    __func__, MAC2STR(aladdr_origin), MAC2STR(macaddr_origin));
 		return -1;
 	}
 

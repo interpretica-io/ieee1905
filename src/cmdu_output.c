@@ -181,7 +181,11 @@ struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 
 	t->type = TLV_TYPE_MAC_ADDRESS_TYPE;
 	t->len = 6;
-	memcpy(t->data, iface->macaddr, 6);
+	if (!hwaddr_is_zero(iface->macaddr))
+		memcpy(t->data, iface->macaddr, 6);
+	else
+		memcpy(t->data, iface->aladdr, 6);	/* 'lo' interface has macaddr = 0 */
+
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
 		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
