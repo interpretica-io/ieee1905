@@ -1226,8 +1226,8 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	}
 
 
-	dbg("%s: src = " MACFMT ", aladdr = " MACFMT " type = %s (mid = %hu)\n",
-	    __func__, MAC2STR(src), MAC2STR(rxf->aladdr), cmdu_type2str(type), mid);
+	dbg("%s: rx-ifname = %s, src = " MACFMT ", aladdr = " MACFMT " type = %s (mid = %hu)\n",
+	    __func__, rxf->dev_ifname, MAC2STR(src), MAC2STR(rxf->aladdr), cmdu_type2str(type), mid);
 
 
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);

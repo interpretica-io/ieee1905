@@ -536,7 +536,10 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 #ifdef CMDU_SA_IS_ALMAC
 		memcpy(eh->ether_shost, iface->aladdr, 6);
 #else
-		memcpy(eh->ether_shost, iface->macaddr, 6);
+		if (hwaddr_is_zero(iface->macaddr))
+			memcpy(eh->ether_shost, iface->aladdr, 6);
+		else
+			memcpy(eh->ether_shost, iface->macaddr, 6);
 #endif
 	} else {
 		memcpy(eh->ether_shost, src, 6);
