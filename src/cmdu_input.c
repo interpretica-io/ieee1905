@@ -83,10 +83,19 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
 
 	if (hwaddr_is_zero(macaddr_origin) || hwaddr_is_zero(aladdr_origin)) {
-		dbg("%s: Discard topology discovery: tlv-aladdr = " MACFMT ", tlv-macaddr = " MACFMT "\n",
+		dbg("%s: Invalid topology discovery: tlv-aladdr = " MACFMT ", tlv-macaddr = " MACFMT "\n",
 		    __func__, MAC2STR(aladdr_origin), MAC2STR(macaddr_origin));
-		return -1;
+		/* return -1; */	/* why? see reason below */
 	}
+
+	/* some implementations using 'lo' to communicate with collocated 1905
+	 * entity within a single device send topology discovery with
+	 * macaddress in tlv-src-macaddress field set to '0'.
+	 * Do not reject the received discovery frames as invalid from such.
+	 */
+	if (hwaddr_is_zero(macaddr_origin) && !strncmp(ifname, "lo", 2))
+		memcpy(macaddr_origin, aladdr_origin, 6);
+
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -95,7 +104,7 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard topology discovery from localhost\n");
+		dbg("%s: Ignore topology discovery from self through 'lo'\n", __func__);
 		return 0;
 	}
 
@@ -1215,14 +1224,17 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
-			if (hwaddr_equal(src, iface->aladdr)) {
-				/* cmdu from localhost */
-				memcpy(rxf->aladdr, iface->aladdr, 6);
-			} else {
-				link = i1905_link_neighbor_lookup(iface, src);
-				if (link)
-					memcpy(rxf->aladdr, link->aladdr, 6);
-			}
+			/* assume src-macaddr of received cmdu same as
+			 * sender's aladdr.
+			 */
+			memcpy(rxf->aladdr, src, 6);
+
+			/* override with real aladdr of the sender if a
+			 * valid link is found with this sender.
+			 */
+			link = i1905_link_neighbor_lookup(iface, src);
+			if (link)
+				memcpy(rxf->aladdr, link->aladdr, 6);
 		}
 	}
 
