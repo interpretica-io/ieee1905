@@ -60,9 +60,9 @@ extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
 fuzztest_subdirs ?= $(dir $(wildcard tests/fuzz/*/))
 
 
-.PHONY: all clean docs install tests
+.PHONY: all clean docs install tests version.h
 
-all: libmidgen.so libieee1905.so ieee1905d extmods
+all: version libmidgen.so libieee1905.so ieee1905d extmods
 
 %.o: %.c
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
@@ -88,6 +88,17 @@ tests: fuzz
 fuzz:
 	for i in $(fuzztest_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
 
+
+version.h:
+	@(\
+	[ command -v git > /dev/null 2>&1 ] || { \
+		h=$(shell git rev-parse --short=8 HEAD); \
+	}; \
+	echo "const char *verstring = \"1.0\";" > $@; \
+	echo "const char *githash = \"$$h\";" >> $@; \
+	)
+
+version: version.h
 
 docs:
 	cd docs; doxygen ./Doxyfile

@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#include "version.h"
 #include "util.h"
 
 const char *PROG_NAME = "ieee1905d";
@@ -23,6 +24,7 @@ static void usage(void)
 	fprintf(stderr, "\n");
 	fprintf(stderr, "options:\n");
 	fprintf(stderr, "   -h               usage\n");
+	fprintf(stderr, "   -v               print version\n");
 	fprintf(stderr, "   -s <socket path> ubus socket\n");
 	fprintf(stderr, "   -D               run as a daemon\n");
 	fprintf(stderr, "   -c <conf-file>   specify configuration file\n");
@@ -31,6 +33,11 @@ static void usage(void)
 	fprintf(stderr, "   -o <file>        log to file\n");
 	fprintf(stderr, "   -f               treat above file as fifo\n");
 	fprintf(stderr, "\n");
+}
+
+static void print_version(void)
+{
+	printf("%s: version '%s-g%s'\n", PROG_NAME, verstring, githash);
 }
 
 int main(int argc, char **argv)
