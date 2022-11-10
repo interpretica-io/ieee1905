@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <getopt.h>
 
 #include "version.h"
 #include "util.h"
@@ -53,11 +54,52 @@ int main(int argc, char **argv)
 		.syslogging = false,
 		.logfile = NULL,
 		.logfile_isfifo = false,
+		.alid = NULL,
+		.lo = false,
 	};
+	static struct option lopts[] = {
+		{ "version", 0, 0, 0 },
+		{ "alid", 1, 0, 0 },
+		{ "config", 1, 0, 0 },
+		{ "lo", 0, 0, 0 },
+		{ 0, 0, 0, 0 },
+	};
+	int lidx = 0;
 	int ch;
 
-	while ((ch = getopt(argc, argv, "hdDp:s:O:d:c:o:fl")) != -1) {
+	for (;;) {
+		ch = getopt_long(argc, argv, "vhdDp:s:O:d:c:o:fl", lopts, &lidx);
+		if (ch == -1)
+			break;
+
 		switch (ch) {
+		case 0:
+			switch (lidx) {
+			case 0:
+				print_version();
+				exit(0);
+			case 1:
+				if (optarg) {
+					opts.alid = optarg;
+					printf("Request ALID: %s\n", optarg);
+				}
+				break;
+			case 2:
+				if (optarg) {
+					opts.conffile = optarg;
+					printf("Config file: %s\n", optarg);
+				}
+				break;
+			case 3:
+				opts.lo = true;
+				break;
+			default:
+				break;
+			}
+			break;
+		case 'v':
+			print_version();
+			exit(0);
 		case 'h':
 			usage();
 			exit(0);

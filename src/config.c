@@ -503,6 +503,29 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 	return n;
 }
 
+int i1905_config_add_interface(struct i1905_config *cfg, const char *ifname)
+{
+	struct i1905_iface_config *p;
+
+	if (!ifname || ifname[0] == '\0')
+		return -1;
+
+	list_for_each_entry(p, &cfg->iflist, list) {
+		if (!strncmp(p->ifname, ifname, strlen(ifname)))
+			return -1;
+	}
+
+	p = i1905_config_alloc_iface(ifname);
+	if (!p)
+		return -1;
+
+	list_add_tail(&p->list, &cfg->iflist);
+	if (if_isbridge(ifname))
+		p->is_bridge = true;
+
+	return 0;
+}
+
 #if 0
 static void i1905_config_free_iface(struct i1905_iface_config *ifcfg)
 {

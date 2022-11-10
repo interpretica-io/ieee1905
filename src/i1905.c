@@ -1996,6 +1996,11 @@ int i1905_init(void **priv, void *opts)
 	dbg("%s:  priv = %p  mode = %s )\n", __func__, p,
 			p->cfg.registrar ? "registrar" : "enrollee");
 
+	if (uopts->lo) {
+		ret = i1905_config_add_interface(&p->cfg, "lo");
+		if (ret)
+			dbg("%s: failed to add 'lo' to config iflist\n", __func__);
+	}
 
 	ret = i1905_init_al(p);
 	if (ret)
@@ -2078,9 +2083,15 @@ int i1905_exit(void *handle)
 int i1905_main(void *user_options)
 {
 	struct i1905_useropts *opts = (struct i1905_useropts *)user_options;
+	uint8_t aladdr[6] = {0};
 	void *i1905_handle;
 	int ret;
 
+
+	if (opts->alid && !hwaddr_aton(opts->alid, aladdr)) {
+		err("Invalid ALID format; use ':' separated macaddress\n");
+		return -1;
+	}
 
 	if (opts->daemonize)
 		do_daemonize(opts->pidfile);
@@ -2089,7 +2100,7 @@ int i1905_main(void *user_options)
 
 	ret = i1905_init(&i1905_handle, opts);
 	if (ret) {
-		fprintf(stderr, "%s : Failed to init.\n", IEEE1905_OBJECT);
+		err("%s : Failed to init.\n", IEEE1905_OBJECT);
 		return -1;
 	}
 

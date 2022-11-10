@@ -30,6 +30,8 @@ struct i1905_useropts {
 	const char *logfile;
 	bool logfile_isfifo;
 	bool syslogging;
+	const char *alid;
+	bool lo;
 };
 
 /* default options */
