@@ -244,8 +244,8 @@ struct i1905_extmodule map = {
 	.stop = map_stop,
 	.ext = i1905_map_extension,
 	.num_ext = sizeof(i1905_map_extension)/sizeof(i1905_map_extension[0]),
-	.from_newtype = 0x8000,
-	.to_newtype = 0x8033,
+	.from_newtype = CMDU_1905_ACK,
+	.to_newtype = MAP_CMDU_TYPE_MAX,
 	.process_cmdu = map_process_cmdu,
 	.event_cb = map_event_cb,
 };
