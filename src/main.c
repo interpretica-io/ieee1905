@@ -55,13 +55,13 @@ int main(int argc, char **argv)
 		.logfile = NULL,
 		.logfile_isfifo = false,
 		.alid = NULL,
-		.lo = false,
+		.lo = true,
 	};
 	static struct option lopts[] = {
 		{ "version", 0, 0, 0 },
 		{ "alid", 1, 0, 0 },
 		{ "config", 1, 0, 0 },
-		{ "lo", 0, 0, 0 },
+		{ "no-lo", 0, 0, 0 },
 		{ 0, 0, 0, 0 },
 	};
 	int lidx = 0;
@@ -91,7 +91,7 @@ int main(int argc, char **argv)
 				}
 				break;
 			case 3:
-				opts.lo = true;
+				opts.lo = false;
 				break;
 			default:
 				break;
