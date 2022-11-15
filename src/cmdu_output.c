@@ -318,6 +318,10 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	list_for_each_entry(ifs, &self->iflist, list) {
 		struct local_interface *liface;
 
+		/* skip reporting for lo */
+		if (ifs->lo || hwaddr_is_zero(ifs->macaddr))
+			continue;
+
 		ptr += offset;
 		liface = (struct local_interface *)ptr;
 
@@ -411,6 +415,10 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		if (list_empty(&lif->non1905_nbrlist))
 			continue;
 
+		/* skip reporting for lo */
+		if (lif->lo || hwaddr_is_zero(lif->macaddr))
+			continue;
+
 		dbg7("%s: Adding non-1905nbr for iface %s (" MACFMT ")\n", __func__,
 		     lif->ifname, MAC2STR(lif->macaddr));
 
@@ -450,6 +458,11 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	list_for_each_entry(lif, &self->iflist, list) {
 		bool has_neighbor = false;
 		int rem = 256;
+
+
+		/* skip reporting for lo */
+		if (lif->lo || hwaddr_is_zero(lif->macaddr))
+			continue;
 
 		list_for_each_entry(nif, &lif->nbriflist, list) {
 			if (nif->direct) {
@@ -703,6 +716,10 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 			memcpy(txl->neighbor_aladdr, rdev->aladdr, 6);
 
 			list_for_each_entry(lif, &self->iflist, list) {
+				/* skip reporting for lo */
+				if (lif->lo || hwaddr_is_zero(lif->macaddr))
+					continue;
+
 				list_for_each_entry(nif, &lif->nbriflist, list) {
 					struct tx_link_info *txlinfo;
 
@@ -766,6 +783,10 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 			memcpy(rxl->neighbor_aladdr, rdev->aladdr, 6);
 
 			list_for_each_entry(lif, &self->iflist, list) {
+				/* skip reporting for lo */
+				if (lif->lo || hwaddr_is_zero(lif->macaddr))
+					continue;
+
 				list_for_each_entry(nif, &lif->nbriflist, list) {
 					struct rx_link_info *rxlinfo;
 
