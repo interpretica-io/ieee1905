@@ -408,6 +408,9 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	list_for_each_entry(lif, &self->iflist, list) {
 		int rem = 256;
 
+		if (list_empty(&lif->non1905_nbrlist))
+			continue;
+
 		dbg7("%s: Adding non-1905nbr for iface %s (" MACFMT ")\n", __func__,
 		     lif->ifname, MAC2STR(lif->macaddr));
 
