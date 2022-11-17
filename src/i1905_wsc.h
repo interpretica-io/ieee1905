@@ -167,7 +167,14 @@
 #define ATTR_ENCR_SETTINGS     (0x1018)
 #define ATTR_AUTHENTICATOR     (0x1005)
 
-#define WPS_DEFAULT_DEVICE_TYPE	(uint8_t *)"\x00\x06\x00\x50\xf2\x04\x00\x02"
+#define WPS_DEFAULT_DEVICE_TYPE         (uint8_t *)"\x00\x06\x00\x50\xf2\x04\x00\x02"
+#define WPS_DEFAULT_UUID                "12345678-9abc-def0-1234-56789abcdef0"
+#define WPS_DEFAULT_MANUFACTURER        "IOPSYS"
+#define WPS_DEFAULT_MODEL_NAME          "1905-SampleDev"
+#define WPS_DEFAULT_DEVICE_NAME         "1905Device"
+#define WPS_DEFAULT_MODEL_NUM           "12345678"
+#define WPS_DEFAULT_SERIAL_NUM          "1.2345.6789"
+#define WPS_DEFAULT_OS_VERSION          "0x80000000"
 
 /* IOPSYS vendor extension */
 #define IOP_VENDOR_ID_1	  	(0x00)

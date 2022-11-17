@@ -662,16 +662,17 @@ int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
 	ap->band = 0;
 	ap->ssidlen = 0;
 	ap->keylen = 0;
-	ap->auth_type = 0x0020;  /* WPS_AUTH_WPA2PSK */
-	ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
-	strcpy(ap->manufacturer, "IOPSYS");
-	strcpy(ap->model_name, "generic");
-	strcpy(ap->device_name, "random");
-	//ap->uuid
-	//ap->model_number
-	//ap->serial_number
+	ap->auth_type = WPS_AUTH_WPA2PSK;
+	ap->enc_type = WPS_ENCR_AES;
+	strcpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER);
+	strcpy(ap->model_name, WPS_DEFAULT_MODEL_NAME);
+	strcpy(ap->device_name, WPS_DEFAULT_DEVICE_NAME);
+	uuid_strtob(WPS_DEFAULT_UUID, ap->uuid);
+	strcpy(ap->model_number, WPS_DEFAULT_MODEL_NUM);
+	strcpy(ap->serial_number, WPS_DEFAULT_SERIAL_NUM);
 	memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
-	//ap->os_version
+	ap->os_version = strtoul(WPS_DEFAULT_OS_VERSION, NULL, 0);
+	ap->os_version |= 0x80000000;	/* msb reserved and always 1 */
 
 	return 0;
 }
