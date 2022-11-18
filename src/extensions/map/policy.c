@@ -54,16 +54,25 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 
 	switch (revision) {
 	case 2:
+		if (idx > ARRAY_SIZE(easymesh_policy_r2))
+			return -1;
+
 		pol = &easymesh_policy_r2[idx];
 		break;
 #if (EASYMESH_VERSION > 2)
 	case 4:
+		if (idx > ARRAY_SIZE(easymesh_policy_r4))
+			return -1;
+
 		pol = &easymesh_policy_r4[idx];
 		break;
 #endif
 	default:
-		return 0;
+		return -1;
 	}
+
+	if (pol->pol == NULL)
+		return -1;
 
 	if (pol->num == 0)
 		return 0;
