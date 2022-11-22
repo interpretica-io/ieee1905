@@ -5,8 +5,13 @@
 
 #include <libubox/uloop.h>
 
-/* uloop timer implementation */
-typedef struct uloop_timeout atimer_t;
+struct atimer {
+	/* uloop timer implementation */
+	struct uloop_timeout t;
+	struct timeval expires;
+};
+
+typedef struct atimer atimer_t;
 
 
 #endif /* TIMER_IMPL_H */
