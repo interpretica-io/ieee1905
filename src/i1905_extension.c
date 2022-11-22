@@ -249,7 +249,7 @@ int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...)
 			uint8_t *nbr_aladdr = (uint8_t *)va_arg(ap, void *);
 
 			snprintf(evbuf, sizeof(evbuf) - 1,
-				 "ieee1905.neighbor.del '{\"nbr_alid\":\""MACFMT
+				 "ieee1905.neighbor.del '{\"nbr_ieee1905id\":\""MACFMT
 				 "\", \"is1905\":true }'",
 				 MAC2STR(nbr_aladdr));
 		}
@@ -261,13 +261,55 @@ int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...)
 			uint8_t *rx_ifmacaddr = (uint8_t *)va_arg(ap, void *);
 
 			snprintf(evbuf, sizeof(evbuf) - 1,
-				 "ieee1905.neighbor.add '{\"nbr_alid\":\"" MACFMT
-				 "\", \"nbr_ifname\":\"" MACFMT
-				 "\", \"rx_ifname\":\"" MACFMT
+				 "ieee1905.neighbor.add '{\"nbr_ieee1905id\":\"" MACFMT
+				 "\", \"nbr_macaddress\":\"" MACFMT
+				 "\", \"macaddress\":\"" MACFMT
 				 "\", \"is1905\":true }'",
 				 MAC2STR(nbr_aladdr),
 				 MAC2STR(nbr_ifmacaddr),
 				 MAC2STR(rx_ifmacaddr));
+		}
+		break;
+	case IEEE1905_LINK_ADDED:
+		{
+			uint8_t *aladdr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *ifmacaddr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *nbr_aladdr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *nbr_ifmacaddr = (uint8_t *)va_arg(ap, void *);
+			bool direct = (bool)va_arg(ap, void *);
+
+			snprintf(evbuf, sizeof(evbuf) - 1,
+				 "ieee1905.link.add '{\"ieee1905id\":\"" MACFMT
+				 "\", \"macaddress\":\"" MACFMT
+				 "\", \"nbr_ieee1905id\":\"" MACFMT
+				 "\", \"nbr_macaddress\":\"" MACFMT
+				 "\", \"direct\":\"%s\" }'",
+				 MAC2STR(aladdr),
+				 MAC2STR(ifmacaddr),
+				 MAC2STR(nbr_aladdr),
+				 MAC2STR(nbr_ifmacaddr),
+				 direct ? "true" : "false");
+		}
+		break;
+	case IEEE1905_LINK_REMOVED:
+		{
+			uint8_t *aladdr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *ifmacaddr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *nbr_aladdr = (uint8_t *)va_arg(ap, void *);
+			uint8_t *nbr_ifmacaddr = (uint8_t *)va_arg(ap, void *);
+			int timeout = (int)va_arg(ap, int);
+
+			snprintf(evbuf, sizeof(evbuf) - 1,
+				 "ieee1905.link.del '{\"ieee1905id\":\"" MACFMT
+				 "\", \"macaddress\":\"" MACFMT
+				 "\", \"nbr_ieee1905id\":\"" MACFMT
+				 "\", \"nbr_macaddress\":\"" MACFMT
+				 "\", \"reason\":\"%s\" }'",
+				 MAC2STR(aladdr),
+				 MAC2STR(ifmacaddr),
+				 MAC2STR(nbr_aladdr),
+				 MAC2STR(nbr_ifmacaddr),
+				 timeout ? "timeout" : "invalid");
 		}
 		break;
 	default:

@@ -72,8 +72,20 @@ static void i1905_dm_interface_peer_staletimer_cb(atimer_t *t)
 		return;
 	}
 
-	warn("Deleting link " MACFMT " <---> " MACFMT"\n",
-	     MAC2STR(iface->macaddr), MAC2STR(ifpeer->macaddr));
+	dbg("%s: Deleting link " MACFMT " <---> " MACFMT"\n", __func__,
+	    MAC2STR(iface->macaddr), MAC2STR(ifpeer->macaddr));
+
+	/* only interfaces belonging to selfdevice have non-null priv */
+	if (iface->priv && iface->device) {
+		struct i1905_private *priv = i1905_selfdevice_to_context(iface->device);
+
+		i1905_extmodules_notify(priv, IEEE1905_LINK_REMOVED,
+					iface->aladdr,
+					iface->macaddr,
+					ifpeer->aladdr,
+					ifpeer->macaddr,
+					1);
+	}
 
 	list_del(&ifpeer->list);
 	iface->num_links--;
@@ -236,6 +248,19 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 		if (timer_pending(&ifpeer->staletimer))
 			timer_del(&ifpeer->staletimer);
 
+		/* notify link event only for links belonging to selfdevice */
+		if (iface->priv && iface->device) {
+			struct i1905_device *dev = iface->device;
+			struct i1905_private *priv = i1905_selfdevice_to_context(dev->dev);
+
+			i1905_extmodules_notify(priv, IEEE1905_LINK_REMOVED,
+						iface->aladdr,
+						iface->macaddr,
+						ifpeer->aladdr,
+						ifpeer->macaddr,
+						0);
+		}
+
 		list_del(&ifpeer->list);
 		free(ifpeer);
 	}
@@ -267,6 +292,17 @@ void i1905_free_invalid_links(struct i1905_interface *iface)
 			timer_del(&link->staletimer);
 
 		prlink("Free invalid link", link->aladdr, link->macaddr, iface->macaddr, iface->aladdr);
+		if (iface->priv && iface->device) {
+			struct i1905_private *priv = i1905_selfdevice_to_context(iface->device);
+
+			i1905_extmodules_notify(priv, IEEE1905_LINK_REMOVED,
+						iface->aladdr,
+						iface->macaddr,
+						link->aladdr,
+						link->macaddr,
+						0);
+		}
+
 		list_del(&link->list);
 		iface->num_links--;
 		free(link);
@@ -310,9 +346,13 @@ void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 void i1905_dm_neighbor_free(struct i1905_device *dev)
 {
 	struct i1905_interface *iface, *tmp;
+	struct i1905_private *priv;
 
 	if (!dev)
 		return;
+
+	priv = i1905_selfdevice_to_context(dev->dev);
+	i1905_extmodules_notify(priv, IEEE1905_NBR_REMOVED, dev->aladdr);
 
 	list_flush(&dev->ipv4list, struct i1905_ipv4, list);
 	list_flush(&dev->ipv6list, struct i1905_ipv6, list);
@@ -354,12 +394,9 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 static void i1905_dm_immediate_neighbor_agetimer_cb(atimer_t *t)
 {
 	struct i1905_device *rdev = container_of(t, struct i1905_device, immediate_nbr_agetimer);
-	struct i1905_private *priv = i1905_selfdevice_to_context(rdev->dev);
 
 	dbg("invalidate immediate neighbor " MACFMT "\n", MAC2STR(rdev->aladdr));
 	rdev->is_immediate_neighbor = 0;
-
-	i1905_extmodules_notify(priv, IEEE1905_NBR_REMOVED, rdev->aladdr);
 }
 
 struct i1905_device *i1905_dm_neighbor_create(void)
@@ -1183,6 +1220,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
 	struct i1905_interface *rif = NULL;
 	struct i1905_device *rdev = NULL;
+	bool newlink = false;
 	bool newdev = false;
 	bool newnbr = false;
 
@@ -1241,7 +1279,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 				if_peer = i1905_link_neighbor_interface_lookup(iface, macaddr);
 				if (!if_peer) {
 					if_peer = i1905_link_create(iface);
-					dbg("%s: *** %s created if_peer\n", __func__, iface->ifname);
+					newlink = true;
+					dbg("%s: %s created link\n", __func__, iface->ifname);
 					if (if_peer) {
 						dbg("***NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
 						    MAC2STR(aladdr), MAC2STR(macaddr));
@@ -1259,6 +1298,18 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 				if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
 					if_peer->direct = true;
+
+				if (newlink) {
+					struct i1905_interface_private *ifpriv = iface->priv;
+					struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
+
+					i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
+								iface->aladdr,
+								iface->macaddr,
+								if_peer->aladdr,
+								if_peer->macaddr,
+								if_peer->direct);
+				}
 
 				return 0;
 			}
@@ -1282,6 +1333,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		if_peer = i1905_link_neighbor_interface_lookup(iface, macaddr);
 		if (!if_peer) {
 			if_peer = i1905_link_create(iface);
+			newlink = true;
+			dbg("%s: %s created link\n", __func__, iface->ifname);
 			if (if_peer) {
 				dbg("+++ NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
 				    MAC2STR(aladdr), MAC2STR(macaddr));
@@ -1299,6 +1352,18 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 		if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
 			if_peer->direct = true;
+
+		if (newlink) {
+			struct i1905_interface_private *ifpriv = iface->priv;
+			struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
+
+			i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
+						iface->aladdr,
+						iface->macaddr,
+						if_peer->aladdr,
+						if_peer->macaddr,
+						if_peer->direct);
+		}
 	}
 
 	return 0;

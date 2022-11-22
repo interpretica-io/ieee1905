@@ -181,7 +181,8 @@ int map_event_cb(void *priv, const char *ev, size_t len)
 	if (sscanf(ev, "%31s '%511[^\n]'", type, data) != 2)
 		return -1;
 
-	if (!strstr(type, "ieee1905.neighbor."))
+	if (!strstr(type, "ieee1905.neighbor.") &&
+	    !strstr(type, "ieee1905.link."))
 		return -1;
 
 	memset(&b, 0, sizeof(b));

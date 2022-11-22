@@ -157,6 +157,49 @@ static int i1905_ubus_dump_neighbors(struct i1905_private *priv, struct blob_buf
 	return 0;
 }
 
+static int i1905_ubus_dump_links(struct i1905_private *priv, struct blob_buf *bb)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_neighbor_interface *link = NULL;
+	struct i1905_interface *iface;
+	void *a, *aa;
+	void *t, *tt;
+
+
+	a = blobmsg_open_array(bb, "interfaces");
+	list_for_each_entry(iface, &self->iflist, list) {
+		char ifstr[18] = {0};
+		char alstr[18] = {0};
+
+		t = blobmsg_open_table(bb, "");
+		hwaddr_ntoa(iface->aladdr, alstr);
+		hwaddr_ntoa(iface->macaddr, ifstr);
+		blobmsg_add_string(bb, "ifname", iface->ifname);
+		blobmsg_add_string(bb, "ieee1905id", alstr);
+		blobmsg_add_string(bb, "macaddress", ifstr);
+
+		aa = blobmsg_open_array(bb, "links");
+		list_for_each_entry(link, &iface->nbriflist, list) {
+			char nalstr[18] = {0};
+			char nifstr[18] = {0};
+
+			tt = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(link->aladdr, nalstr);
+			hwaddr_ntoa(link->macaddr, nifstr);
+			blobmsg_add_string(bb, "nbr_ieee1905id", nalstr);
+			blobmsg_add_string(bb, "nbr_macaddress", nifstr);
+			blobmsg_add_u8(bb, "direct", link->direct ? true : false);
+			blobmsg_add_u32(bb, "ageout", timer_remaining_ms(&link->staletimer));
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aa);
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, a);
+
+	return 0;
+}
+
 static int i1905_ubus_dump_non1905neighbors(struct i1905_private *priv,
 					    struct blob_buf *bb)
 {
@@ -603,6 +646,24 @@ int i1905_ubus_neighbors(struct ubus_context *ctx, struct ubus_object *obj,
 	blob_buf_init(&bb, 0);
 
 	i1905_ubus_dump_neighbors(p, &bb);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return 0;
+}
+
+int i1905_ubus_links(struct ubus_context *ctx, struct ubus_object *obj,
+		     struct ubus_request_data *req, const char *method,
+		     struct blob_attr *msg)
+{
+	struct blob_buf bb;
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	i1905_ubus_dump_links(p, &bb);
 
 	ubus_send_reply(ctx, req, bb.head);
 	blob_buf_free(&bb);
@@ -1673,12 +1734,13 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[13] = {
+	struct ubus_method m[14] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
 		UBUS_METHOD_NOARG("info", i1905_ubus_info),
 		UBUS_METHOD_NOARG("neighbors", i1905_ubus_neighbors),
+		UBUS_METHOD_NOARG("links", i1905_ubus_links),
 		UBUS_METHOD_NOARG("others", i1905_ubus_non1905neighbors),
 		UBUS_METHOD("apconfig", i1905_ubus_apconfig, apconfig_policy),
 		UBUS_METHOD_NOARG("refresh", i1905_ubus_refresh),

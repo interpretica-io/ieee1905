@@ -22,6 +22,8 @@
 
 #define IEEE1905_NBR_REMOVED	0x1
 #define IEEE1905_NBR_ADDED	0x2
+#define IEEE1905_LINK_ADDED	0x4
+#define IEEE1905_LINK_REMOVED	0x8
 
 struct i1905_private {
 	struct i1905_config cfg;
