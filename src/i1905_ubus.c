@@ -137,16 +137,20 @@ static int i1905_ubus_dump_neighbors(struct i1905_private *priv, struct blob_buf
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct i1905_device *nbr;
-	void *a;
+	void *a, *aa;
 
 
 	a = blobmsg_open_array(bb, "neighbors");
 	list_for_each_entry(nbr, &self->topology.devlist, list) {
 		char nbr_almacstr[18] = {0};
 
+		aa = blobmsg_open_table(bb, "");
 		hwaddr_ntoa(nbr->aladdr, nbr_almacstr);
-		blobmsg_add_string(bb, "", nbr_almacstr);
-
+		blobmsg_add_string(bb, "ieee1905id", nbr_almacstr);
+		blobmsg_add_u8(bb, "immediate", nbr->is_immediate_neighbor ? true : false);
+		blobmsg_add_u32(bb, "ageout", timer_remaining_ms(&nbr->agetimer));
+		blobmsg_add_u32(bb, "ageout_immediate", timer_remaining_ms(&nbr->immediate_nbr_agetimer));
+		blobmsg_close_table(bb, aa);
 	}
 	blobmsg_close_array(bb, a);
 
