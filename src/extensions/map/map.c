@@ -174,10 +174,26 @@ int map_notify_clients_fuzzed_cmdu(void *priv, struct cmdu_buff *frm)
 int map_event_cb(void *priv, const char *ev, size_t len)
 {
 	struct map_private *p = (struct map_private *)priv;
+	char data[512] = {0};
+	char type[32] = {0};
+	struct blob_buf b;
 
-	UNUSED(p);
-	UNUSED(ev);
-	UNUSED(len);
+	if (sscanf(ev, "%31s '%511[^\n]'", type, data) != 2)
+		return -1;
+
+	if (!strstr(type, "ieee1905.neighbor."))
+		return -1;
+
+	memset(&b, 0, sizeof(b));
+	blob_buf_init(&b, 0);
+
+	if (!blobmsg_add_json_from_string(&b, data)) {
+		fprintf(stderr, "Failed to parse event: %s\n", ev);
+		return -1;
+	}
+
+	ubus_send_event(p->ctx, type, b.head);
+	blob_buf_free(&b);
 
 	return 0;
 }
