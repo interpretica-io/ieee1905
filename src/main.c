@@ -62,6 +62,7 @@ int main(int argc, char **argv)
 		{ "alid", 1, 0, 0 },
 		{ "config", 1, 0, 0 },
 		{ "no-lo", 0, 0, 0 },
+		{ "help", 0, 0, 0 },
 		{ 0, 0, 0, 0 },
 	};
 	int lidx = 0;
@@ -93,6 +94,9 @@ int main(int argc, char **argv)
 			case 3:
 				opts.lo = false;
 				break;
+			case 4:
+				usage();
+				exit(0);
 			default:
 				break;
 			}
