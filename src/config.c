@@ -604,49 +604,32 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 {
 	enum {
 		I1905_IFACE_NAME,
-		I1905_IFACE_TYPE,
 		NUM_IFACE_ATTRS,
 	};
 	const struct uci_parse_option opts[] = {
-		{ .name = "ifname", .type = UCI_TYPE_STRING },
-		{ .name = "type", .type = UCI_TYPE_STRING },
+		{ .name = "ifname", .type = UCI_TYPE_LIST },
 	};
 	struct uci_option *tb[NUM_IFACE_ATTRS];
-	struct i1905_iface_config *ifcfg = NULL;
 
 
 	uci_parse_section(s, opts, NUM_IFACE_ATTRS, tb);
 
 	if (tb[I1905_IFACE_NAME]) {
-		const char *val = tb[I1905_IFACE_NAME]->v.string;
-		const char delim[] = ", ";
-		char *in = strdup(val);
-		char *token, *tmp;
+		struct i1905_iface_config *ifcfg = NULL;
+		struct uci_element *e;
 
 		fprintf(stderr, "Interface list: ");
-		token = strtok_r(in, delim, &tmp);
-		while (token != NULL) {
-			printf("%s \n", token);
-			ifcfg = i1905_config_alloc_iface(token);
+		uci_foreach_element(&tb[I1905_IFACE_NAME]->v.list, e) {
+			fprintf(stderr, "%s ", e->name);
+
+			ifcfg = i1905_config_alloc_iface(e->name);
 			if (ifcfg) {
 				list_add_tail(&ifcfg->list, &cfg->iflist);
-				if (if_isbridge(token))
+				if (if_isbridge(e->name))
 					ifcfg->is_bridge = true;
 			}
-
-			token = strtok_r(NULL, delim, &tmp);
 		}
 		fprintf(stderr, "\n");
-		free(in);
-	}
-
-	if (ifcfg && tb[I1905_IFACE_TYPE]) {
-		/* deprecate usage */
-		const char *val = tb[I1905_IFACE_TYPE]->v.string;
-
-		UNUSED(val);
-		/* if (!strncmp(val, "bridge", 6))
-			ifcfg->is_bridge = true; */
 	}
 
 	return 0;
