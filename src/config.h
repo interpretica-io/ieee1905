@@ -74,9 +74,19 @@ struct i1905_config {
 
 	/* following three for device identification tlv */
 	char manufacturer[65];
-	char model_name[65];
-	char device_name[65];
+	char model_name[33];
+	char device_name[33];
 	char *url;			/**< url to control or webui */
+
+	/* global wsc attributes follow -
+	 * can be overridden by ap specific ones
+	 * from struct i1905_apconfig.
+	 */
+	uint8_t uuid[16];
+	char model_number[33];
+	char serial_number[33];
+	uint8_t device_type[8];		/* category-0050F204-subcategory */
+	uint32_t os_version;
 };
 
 

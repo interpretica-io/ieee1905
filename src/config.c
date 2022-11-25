@@ -139,6 +139,11 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		I1905_MODEL_NAME,
 		I1905_DEVICE_NAME,
 		I1905_CONTROL_URL,
+		I1905_UUID,
+		I1905_MODEL_NUMBER,
+		I1905_SERIAL_NUMBER,
+		I1905_DEVICE_TYPE,
+		I1905_OS_VERSION,
 		NUM_I1905_ATTRS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -151,6 +156,11 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		{ .name = "model_name", .type = UCI_TYPE_STRING },
 		{ .name = "device_name", .type = UCI_TYPE_STRING },
 		{ .name = "control_url", .type = UCI_TYPE_STRING },
+		{ .name = "uuid", .type = UCI_TYPE_STRING },
+		{ .name = "model_number", .type = UCI_TYPE_STRING },
+		{ .name = "serial_number", .type = UCI_TYPE_STRING },
+		{ .name = "device_type", .type = UCI_TYPE_STRING },
+		{ .name = "os_version", .type = UCI_TYPE_STRING },
 	};
 	struct uci_option *tb[NUM_I1905_ATTRS];
 	bool auto_macaddr = false;
@@ -237,28 +247,28 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 	if (tb[I1905_MANUFACTURER]) {
 		char *val = tb[I1905_MANUFACTURER]->v.string;
 
-		if (strlen(val) <= 64)
+		if (strlen(val) <= 64) {
+			memset(cfg->manufacturer, 0, sizeof(cfg->manufacturer));
 			strncpy(cfg->manufacturer, val, strlen(val));
-	} else {
-		strcpy(cfg->manufacturer, "IOPSYS");
+		}
 	}
 
 	if (tb[I1905_MODEL_NAME]) {
 		char *val = tb[I1905_MODEL_NAME]->v.string;
 
-		if (strlen(val) <= 64)
+		if (strlen(val) <= 32) {
+			memset(cfg->model_name, 0, sizeof(cfg->model_name));
 			strncpy(cfg->model_name, val, strlen(val));
-	} else {
-		strcpy(cfg->model_name, "Multi-AP-device");
+		}
 	}
 
 	if (tb[I1905_DEVICE_NAME]) {
 		char *val = tb[I1905_DEVICE_NAME]->v.string;
 
-		if (strlen(val) <= 64)
+		if (strlen(val) <= 32) {
+			memset(cfg->device_name, 0, sizeof(cfg->device_name));
 			strncpy(cfg->device_name, val, strlen(val));
-	} else {
-		strcpy(cfg->device_name, "Multi-AP-device");
+		}
 	}
 
 	if (tb[I1905_CONTROL_URL]) {
@@ -274,6 +284,57 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 			cfg->url = NULL;
 		}
 	}
+
+	if (tb[I1905_UUID]) {
+		char *val = tb[I1905_UUID]->v.string;
+		char uuidstr[37] = {0};
+
+		if (strlen(val) == 36) {
+			strncpy(uuidstr, val, sizeof(uuidstr));
+			uuid_strtob(uuidstr, cfg->uuid);
+		}
+	}
+
+	if (tb[I1905_MODEL_NUMBER]) {
+		char *val = tb[I1905_MODEL_NUMBER]->v.string;
+
+		if (strlen(val) <= 32) {
+			memset(cfg->model_number, 0, sizeof(cfg->model_number));
+			strncpy(cfg->model_number, val, strlen(val));
+		}
+	}
+
+	if (tb[I1905_SERIAL_NUMBER]) {
+		char *val = tb[I1905_SERIAL_NUMBER]->v.string;
+
+		if (strlen(val) <= 32) {
+			memset(cfg->serial_number, 0, sizeof(cfg->serial_number));
+			strncpy(cfg->serial_number, val, strlen(val));
+		}
+	}
+
+	if (tb[I1905_DEVICE_TYPE]) {
+		char *val = tb[I1905_DEVICE_TYPE]->v.string;
+		uint8_t oui[4] = {0};
+		int subcat;
+		int cat;
+		int ret;
+
+		ret = sscanf(val, "%2d-%02hhx%02hhx%02hhx%02hhx-%2d", &cat,
+		       &oui[0], &oui[1], &oui[2], &oui[3], &subcat);
+
+		if (ret != 6) {
+			/* supplied device-type is invalid; using default */
+			memcpy(cfg->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
+		} else {
+			buf_put_be16(cfg->device_type, cat);
+			memcpy(&cfg->device_type[2], oui, 4);
+			buf_put_be16(&cfg->device_type[6], subcat);
+		}
+	}
+
+	if (tb[I1905_OS_VERSION])
+		cfg->os_version = strtoul(tb[I1905_OS_VERSION]->v.string, NULL, 0);
 
 	return 0;
 }
@@ -390,6 +451,8 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 
 		strncpy(uuidstr, val, sizeof(uuidstr));
 		uuid_strtob(uuidstr, ap->uuid);
+	} else {
+		uuid_strtob(WPS_DEFAULT_UUID, ap->uuid);
 	}
 
 	if (tb[I1905_AP_MANUFACTURER]) {
@@ -686,6 +749,16 @@ int i1905_config_defaults(struct i1905_config *cfg)
 	INIT_LIST_HEAD(&cfg->reglist);
 	cfg->url = NULL;
 
+	strcpy(cfg->manufacturer, WPS_DEFAULT_MANUFACTURER);
+	strcpy(cfg->model_name, WPS_DEFAULT_MODEL_NAME);
+	strcpy(cfg->device_name, WPS_DEFAULT_DEVICE_NAME);
+	uuid_strtob(WPS_DEFAULT_UUID, cfg->uuid);
+	strcpy(cfg->model_number, WPS_DEFAULT_MODEL_NUM);
+	strcpy(cfg->serial_number, WPS_DEFAULT_SERIAL_NUM);
+	memcpy(cfg->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
+	cfg->os_version = strtoul(WPS_DEFAULT_OS_VERSION, NULL, 0);
+	cfg->os_version |= 0x80000000;	/* msb reserved and always 1 */
+
 	return 0;
 }
 
@@ -699,26 +772,46 @@ int i1905_dump_config(struct i1905_config *cfg)
 
 	fprintf(stderr, "Configuration\n");
 	fprintf(stderr, "---\n");
-	fprintf(stderr, " Enabled: %d\n", cfg->enabled);
-	fprintf(stderr, " AL macaddress: " MACFMT"\n", MAC2STR(cfg->macaddr));
+	fprintf(stderr, " Enabled      : %d\n", cfg->enabled);
+	fprintf(stderr, " AL-macaddr   : " MACFMT"\n", MAC2STR(cfg->macaddr));
 	fprintf(stderr, " Manufacturer : %s\n", cfg->manufacturer);
-	fprintf(stderr, " Model        : %s\n", cfg->model_name);
-	fprintf(stderr, " FriendlyName : %s\n", cfg->device_name);
+	fprintf(stderr, " ModelName    : %s\n", cfg->model_name);
+	fprintf(stderr, " ModelNumber  : %s\n", cfg->model_number);
+	fprintf(stderr, " DeviceName   : %s\n", cfg->device_name);
+	fprintf(stderr, " DeviceType   : %d-%02hhx%02hhx%02hhx%02hhx-%d\n",
+		buf_get_be16(cfg->device_type),
+		cfg->device_type[2], cfg->device_type[3], cfg->device_type[4], cfg->device_type[5],
+		buf_get_be16(&cfg->device_type[6]));
+	fprintf(stderr, " SerialNumber : %s\n", cfg->serial_number);
+	fprintf(stderr, " OS version   : %8x\n", cfg->os_version);
 	fprintf(stderr, " Control-URL  : %s\n", cfg->url ? cfg->url : "");
-	fprintf(stderr, " Interfaces\n");
+	fprintf(stderr, " Interfaces   : ");
 	list_for_each_entry(ifcfg, &cfg->iflist, list) {
-		fprintf(stderr, "   ifname: %s %s\n", ifcfg->ifname,
-			ifcfg->is_bridge ? "(bridge)" : "");
+		fprintf(stderr, "%s ", ifcfg->ifname);
 	}
+	fprintf(stderr, "\n");
 
-	fprintf(stderr, " Role: %s\n", cfg->registrar ? "Registrar" : "Non-Registrar");
+	fprintf(stderr, " Role         : %s\n", cfg->registrar ? "Registrar" : "Non-Registrar");
 	if (cfg->registrar) {
+		int i = 1;
+
 		list_for_each_entry(ap, &cfg->reglist, list) {
-			fprintf(stderr, "    Freq band   : %u GHz\n", ap->band);
-			fprintf(stderr, "    AP-creds\n");
-			fprintf(stderr, "      Ssid      : %s\n", ap->ssid);
-			fprintf(stderr, "      Auth: 0x%x\n", ap->auth_type);
-			fprintf(stderr, "      Enc : 0x%x\n", ap->enc_type);
+			fprintf(stderr, "[%d]\n", i++);
+			fprintf(stderr, "      Freq band    : %u GHz\n", ap->band);
+			fprintf(stderr, "      Ssid         : %s\n", ap->ssid);
+			fprintf(stderr, "      AuthType     : 0x%04x\n", ap->auth_type);
+			fprintf(stderr, "      Encryption   : 0x%04x\n", ap->enc_type);
+			fprintf(stderr, "      Manufacturer : %s\n", ap->manufacturer);
+			fprintf(stderr, "      ModelName    : %s\n", ap->model_name);
+			fprintf(stderr, "      ModelNumber  : %s\n", ap->model_number);
+			fprintf(stderr, "      DeviceName   : %s\n", ap->device_name);
+			fprintf(stderr, "      DeviceType   : %2d-%02hhx%02hhx%02hhx%02hhx-%2d\n",
+				buf_get_be16(ap->device_type),
+				ap->device_type[2], ap->device_type[3],
+				ap->device_type[4], ap->device_type[5],
+				buf_get_be16(&ap->device_type[6]));
+			fprintf(stderr, "      SerialNumber : %s\n", ap->serial_number);
+			fprintf(stderr, "      OS-version   : 0x%8x\n", ap->os_version);
 		}
 	}
 	fprintf(stderr, "---\n");
