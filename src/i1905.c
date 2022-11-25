@@ -1795,14 +1795,14 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 	ap->keylen = 0;
 	ap->auth_type = WPS_AUTH_WPA2PSK;
 	ap->enc_type = WPS_ENCR_AES;
-	strcpy(ap->manufacturer, "IOPSYS");
-	strcpy(ap->model_name, "Multi-AP-device");
-	strcpy(ap->device_name, "Multi-AP-device");
+	strcpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER);
+	strcpy(ap->model_name, WPS_DEFAULT_MODEL_NAME);
+	strcpy(ap->device_name, WPS_DEFAULT_DEVICE_NAME);
 	memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
-	//ap->uuid
-	//ap->model_number
-	//ap->serial_number
-	//ap->os_version
+	strcpy(ap->model_number, WPS_DEFAULT_MODEL_NUM);
+	strcpy(ap->serial_number, WPS_DEFAULT_SERIAL_NUM);
+	memcpy(ap->uuid, WPS_DEFAULT_UUID, 16);
+	ap->os_version = strtoul(WPS_DEFAULT_OS_VERSION, NULL, 0);
 
 	return 0;
 }
