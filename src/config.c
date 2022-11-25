@@ -109,12 +109,12 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 	uci_add_option(ctx, pkg, sec, "band", bandstr, false);
 	uci_add_option(ctx, pkg, sec, "ssid", ap->ssid, false);
 	uci_add_option(ctx, pkg, sec, "key", ap->key, false);
-	if (ap->auth_type == 0x0020) /* WPS_AUTH_WPA2PSK */
-		uci_add_option(ctx, pkg, sec, "encryption", "psk2", false);
-	else if (ap->auth_type == 0x0040) /* WPS_AUTH_SAE */
-		uci_add_option(ctx, pkg, sec, "encryption", "sae", false);
-	else if (ap->auth_type == 0x0060)
+	if ((ap->auth_type & WPS_AUTH_WPA3_T) == WPS_AUTH_WPA3_T)
 		uci_add_option(ctx, pkg, sec, "encryption", "sae-mixed", false);
+	else if ((ap->auth_type & WPS_AUTH_SAE) == WPS_AUTH_SAE)
+		uci_add_option(ctx, pkg, sec, "encryption", "sae", false);
+	else if ((ap->auth_type & WPS_AUTH_WPA2PSK) == WPS_AUTH_WPA2PSK)
+		uci_add_option(ctx, pkg, sec, "encryption", "psk2", false);
 
 	uci_commit(ctx, &pkg, false);
 	uci_free_context(ctx);
