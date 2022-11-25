@@ -176,19 +176,6 @@
 #define WPS_DEFAULT_SERIAL_NUM          "1.2345.6789"
 #define WPS_DEFAULT_OS_VERSION          "0x80000000"
 
-/* IOPSYS vendor extension */
-#define IOP_VENDOR_ID_1	  	(0x00)
-#define IOP_VENDOR_ID_2	  	(0x22)
-#define IOP_VENDOR_ID_3	  	(0x07)
-#define WFA_IOPSYS_EXT_ATTR	   (0x32)
-
-#define ATTR_BRIDGE              (0x46)
-#define ATTR_PROTO              (0x47)
-#define ATTR_VID              (0x48)
-#define ATTR_BR_IP              (0x49)
-#define ATTR_BK_SSID              (0x4A)
-#define ATTR_BK_KEY              (0x4B)
-
 struct wsc_vendor_ie {
 	uint8_t oui[3];
 	uint16_t len;

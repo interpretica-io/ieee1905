@@ -1196,7 +1196,6 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	snprintf(out->serial_number, sizeof(out->serial_number), "%s", serial_number);
 	memcpy(out->device_type, device_type, 8);
 
-	/* IOPSYS vendor extension */
 	return 0;
 
 error:
