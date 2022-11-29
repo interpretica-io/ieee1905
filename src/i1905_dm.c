@@ -250,8 +250,7 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 
 		/* notify link event only for links belonging to selfdevice */
 		if (iface->priv && iface->device) {
-			struct i1905_device *dev = iface->device;
-			struct i1905_private *priv = i1905_selfdevice_to_context(dev->dev);
+			struct i1905_private *priv = i1905_selfdevice_to_context(iface->device);
 
 			i1905_extmodules_notify(priv, IEEE1905_LINK_REMOVED,
 						iface->aladdr,
