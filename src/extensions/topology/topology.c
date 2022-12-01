@@ -391,8 +391,17 @@ int topology_process_cmdu(struct topology_private *priv, struct cmdu_buff *cmdu)
 	if (hwaddr_is_zero(devinfo->aladdr))
 		return -1;
 
-	memcpy(aladdr, devinfo->aladdr, 6);
+	if (hwaddr_is_zero(devinfo->aladdr)) {
+		fprintf(stderr, "%s: Discard topology response from aladdr = 00:00..\n", __func__);
+		return -1;
+	}
 
+	if (hwaddr_equal(priv->alid, devinfo->aladdr)) {
+		fprintf(stderr, "%s: Ignore topology response from self\n", __func__);
+		return 0;
+	}
+
+	memcpy(aladdr, devinfo->aladdr, 6);
 	e = topology_lookup_node(aladdr, &priv->network->probelist);
 	if (e) {
 		e->rbitmap |= TOPOLOGY_RESPONSE;
