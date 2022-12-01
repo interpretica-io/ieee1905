@@ -374,9 +374,10 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 		if (list_empty(&p->dm.self.iflist))
 			return -1;
 
-		iface = list_first_entry(&p->dm.self.iflist,
-					 struct i1905_interface,
-					 list);
+		iface = i1905_lookup_interface(p, "lo");
+		if (!iface)
+			return -1;
+
 		ifpriv = iface->priv;
 		ret = i1905_cmdu_tx(ifpriv, dstmac, srcmac, type, &msgid,
 				    data, len, true);
@@ -387,6 +388,9 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 		ret = -1;
 
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {
+			if (list_empty(&iface->nbriflist))
+				continue;
+
 			list_for_each_entry(nif, &iface->nbriflist, list) {
 				if (hwaddr_equal(nif->aladdr, dstmac)) {
 					ret = i1905_cmdu_tx(iface->priv, dstmac,
