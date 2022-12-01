@@ -239,7 +239,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard topology response from localhost\n");
+		dbg("%s: Discard topology response from localhost\n", __func__);
 		return 0;
 	}
 
@@ -248,22 +248,25 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		return -1;
 
 	if (!tv[0][0]) {
-		fprintf(stderr, "Error! missing TLV DEVICE_INFORMATION_TYPE\n");
+		dbg("%s: Discard topology response - missing TLV DEVICE_INFORMATION_TYPE\n", __func__);
 		return -1;
 	}
 
 	devinfo = (struct tlv_device_info *)tv[0][0]->data;
 	if (hwaddr_is_zero(devinfo->aladdr)) {
-		fprintf(stderr, "%s: Discard topo response from aladdr = 0!\n",
-			__func__);
-
+		dbg("%s: Discard topology response from aladdr = 00:00..\n", __func__);
 		return -1;
+	}
+
+	if (hwaddr_equal(iface->aladdr, devinfo->aladdr)) {
+		dbg("%s: Ignore topology response from self\n", __func__);
+		return 0;
 	}
 
 	memcpy(aladdr_origin, devinfo->aladdr, 6);
 	num_interface = devinfo->num_interface;
 	if (num_interface > 1 && !tv[1][0]) {
-		fprintf(stderr, "Error! missing TLV DEVICE_BRIDGING_CAPABILITIES\n");
+		dbg("%s: Discard topology response - missing TLV DEVICE_BRIDGING_CAPABILITIES\n", __func__);
 		return -1;
 	}
 
@@ -497,15 +500,18 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		dbg("%s: Discard ap-autoconfig search from aladdr = 0!\n",
-		    __func__);
-
+		dbg("%s: Discard ap-autoconfig search from aladdr = 00:00..\n", __func__);
 		return -1;
 	}
 
+	if (hwaddr_equal(iface->aladdr, aladdr_origin)) {
+		dbg("%s: Ignore ap-autoconfig search from self\n", __func__);
+		return 0;
+	}
+
 	/* Allow faster discovery of a new 1905 device.
-	 * XXX: the new device may not necessarily be an immediate neighbor
-	 * to us, because the autoconfig message may have been relay received.
+	 * The new device may not necessarily be an immediate neighbor
+	 * to us, because the autoconfig search may have been relay received.
 	 * But in strictly star topologies, it can speed up neighbor discovery.
 	 */
 	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
