@@ -242,6 +242,28 @@ struct node *topology_alloc_node(uint8_t *macaddr)
 	return n;
 }
 
+void topology_free_neighbors_of_node(struct node *n)
+{
+	struct node *d, *tmp;
+
+	if (!n)
+		return;
+
+	list_for_each_entry_safe(d, tmp, &n->nbrlist, list) {
+		list_del(&d->list);
+		free(d);
+	}
+	n->num_neighbor = 0;
+}
+
+void topology_free_node(struct node *n)
+{
+	if (n) {
+		topology_free_neighbors_of_node(n);
+		free(n);
+	}
+}
+
 struct net *topology_alloc_net(void)
 {
 	struct net *n = calloc(1, sizeof(*n));
@@ -502,6 +524,94 @@ int topology_stop(void *priv)
 	return 0;
 }
 
+int topology_event_cb(void *priv, const char *ev, size_t len)
+{
+	struct topology_private *p = (struct topology_private *)priv;
+	const struct blobmsg_policy pol[2] = {
+		{ .name = "nbr_ieee1905id", .type = BLOBMSG_TYPE_STRING },
+		{ .name = "is1905", .type = BLOBMSG_TYPE_INT32 },
+	};
+	struct node *nbr, *tmp2;
+	struct node *n, *tmp1;
+	char data[512] = {0};
+	char type[32] = {0};
+	char macstr[18] = {0};
+	uint8_t nbr_macaddr[6] = {0};
+	struct blob_attr *tb[2];
+	struct blob_buf b;
+	int ret;
+
+
+	if (sscanf(ev, "%31s '%511[^\n]'", type, data) != 2)
+		return -1;
+
+	if (!strstr(type, "ieee1905.neighbor."))
+		return 0;
+
+#if 0
+	//struct json_object *jmsg, *nbr_macstr;
+
+	jmsg = json_tokener_parse(data);
+	if (!jmsg)
+		return -1;
+
+	ret = json_object_object_get_ex(jmsg, "nbr_ieee1905id" &nbr_macstr);
+	if (!ret || !nbr_macstr || !json_object_is_type(nbr_macstr, json_type_string)) {
+		json_object_put(jmsg);
+		return -1;
+	}
+
+	macstr = json_object_get_string(nbr_macstr);
+	if (!hwaddr_aton(macstr, nbr_macaddr)) {
+		json_object_put(jmsg);
+		return -1;
+	}
+#endif
+	memset(&b, 0, sizeof(b));
+	blobmsg_buf_init(&b);
+	if (!blobmsg_add_json_from_string(&b, data)) {
+		fprintf(stderr, "Failed to parse event: %s\n", ev);
+		blob_buf_free(&b);
+		return -1;
+	}
+
+	ret = blobmsg_parse(pol, 2, tb, blob_data(b.head), blob_len(b.head));
+	if (ret) {
+		blob_buf_free(&b);
+		return -1;
+	}
+
+	if (tb[0]) {
+		strncpy(macstr, blobmsg_data(tb[0]), sizeof(macstr)-1);
+		if (hwaddr_aton(macstr, nbr_macaddr) == NULL) {
+			blob_buf_free(&b);
+			return -1;
+		}
+	}
+	blob_buf_free(&b);
+
+	list_for_each_entry_safe(n, tmp1, &p->network->probelist, list) {
+		list_for_each_entry_safe(nbr, tmp2, &n->nbrlist, list) {
+			/* remove nbr from nbrlist of all nodes */
+			if (!memcmp(nbr->macaddr, nbr_macaddr, 6)) {
+				list_del(&nbr->list);
+				topology_free_node(nbr);
+				n->num_neighbor--;
+			}
+		}
+
+		/* remove nbr from network */
+		if (!memcmp(n->macaddr, nbr_macaddr, 6)) {
+			list_del(&n->list);
+			topology_free_getter(n);
+			topology_free_node(n);
+			p->network->num_nodes--;
+		}
+	}
+
+	return 0;
+}
+
 struct i1905_cmdu_extension i1905_topology_sub[] = {
 	{ .type = CMDU_TYPE_TOPOLOGY_RESPONSE, .policy = EXTMODULE_CMDU_OVERRIDE },
 };
@@ -517,6 +627,7 @@ struct i1905_extmodule topology = {
 	.ext = i1905_topology_sub,
 	.num_ext = sizeof(i1905_topology_sub)/sizeof(i1905_topology_sub[0]),
 	.process_cmdu = topology_recv_cmdu,
+	.event_cb = topology_event_cb,
 };
 
 int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
