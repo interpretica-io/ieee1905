@@ -77,7 +77,7 @@ struct topology_private {
 	atimer_t t;
 	struct net *network;
 	uint8_t alid[6];
-	void *ieee1905;
+	struct i1905_context ieee1905;
 	struct ubus_context *ctx;
 	struct ubus_object obj;
 };
@@ -101,7 +101,7 @@ int topology_send_cmdu(struct topology_private *priv, struct cmdu_buff *cmdu,
 	uint16_t type = cmdu_get_type(cmdu);
 	uint16_t mid = cmdu_get_mid(cmdu);
 
-	return ieee1905_send_cmdu(priv->ieee1905, dst, NULL, type, &mid,
+	return ieee1905_send_cmdu(&priv->ieee1905, dst, NULL, type, &mid,
 				  cmdu->data, cmdu->datalen);
 }
 
@@ -121,8 +121,8 @@ int topology_query(struct topology_private *priv, uint16_t cmdu_type,
 		return -1;
 	}
 
-	/* fprintf(stderr, "topology: prepare %s (0x%04x) --> " MACFMT "\n",
-		map_cmdu_type2str(cmdu_type), cmdu_type, MAC2STR(dst)); */
+	/* fprintf(stderr, "topology: prepare CMDU 0x%04x --> " MACFMT "\n",
+		cmdu_type, MAC2STR(dst)); */
 
 	switch (cmdu_type) {
 	case CMDU_TYPE_TOPOLOGY_QUERY:
@@ -757,7 +757,7 @@ int topology_init(void **priv, struct i1905_context *ieee1905)
 	p->module = &topology;
 	if (ieee1905) {
 		p->ctx = ieee1905->bus;
-		p->ieee1905 = ieee1905;
+		memcpy(&p->ieee1905, ieee1905, sizeof(struct i1905_context));
 	}
 
 	timer_init(&p->t, refresh_timer_cb);
