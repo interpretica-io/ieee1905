@@ -645,6 +645,9 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 	list_for_each_entry(ifs, &self->iflist, list) {
 		struct i1905_interface_private *ifpriv = ifs->priv;
 
+		if (ifs->lo)
+			continue;
+
 		/* skip sending out through the receiving interface */
 		if (ifname && !strncmp(ifname, ifs->ifname, 16))
 			continue;

@@ -173,7 +173,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard topology notification from localhost\n");
+		dbg("%s: Ignore topology notification from self through 'lo'\n", __func__);
 		return 0;
 	}
 
