@@ -56,13 +56,16 @@ int is_wifi_interface(const char *ifname)
 {
 	char parent[16] = {0};
 	char path[512] = {0};
+	char rpath[PATH_MAX] = {};
 	struct stat s;
 
 	memset(&s, 0, sizeof(struct stat));
 	snprintf(path, 512, "/sys/class/net/%s/phy80211", ifname);
-	if (lstat(path, &s) != -1) {
-		if ((s.st_mode & S_IFMT) == S_IFLNK)
+	realpath(path, rpath);
+	if (lstat(rpath, &s) != -1) {
+		if (S_ISDIR(s.st_mode)) {
 			return 1;
+		}
 	}
 
 	/* WDS interface also has WiFi mediatype */
