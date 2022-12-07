@@ -66,17 +66,20 @@ DEFINE_POLICY(CMDU_TYPE_TOPOLOGY_RESPONSE) = {
 		.present = TLV_PRESENT_OPTIONAL_MORE
 	},
 	{	.type = MAP_TLV_SUPPORTED_SERVICE,
-		.present = TLV_PRESENT_OPTIONAL_ONE
+		.present = TLV_PRESENT_OPTIONAL_ONE,
+		.minlen = 1	/* when num_services is 0 */
 	},
 	{	.type = MAP_TLV_AP_OPERATIONAL_BSS,
-		.present = TLV_PRESENT_ONE
+		.present = TLV_PRESENT_ONE,
+		.minlen = 1	/* sizeof(struct tlv_ap_oper_bss) */
 	},
 	{	.type = MAP_TLV_ASSOCIATED_CLIENTS,
-		.present = TLV_PRESENT_OPTIONAL_ONE
+		.present = TLV_PRESENT_OPTIONAL_ONE,
+		.minlen = 1	/* sizeof(struct tlv_assoc_client) */
 	},
 	{	.type = MAP_TLV_MULTIAP_PROFILE,
 		.present = TLV_PRESENT_ONE,
-		.len = 1,	/* sizeof(struct tlv_map_profile), */
+		.len = 1	/* sizeof(struct tlv_map_profile) */
 	},
 };
 
