@@ -234,12 +234,12 @@ int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 		*std = I1905_802_11AC_5_GHZ;
 		info("802.11ac\n");
 	} else if (!!(s & WIFI_N)) {
-		*std = band == 2 ?
+		*std = band == BAND_2 ?
 				I1905_802_11N_2_4_GHZ :
 				I1905_802_11N_5_GHZ;
 		info("802.11n\n");
 	} else if (!!(s & WIFI_A)) {
-		*std = I1905_802_11AC_5_GHZ;
+		*std = I1905_802_11A_5_GHZ;
 		info("802.11a\n");
 	} else if (!!(s & WIFI_G)) {
 		*std = I1905_802_11G_2_4_GHZ;
