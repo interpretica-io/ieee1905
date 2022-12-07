@@ -12,7 +12,8 @@
 
 void start_logging(void *opts);
 void stop_logging(void);
-void log_message(int level, const char *fmt, ...);
+void log_message(int level, const char *fmt, ...)
+	__attribute__((__format__(__printf__, 2, 3)));
 void log_cmdu(uint8_t *buf, size_t len, const char *ifname, bool is_rx);
 
 #define DEBUG_COLOR	1
