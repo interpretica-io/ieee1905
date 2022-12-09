@@ -15,6 +15,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <limits.h>
 
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -56,7 +57,7 @@ int is_wifi_interface(const char *ifname)
 {
 	char parent[16] = {0};
 	char path[512] = {0};
-	char rpath[PATH_MAX] = {};
+	char rpath[PATH_MAX] = {0};
 	struct stat s;
 
 	memset(&s, 0, sizeof(struct stat));
