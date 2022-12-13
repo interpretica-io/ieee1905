@@ -115,7 +115,7 @@ static void neigh_probing_timer_run(atimer_t *t)
 			continue;
 
 		inet_ntop(x->ip.family, &x->ip.addr, ipbuf, sizeof(ipbuf));
-		snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -D %s &", e->ifname, ipbuf);
+		snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -f %s &", e->ifname, ipbuf);
 		dbg("[%jd.%jd]  %s\n", (uintmax_t)now.tv_sec, (uintmax_t)now.tv_usec, cmd);
 		runCmd(cmd); /* Flawfinder: ignore */
 	}
