@@ -38,6 +38,7 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 	struct cmdu_tlv_policy *pol = NULL;
 	uint16_t type;
 	int idx = 0;
+	int i;
 
 
 	if (!cmdu)
@@ -81,6 +82,10 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 		fprintf(stderr, "%s: minimum %zu tv needed!\n", __func__, pol->num);
 		return -1;
 	}
+
+	/* explicitly zero out the passed tlvs array before using */
+	for (i = 0; i < num_tv; i++)
+		memset(tv[i], 0, 16 * sizeof(struct tlv *));
 
 	return cmdu_parse_tlvs(cmdu, tv, pol->pol, pol->num);
 }
