@@ -82,5 +82,5 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 		return -1;
 	}
 
-	return cmdu_parse_tlvs(cmdu, tv, pol->pol, num_tv);
+	return cmdu_parse_tlvs(cmdu, tv, pol->pol, pol->num);
 }
