@@ -38,6 +38,7 @@
 #include "cmdufrag.h"
 #include "i1905_dm.h"
 #include "i1905.h"
+#include "neigh.h"
 #include "i1905_extension.h"
 
 #include "1905_tlvs.h"
@@ -1084,6 +1085,7 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 				    data, data_len, true);
 	} else {
 		struct i1905_neighbor_interface *nif;
+		struct neigh_entry *ent = NULL;
 		bool sent = false;
 
 		ret = -1;
@@ -1101,6 +1103,23 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 			if (sent)
 				break;
+		}
+
+		/* last resort neigh cache */
+		ent = neigh_lookup(&p->neigh_q, dst);
+		if (ent) {
+			char *ifname = ent->ifname;
+
+			if (if_isbridge(ifname))
+				ifname = i1905_brport_to_ifname(p, ent->brport);
+
+			if (ifname) {
+				iface = i1905_ifname_to_interface(p, ifname);
+				ret = i1905_cmdu_tx(iface->priv, dst,
+						    src, type, &mid,
+						    data, data_len, true);
+				sent = true;
+			}
 		}
 	}
 
