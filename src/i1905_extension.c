@@ -75,6 +75,9 @@ int i1905_unload_extmodule(struct i1905_extmodule *mod)
 	if (mod) {
 		int ret;
 
+		if (mod->exit)
+			mod->exit(mod->priv);
+
 		ret = extmodule_unload(mod->handle);
 		fprintf(stderr, "%s: ret = %d\n", __func__, ret);
 		list_del(&mod->list);
