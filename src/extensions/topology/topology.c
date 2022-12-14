@@ -35,6 +35,7 @@
 #define IEEE1905_OBJECT_TOPOLOGY	"ieee1905.topology"
 
 #define TOPOLOGY_RESPONSE		0x1
+#define TOPOLOGY_DISCOVERY		0x2
 
 static int topology_init(void **priv, struct i1905_context *ieee1905);
 static int topology_exit(void *priv);
@@ -49,16 +50,26 @@ struct getter_context {
 	void *node;
 };
 
+struct neighbor {
+	time_t tsp;
+	atimer_t ageout;
+	struct list_head list;
+	uint8_t macaddr[6];
+	uint8_t local_ifmacaddr[6];
+	void *node;
+};
+
 struct node {
 	struct getter_context *gt;
 	int probed;
 	int invalid;
+	time_t tsp;
 	uint32_t rbitmap;
 	uint8_t macaddr[6];
 	uint8_t local_ifmacaddr[6];
 	int num_neighbor;
 	struct list_head list;	/* next in probe list */
-	struct list_head nbrlist;
+	struct list_head nbrlist;	/* list of neighbor */
 };
 
 struct net {
@@ -67,7 +78,6 @@ struct net {
 	int pnext;
 	struct list_head probelist;
 };
-
 
 struct topology_private {
 	void *module;
@@ -83,17 +93,15 @@ struct topology_private {
 };
 
 
-
-void print_list(const char *label, struct list_head *h)
-{
-	struct node *n;
-
-	printf("-%s-\n", label);
-	list_for_each_entry(n, h, list) {
-		printf(MACFMT", ", MAC2STR(n->macaddr));
-	}
-	printf("\n");
-}
+#define print_list(l,h,type)					\
+do {								\
+	type *__n;						\
+	printf("%s { ", l);					\
+	list_for_each_entry(__n, h, list) {			\
+		printf(MACFMT", ", MAC2STR(__n->macaddr));	\
+	}							\
+	printf(" }\n");						\
+} while(0)
 
 int topology_send_cmdu(struct topology_private *priv, struct cmdu_buff *cmdu,
 		       uint8_t *dst)
@@ -135,6 +143,7 @@ int topology_query(struct topology_private *priv, uint16_t cmdu_type,
 	cmdu_put_eom(req);
 	ret = topology_send_cmdu(priv, req, dst);
 	if (!ret) {
+		dev->probed = 1;
 		gt->retry = 0;
 		gt->tmo = resp_timeout * 1000;
 		timer_set(&gt->t, gt->tmo);
@@ -152,19 +161,21 @@ void getter_timer_cb(atimer_t *t)
 	int ret;
 
 
+#if 0
 	if (dev->invalid)
 		return;
 
 	switch (gt->request) {
 	case CMDU_TYPE_TOPOLOGY_QUERY:
-		if (!!(dev->rbitmap & TOPOLOGY_RESPONSE))
-			return;
+		//if (!!(dev->rbitmap & TOPOLOGY_RESPONSE))
+		//	return;
 		break;
 
 	case 0xffff:
 	default:
 		return;
 	}
+#endif
 
 	ret = topology_query(p, gt->request, dev, dev->macaddr);
 	if (ret) {
@@ -173,8 +184,8 @@ void getter_timer_cb(atimer_t *t)
 			return;
 		}
 
-		if (!(dev->rbitmap & TOPOLOGY_RESPONSE))
-			dev->invalid = true;
+		//if (!(dev->rbitmap & TOPOLOGY_RESPONSE))
+		//	dev->invalid = true;
 	}
 }
 
@@ -229,7 +240,7 @@ struct node *topology_alloc_node(uint8_t *macaddr)
 {
 	struct node *n;
 
-	if (!macaddr /* || hwadddr_is_zero(macaddr) */)
+	if (!macaddr || hwaddr_is_zero(macaddr))
 		return NULL;
 
 	n = calloc(1, sizeof(*n));
@@ -242,17 +253,25 @@ struct node *topology_alloc_node(uint8_t *macaddr)
 	return n;
 }
 
+static void topology_free_neighbor(struct neighbor *n)
+{
+	timer_del(&n->ageout);
+	n->node = NULL;
+	free(n);
+}
+
 void topology_free_neighbors_of_node(struct node *n)
 {
-	struct node *d, *tmp;
+	struct neighbor *d, *tmp;
 
 	if (!n)
 		return;
 
 	list_for_each_entry_safe(d, tmp, &n->nbrlist, list) {
 		list_del(&d->list);
-		free(d);
+		topology_free_neighbor(d);
 	}
+
 	n->num_neighbor = 0;
 }
 
@@ -262,6 +281,47 @@ void topology_free_node(struct node *n)
 		topology_free_neighbors_of_node(n);
 		free(n);
 	}
+}
+
+struct neighbor *topology_lookup_neighbor(uint8_t *macaddr, struct list_head *list)
+{
+	struct neighbor *n;
+
+	list_for_each_entry(n, list, list) {
+		if (!memcmp(n->macaddr, macaddr, 6)) {
+			return n;
+		}
+	}
+
+	return NULL;
+}
+
+void ageout_neighbor_cb(atimer_t *t)
+{
+	struct neighbor *n = container_of(t, struct neighbor, ageout);
+	struct node *nn = n->node;
+
+	list_del(&n->list);
+	nn->num_neighbor--;
+	topology_free_neighbor(n);
+}
+
+struct neighbor *topology_alloc_neighbor(uint8_t *macaddr)
+{
+	struct neighbor *n;
+
+	if (!macaddr || hwaddr_is_zero(macaddr))
+		return NULL;
+
+	n = calloc(1, sizeof(*n));
+	if (!n)
+		return NULL;
+
+	memcpy(n->macaddr, macaddr, 6);
+	timer_init(&n->ageout, ageout_neighbor_cb);
+	time(&n->tsp);
+
+	return n;
 }
 
 struct net *topology_alloc_net(void)
@@ -312,19 +372,21 @@ int topology_alloc_root_node(struct topology_private *priv, uint8_t *aladdr)
 int topology_net_add_nodes(struct topology_private *priv, struct node *p)
 {
 	struct net *network = priv->network;
-	struct node *e, *n;
+	struct neighbor *e;
+	struct node *n;
 	int num_nodes = network->num_nodes;
-	int probed = 0;
 
 	list_for_each_entry(e, &p->nbrlist, list) {
+		int in_probelist = 0;
+
 		list_for_each_entry(n, &network->probelist, list) {
 			if (!memcmp(e->macaddr, n->macaddr, 6)) {
-				probed = 1;
+				in_probelist = 1;
 				break;
 			}
 		}
 
-		if (!probed) {
+		if (!in_probelist) {
 			struct node *q = topology_alloc_node(e->macaddr);
 
 			if (q) {
@@ -359,34 +421,42 @@ int topology_probe_nodes(void *arg, const char *ifname)
 int topology_update_nbrlist_for_node(struct node *n, uint8_t *n_ifmacaddr,
 				     uint8_t *macaddrs, int num)
 {
-	struct node *d, *tmp;
 	int i;
 
-	list_for_each_entry_safe(d, tmp, &n->nbrlist, list) {
-		if (!memcmp(d->local_ifmacaddr, n_ifmacaddr, 6)) {
-			list_del(&d->list);
-			free(d);
-			n->num_neighbor--;
-		}
-	}
-
 	for (i = 0; i < num; i++) {
-		struct node *e = topology_alloc_node(&macaddrs[i*6]);
+#if 0
+		struct node *d;
+		int match = 0;
+
+		list_for_each_entry(d, &n->nbrlist, list) {
+		       if (!memcmp(d->local_ifmacaddr, n_ifmacaddr, 6) &&
+			   !memcmp(d->macaddr, &macaddrs[i*6], 6)) {
+			       match = 1;
+			       continue;
+		       }
+		}
+
+		if (match)
+			continue;
+#endif
+
+		struct neighbor *e = topology_alloc_neighbor(&macaddrs[i*6]);
 		if (!e) {
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
 		memcpy(e->local_ifmacaddr, n_ifmacaddr, 6);
+		e->node = n;
+		timer_set(&e->ageout, 60000);
 		list_add_tail(&e->list, &n->nbrlist);
 		n->num_neighbor++;
 	}
 
-	/* print_list("nbrlist", &n->nbrlist); */
 	return 0;
 }
 
-int topology_process_cmdu(struct topology_private *priv, struct cmdu_buff *cmdu)
+int topology_process_topology_response(struct topology_private *priv, struct cmdu_buff *cmdu)
 {
 	struct tlv_policy pol[] = {
 		[0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE, .present = TLV_PRESENT_ONE },
@@ -439,8 +509,11 @@ int topology_process_cmdu(struct topology_private *priv, struct cmdu_buff *cmdu)
 		priv->network->num_nodes++;
 	}
 
+	/* update neighbor list */
 	if (tv[1][0]) {
 		int num = 0;
+
+		topology_free_neighbors_of_node(e);
 
 		while (tv[1][num]) {
 			struct tlv *t = tv[1][num];
@@ -461,25 +534,128 @@ int topology_process_cmdu(struct topology_private *priv, struct cmdu_buff *cmdu)
 				n++;
 			}
 
-			/* update nbrlist of aladdr reachable through
-			 * local_macaddr
-			 */
 			ret = topology_update_nbrlist_for_node(e,
 							       nbr_ifmacaddr,
 							       nbrlist,
 							       n);
 			num++;
 		}
+
+#if 1	//debug
+	char label[64] = {0};
+
+	sprintf(label, "%s " MACFMT " =  ", "NEIGHBOR-LIST of", MAC2STR(e->macaddr));
+	print_list(label, &e->nbrlist, struct neighbor);
+#endif
 	}
 
-
-	/* mark this neighbor as probed */
 	e->probed = 1;
+	time(&e->tsp);
+	/* wait for atleast 62s before querying this node again */
+	topology_sched_getter(priv, e, CMDU_TYPE_TOPOLOGY_QUERY, 62000);
+
 	priv->network->run = topology_net_add_nodes(priv, e);
-
-	if (priv->network->run)
+	if (priv->network->run) {
+		fprintf(stdout, "%s: %d: probing nodes --->\n", __func__, __LINE__);
 		ret = topology_probe_nodes(priv, cmdu->dev_ifname);
+	} else {
+		fprintf(stdout, "%s: %d: NOT probing nodes xxxxxxx\n", __func__, __LINE__);
+	}
 
+	return ret;
+}
+
+int topology_update_nbrlist_for_selfnode(struct node *n, uint8_t *n_ifmacaddr,
+					 uint8_t *macaddr)
+{
+	struct neighbor *d, *tmp;
+	struct neighbor *e;
+
+
+	list_for_each_entry_safe(d, tmp, &n->nbrlist, list) {
+	       if (!memcmp(d->macaddr, macaddr, 6)) {
+			list_del(&d->list);
+			topology_free_neighbor(d);
+			n->num_neighbor--;
+	       }
+	}
+
+	e = topology_alloc_neighbor(macaddr);
+	if (!e) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	memcpy(e->local_ifmacaddr, n_ifmacaddr, 6);
+	e->node = n;
+	list_add_tail(&e->list, &n->nbrlist);
+	n->num_neighbor++;
+	timer_set(&e->ageout, 60000);
+
+	return 0;
+}
+
+int topology_process_topology_discovery(struct topology_private *priv, struct cmdu_buff *cmdu)
+{
+	struct tlv_policy pol[] = {
+		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+		[1] = { .type = TLV_TYPE_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
+	};
+	struct node *e, *selfnode;
+	uint8_t ifmacaddr[6] = {0};
+	uint8_t aladdr[6] = {0};
+	struct tlv *tv[2][16];
+	int ret;
+
+
+	ret = cmdu_parse_tlvs(cmdu, tv, pol, 2);
+	if (ret) {
+		fprintf(stdout, "%s: Error! cmdu_parse_tlvs()\n", __func__);
+		return -1;
+	}
+
+	if (!tv[0][0] || !tv[1][0]) {
+		fprintf(stdout, "%s: Error! missing TLV(s) in topology discovery\n", __func__);
+		return -1;
+	}
+
+	memcpy(aladdr, tv[0][0]->data, tlv_length(tv[0][0]));
+	memcpy(ifmacaddr, tv[1][0]->data, tlv_length(tv[1][0]));
+	if (hwaddr_is_zero(aladdr)) {
+		fprintf(stdout, "%s: Invalid topology discovery: aladdr = " MACFMT "\n",
+		    __func__, MAC2STR(aladdr));
+		return -1;
+	}
+
+	/* getting topology-discovery from selfdevice through 'lo' */
+	if (!memcmp(priv->alid, aladdr, 6)) {
+		fprintf(stdout, "%s: Ignore topology discovery from self\n", __func__);
+		return 0;
+	}
+
+	fprintf(stdout, "%s: RECEIVED Topology Discovery from " MACFMT " on = '%s'\n", __func__,
+		MAC2STR(aladdr), cmdu->dev_ifname);
+
+	selfnode = list_first_entry(&priv->network->probelist, struct node, list);
+	ret = topology_update_nbrlist_for_selfnode(selfnode, ifmacaddr, aladdr);
+
+	e = topology_lookup_node(aladdr, &priv->network->probelist);
+	if (e) {
+		e->rbitmap |= TOPOLOGY_DISCOVERY;
+	} else {
+		fprintf(stdout, "%s: ADDING " MACFMT " to probelist\n", __func__, MAC2STR(aladdr));
+		e = topology_alloc_node(aladdr);
+		if (!e) {
+			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		topology_alloc_getter(priv, e);
+		list_add_tail(&e->list, &priv->network->probelist);
+		priv->network->num_nodes++;
+	}
+
+	time(&e->tsp);
 	return ret;
 }
 
@@ -498,8 +674,20 @@ int topology_recv_cmdu(void *priv, struct cmdu_buff *frm)
 	if (!p->ctx || !frm)
 		return -1;
 
-	if (!p->paused)
-		topology_process_cmdu(p, frm);
+	if (!p->paused) {
+		uint16_t cmdutype = cmdu_get_type(frm);
+
+		switch (cmdutype) {
+		case CMDU_TYPE_TOPOLOGY_DISCOVERY:
+			topology_process_topology_discovery(p, frm);
+			break;
+		case CMDU_TYPE_TOPOLOGY_RESPONSE:
+			topology_process_topology_response(p, frm);
+			break;
+		default:
+			break;
+		}
+	}
 
 	return CMDU_OK;
 }
@@ -527,93 +715,157 @@ int topology_stop(void *priv)
 int topology_event_cb(void *priv, const char *ev, size_t len)
 {
 	struct topology_private *p = (struct topology_private *)priv;
-	const struct blobmsg_policy pol[2] = {
-		{ .name = "nbr_ieee1905id", .type = BLOBMSG_TYPE_STRING },
-		{ .name = "is1905", .type = BLOBMSG_TYPE_INT32 },
-	};
-	struct node *nbr, *tmp2;
+	uint8_t nbr_macaddr[6] = {0};
+	struct neighbor *nbr, *tmp2;
 	struct node *n, *tmp1;
+	char macstr[18] = {0};
 	char data[512] = {0};
 	char type[32] = {0};
-	char macstr[18] = {0};
-	uint8_t nbr_macaddr[6] = {0};
-	struct blob_attr *tb[2];
 	struct blob_buf b;
-	int ret;
+	int ret = 0;
 
 
 	if (sscanf(ev, "%31s '%511[^\n]'", type, data) != 2)
 		return -1;
 
-	if (!strstr(type, "ieee1905.neighbor."))
-		return 0;
+	fprintf(stdout, "%s: EVENT = '%s'\n", __func__, ev);
 
-#if 0
-	//struct json_object *jmsg, *nbr_macstr;
-
-	jmsg = json_tokener_parse(data);
-	if (!jmsg)
-		return -1;
-
-	ret = json_object_object_get_ex(jmsg, "nbr_ieee1905id" &nbr_macstr);
-	if (!ret || !nbr_macstr || !json_object_is_type(nbr_macstr, json_type_string)) {
-		json_object_put(jmsg);
-		return -1;
-	}
-
-	macstr = json_object_get_string(nbr_macstr);
-	if (!hwaddr_aton(macstr, nbr_macaddr)) {
-		json_object_put(jmsg);
-		return -1;
-	}
-#endif
 	memset(&b, 0, sizeof(b));
 	blobmsg_buf_init(&b);
 	if (!blobmsg_add_json_from_string(&b, data)) {
 		fprintf(stderr, "Failed to parse event: %s\n", ev);
-		blob_buf_free(&b);
-		return -1;
+		goto out;
 	}
 
-	ret = blobmsg_parse(pol, 2, tb, blob_data(b.head), blob_len(b.head));
-	if (ret) {
-		blob_buf_free(&b);
-		return -1;
-	}
+	if (strstr(type, "ieee1905.neighbor.del")) {
+		const struct blobmsg_policy pol[2] = {
+			{ .name = "nbr_ieee1905id", .type = BLOBMSG_TYPE_STRING },
+			{ .name = "is1905", .type = BLOBMSG_TYPE_INT32 },
+		};
+		struct blob_attr *tb[2];
 
-	if (tb[0]) {
-		strncpy(macstr, blobmsg_data(tb[0]), sizeof(macstr)-1);
-		if (hwaddr_aton(macstr, nbr_macaddr) == NULL) {
-			blob_buf_free(&b);
-			return -1;
-		}
-	}
-	blob_buf_free(&b);
 
-	list_for_each_entry_safe(n, tmp1, &p->network->probelist, list) {
-		list_for_each_entry_safe(nbr, tmp2, &n->nbrlist, list) {
-			/* remove nbr from nbrlist of all nodes */
-			if (!memcmp(nbr->macaddr, nbr_macaddr, 6)) {
-				list_del(&nbr->list);
-				topology_free_node(nbr);
-				n->num_neighbor--;
+		ret = blobmsg_parse(pol, 2, tb, blob_data(b.head), blob_len(b.head));
+		if (ret)
+			goto out;
+
+		if (tb[0]) {
+			strncpy(macstr, blobmsg_data(tb[0]), sizeof(macstr)-1);
+			if (hwaddr_aton(macstr, nbr_macaddr) == NULL) {
+				ret = -1;
+				goto out;
 			}
 		}
 
-		/* remove nbr from network */
-		if (!memcmp(n->macaddr, nbr_macaddr, 6)) {
-			list_del(&n->list);
-			topology_free_getter(n);
-			topology_free_node(n);
-			p->network->num_nodes--;
+		list_for_each_entry_safe(n, tmp1, &p->network->probelist, list) {
+			list_for_each_entry_safe(nbr, tmp2, &n->nbrlist, list) {
+				/* remove nbr from nbrlist of all nodes */
+				if (!memcmp(nbr->macaddr, nbr_macaddr, 6)) {
+					list_del(&nbr->list);
+					topology_free_neighbor(nbr);
+					n->num_neighbor--;
+				}
+			}
+
+			/* remove nbr from network */
+			if (!memcmp(n->macaddr, nbr_macaddr, 6)) {
+				list_del(&n->list);
+				topology_free_getter(n);
+				topology_free_node(n);
+				p->network->num_nodes--;
+			}
 		}
 	}
+#if 0
+	else if (strstr(type, "ieee1905.link.del")) {
+		const struct blobmsg_policy pol[4] = {
+			{ .name = "ieee1905id", .type = BLOBMSG_TYPE_STRING },
+			{ .name = "macaddress", .type = BLOBMSG_TYPE_STRING },
+			{ .name = "nbr_ieee1905id", .type = BLOBMSG_TYPE_STRING },
+			{ .name = "nbr_macaddress", .type = BLOBMSG_TYPE_STRING },
+		};
+		struct blob_attr *tb[4];
+		uint8_t nbr_ifmacaddr[6] = {0};
+		char nbr_ifmacstr[18] = {0};
+		uint8_t aladdr[6] = {0};
+		char alstr[18] = {0};
+		uint8_t nbr_aladdr[6] = {0};
+		char nbr_alstr[18] = {0};
+		uint8_t ifmacaddr[6] = {0};
+		char ifmacstr[18] = {0};
 
-	return 0;
+		ret = blobmsg_parse(pol, 4, tb, blob_data(b.head), blob_len(b.head));
+		if (ret)
+			goto out;
+
+		if (tb[0]) {
+			strncpy(alstr, blobmsg_data(tb[0]), sizeof(alstr)-1);
+			if (hwaddr_aton(alstr, aladdr) == NULL) {
+				ret = -1;
+				goto out;
+			}
+		}
+
+		if (tb[1]) {
+			strncpy(ifmacstr, blobmsg_data(tb[1]), sizeof(ifmacstr)-1);
+			if (hwaddr_aton(ifmacstr, ifmacaddr) == NULL) {
+				ret = -1;
+				goto out;
+			}
+		}
+
+		if (tb[2]) {
+			strncpy(nbr_alstr, blobmsg_data(tb[2]), sizeof(nbr_alstr)-1);
+			if (hwaddr_aton(nbr_alstr, nbr_aladdr) == NULL) {
+				ret = -1;
+				goto out;
+			}
+		}
+
+		if (tb[3]) {
+			strncpy(nbr_ifmacstr, blobmsg_data(tb[3]), sizeof(nbr_ifmacstr)-1);
+			if (hwaddr_aton(nbr_ifmacstr, nbr_ifmacaddr) == NULL) {
+				ret = -1;
+				goto out;
+			}
+		}
+
+
+		/* remove link between selfdevice <-> nbr */
+		list_for_each_entry_safe(n, tmp1, &p->network->probelist, list) {
+			if (!memcmp(n->macaddr, aladdr, 6)) {
+				list_for_each_entry_safe(nbr, tmp2, &n->nbrlist, list) {
+					/* remove link to nbr */
+					if (!memcmp(nbr->macaddr, nbr_aladdr, 6) &&
+					    !memcmp(nbr->local_ifmacaddr, ifmacaddr, 6)) {
+						list_del(&nbr->list);
+						topology_free_node(nbr);
+						n->num_neighbor--;
+					}
+				}
+			} else if (!memcmp(n->macaddr, nbr_aladdr, 6)) {
+				list_for_each_entry_safe(nbr, tmp2, &n->nbrlist, list) {
+					/* remove link from nbr */
+					if (!memcmp(nbr->macaddr, aladdr, 6) &&
+					    !memcmp(nbr->local_ifmacaddr, nbr_ifmacaddr, 6)) {
+						list_del(&nbr->list);
+						topology_free_node(nbr);
+						n->num_neighbor--;
+					}
+				}
+			}
+		}
+	}
+#endif
+
+out:
+	blob_buf_free(&b);
+	return ret;
 }
 
 struct i1905_cmdu_extension i1905_topology_sub[] = {
 	{ .type = CMDU_TYPE_TOPOLOGY_RESPONSE, .policy = EXTMODULE_CMDU_OVERRIDE },
+	{ .type = CMDU_TYPE_TOPOLOGY_DISCOVERY },
 };
 
 extern struct i1905_extmodule topology;
@@ -636,7 +888,8 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct topology_private *p = container_of(obj, struct topology_private, obj);
 	struct blob_buf bb = {0};
-	struct node *nbr, *n;
+	struct node *n;
+	struct neighbor *nbr;
 	void *a, *aa, *aaa, *aaaa;
 
 
@@ -677,13 +930,56 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+void topology_create_dotfile(struct net *root)
+{
+	struct node *p;
+	struct neighbor *n;
+	FILE *f;
+	char fstr[] = "digraph G {\n"
+			"concentrate=true\n";
+
+	f = fopen("/tmp/topo.dot", "w+");
+	if (!f) {
+		printf("failed to open file topo.dot\n");
+		return;
+	}
+
+	fprintf(f, "%s", fstr);
+	if (root->num_nodes == 1) {
+		p = list_first_entry(&root->probelist, struct node, list);
+		fprintf(f, "\t\"" MACFMT "\"\n", MAC2STR(p->macaddr));
+	} else {
+		list_for_each_entry(p, &root->probelist, list) {
+			list_for_each_entry(n, &p->nbrlist, list) {
+				fprintf(f, "\t\"" MACFMT "\"-> " "\"" MACFMT "\"[taillabel=\"" MACFMT "\"];\n",
+					MAC2STR(p->macaddr), MAC2STR(n->macaddr),
+					MAC2STR(n->local_ifmacaddr));
+			}
+		}
+	}
+
+	fprintf(f, "}\n");
+	fclose(f);
+}
+
+int topology_dot(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct topology_private *p = container_of(obj, struct topology_private, obj);
+
+	topology_create_dotfile(p->network);
+	return 0;
+}
+
 int topology_publish_object(void *priv, const char *objname)
 {
 	struct ubus_object *obj;
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
-	struct ubus_method m[1] = {
+	struct ubus_method m[2] = {
 		UBUS_METHOD_NOARG("show", topology_show),
+		UBUS_METHOD_NOARG("dot", topology_dot),
 	};
 	int num_methods = ARRAY_SIZE(m);
 	struct topology_private *p = (struct topology_private *)priv;
@@ -766,6 +1062,7 @@ int topology_init(void **priv, struct i1905_context *ieee1905)
 		return -1;
 
 	fprintf(stderr, "%s: 1905 ALID: " MACFMT "\n", __func__, MAC2STR(aladdr));
+	memcpy(p->alid, aladdr, 6);
 	p->network = topology_alloc_net();
 	if (!p->network)
 		return -1;
