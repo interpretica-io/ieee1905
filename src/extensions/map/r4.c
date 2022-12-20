@@ -7,7 +7,7 @@
  *
  */
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 4)
 
 #define DEFINE_POLICY(t)	static struct tlv_policy map_policy_r4_ ## t[]
 #define P(t)			{ .num = ARRAY_SIZE(map_policy_r4_ ## t), .pol = map_policy_r4_ ## t }
@@ -858,11 +858,11 @@ DEFINE_POLICY(CMDU_BSS_CONFIG_RESPONSE) = {
 	},
 	[1] = {
 		.type = MAP_TLV_DEFAULT_8021Q_SETTINGS,
-		.present = TLV_PRESENT_OPTIONAL_MORE,
+		.present = TLV_PRESENT_OPTIONAL_ONE,
 	},
 	[2] = {
 		.type = MAP_TLV_TRAFFIC_SEPARATION_POLICY,
-		.present = TLV_PRESENT_OPTIONAL_MORE,
+		.present = TLV_PRESENT_OPTIONAL_ONE,
 	},
 };
 
@@ -995,4 +995,4 @@ static struct cmdu_tlv_policy easymesh_policy_r4[] = {
 #undef P
 #undef DEFINE_POLICY
 
-#endif	/* (EASYMESH_VERSION > 2) */
+#endif	/* (EASYMESH_VERSION >= 4) */

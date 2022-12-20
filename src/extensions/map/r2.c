@@ -7,6 +7,7 @@
  *
  */
 
+#if (EASYMESH_VERSION >= 2)
 
 #define DEFINE_POLICY(t)	static struct tlv_policy map_policy_r2_ ## t[]
 #define P(t)			{ .num = ARRAY_SIZE(map_policy_r2_ ## t), .pol = map_policy_r2_ ## t }
@@ -780,8 +781,9 @@ static struct cmdu_tlv_policy easymesh_policy_r2[] = {
 	{ 0, NULL },
 	{ 0, NULL },
 	P(CMDU_FAILED_CONNECTION),	/* 0x8033 */
-	{ 0, NULL },
 };
 
 #undef P
 #undef DEFINE_POLICY
+
+#endif /* EASYMESH_VERSION >= 2 */

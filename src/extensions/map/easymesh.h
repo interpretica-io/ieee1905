@@ -42,25 +42,31 @@
 #define CMDU_BACKHAUL_STEER_REQUEST                    0x8019
 #define CMDU_BACKHAUL_STEER_RESPONSE                   0x801a
 
+#if (EASYMESH_VERSION >= 2)
 #define CMDU_CHANNEL_SCAN_REQUEST                      0x801b
 #define CMDU_CHANNEL_SCAN_REPORT                       0x801c
-#if (EASYMESH_VERSION > 2)
+
+#if (EASYMESH_VERSION >= 3)
 #define CMDU_DPP_CCE_INDICATION                        0x801d
 #define CMDU_1905_REKEY_REQUEST                        0x801e
 #define CMDU_1905_DECRYPT_FAIL                         0x801f
-#endif /* EASYMESH_VERSION */
+#endif /* >= R3 */
+
 #define CMDU_CAC_REQUEST                               0x8020
 #define CMDU_CAC_TERMINATION                           0x8021
 #define CMDU_CLIENT_DISASSOCIATION_STATS               0x8022
-#if (EASYMESH_VERSION > 2)
+
+#if (EASYMESH_VERSION >= 3)
 #define CMDU_SERVICE_PRIORITIZATION_REQUEST            0x8023
-#endif /* EASYMESH_VERSION */
+#endif /* >= R3 */
+
 #define CMDU_ERROR_RESPONSE                            0x8024
 #define CMDU_ASSOCIATION_STATUS_NOTIFICATION           0x8025
 #define CMDU_TUNNELED                                  0x8026
 #define CMDU_BACKHAUL_STA_CAPABILITY_QUERY             0x8027
 #define CMDU_BACKHAUL_STA_CAPABILITY_REPORT            0x8028
-#if (EASYMESH_VERSION > 2)
+
+#if (EASYMESH_VERSION >= 3)
 #define CMDU_PROXIED_ENCAP_DPP                         0x8029
 #define CMDU_DIRECT_ENCAP_DPP                          0x802a
 #define CMDU_RECONFIG_TRIGGER                          0x802b
@@ -70,22 +76,35 @@
 #define CMDU_CHIRP_NOTIFICATION                        0x802f
 #define CMDU_1905_ENCAP_EAPOL                          0x8030
 #define CMDU_DPP_BOOTSTRAPING_URI                      0x8031
+
+#if (EASYMESH_VERSION >= 4)
 #define CMDU_ANTICIPATED_CHANNEL_PREFERENCE            0x8032
-#endif /* EASYMESH_VERSION */
+#endif /* >= R4 */
+#endif /* >= R3 */
 
 #define CMDU_FAILED_CONNECTION                         0x8033
-#if (EASYMESH_VERSION > 2)
+#endif /* >= R2 */
+
+#if (EASYMESH_VERSION >= 3)
 #define CMDU_AGENT_LIST                                0x8035
+#endif /* >= R3 */
+
+#if (EASYMESH_VERSION >= 4)
 #define CMDU_ANTICIPATED_CHANNEL_USAGE                 0x8036
 #define CMDU_QOS_MANAGEMENT_NOTIFICATION               0x8037
-#endif /* EASYMESH_VERSION */
+#endif /* >= R4 */
 
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 4)
 #define LAST_MAP_CMDU                                  CMDU_QOS_MANAGEMENT_NOTIFICATION
-#else
+#elif (EASYMESH_VERSION == 3)
+#define LAST_MAP_CMDU                                  CMDU_AGENT_LIST
+#elif (EASYMESH_VERSION == 2)
 #define LAST_MAP_CMDU                                  CMDU_FAILED_CONNECTION
+#else
+#define LAST_MAP_CMDU                                  CMDU_BACKHAUL_STEER_RESPONSE
 #endif
+
 #define MAP_CMDU_TYPE_MAX                              LAST_MAP_CMDU
 
 
@@ -131,20 +150,20 @@
 #define MAP_TLV_CHANNEL_SCAN_RES                       0xA7
 #define MAP_TLV_TIMESTAMP                              0xA8
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #define MAP_TLV_1905_SECURITY_CAPS                     0xA9
 #define MAP_TLV_AP_WIFI6_CAPS                          0xAA
 #define MAP_TLV_MIC                                    0xAB
 #define MAP_TLV_ENCRYPTED_PAYLOAD                      0xAC
-#endif
+#endif /* >= 3 */
 
 #define MAP_TLV_CAC_REQ                                0xAD
 #define MAP_TLV_CAC_TERMINATION                        0xAE
 #define MAP_TLV_CAC_COMPLETION_REPORT                  0xAF
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #define MAP_TLV_ASSOCIATED_WIFI6_STA_STATUS            0xB0
-#endif
+#endif /* >= 3 */
 
 #define MAP_TLV_CAC_STATUS_REPORT                      0xB1
 #define MAP_TLV_CAC_CAPABILITY                         0xB2
@@ -152,19 +171,19 @@
 #define MAP_TLV_PROFILE2_AP_CAPABILITY                 0xB4
 #define MAP_TLV_DEFAULT_8021Q_SETTINGS                 0xB5
 #define MAP_TLV_TRAFFIC_SEPARATION_POLICY              0xB6
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #define MAP_TLV_BSS_CONFIGURATION_REPORT               0xB7
 #define MAP_TLV_BSSID                                  0xB8
 #define MAP_TLV_SERVICE_PRIORITIZATION_RULE            0xB9
 #define MAP_TLV_DSCP_MAPPING_TABLE                     0xBA
 #define MAP_TLV_BSS_CONFIGURATION_REQUEST              0xBB
-#endif
+#endif /* >= 3 */
 
 #define MAP_TLV_PROFILE2_ERR_CODE                      0xBC
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #define MAP_TLV_BSS_CONFIGURATION_RESPONSE             0xBD
-#endif
+#endif /* >= 3 */
 
 #define MAP_TLV_AP_RADIO_ADV_CAPABILITY                0xBE
 #define MAP_TLV_ASSOCIATION_STATUS_NOTIF               0xBF
@@ -181,21 +200,24 @@
 #define MAP_TLV_REASON_CODE                            0xCA
 #define MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY          0xCB
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #define MAP_TLV_AKM_SUITE_CAPS                         0xCC
 #define MAP_TLV_1905_ENCAP_DPP                         0xCD
 #define MAP_TLV_1905_ENCAP_EAPOL                       0xCE
 #define MAP_TLV_DPP_BOOTSTRAP_URI_NOTIFICATION         0xCF
-#endif
+#endif /* >= 3 */
 
 #define MAP_TLV_BACKHAUL_BSS_CONFIG                    0xD0
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #define MAP_TLV_DPP_MESSAGE                            0xD1
 #define MAP_TLV_DPP_CCE_INDICATION                     0xD2
 #define MAP_TLV_DPP_CHIRP_VALUE                        0xD3
 #define MAP_TLV_DEVICE_INVENTORY                       0xD4
 #define MAP_TLV_AGENT_LIST                             0xD5
+#endif /* >= 3 */
+
+#if (EASYMESH_VERSION >= 4)
 #define MAP_TLV_ANTICIPATED_CHANNEL_PREF               0xD6
 #define MAP_TLV_ANTICIPATED_CHANNEL_USAGE              0xD7
 #define MAP_TLV_SPATIAL_REUSE_REQUEST                  0xD8
@@ -204,12 +226,12 @@
 #define MAP_TLV_QOS_MANAGEMENT_POLICY                  0xDB
 #define MAP_TLV_QOS_MANAGEMENT_DESCRIPTOR              0xDC
 #define MAP_TLV_CONTROLLER_CAPS                        0xDD
-#endif
+#endif /* >= 4 */
 
 
 #define MULTIAP_PROFILE_1                              0x01
 #define MULTIAP_PROFILE_2                              0x02
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 #define MULTIAP_PROFILE_3                              0x03
 #endif
 
@@ -1134,7 +1156,7 @@ struct tlv_bbss_config {
 } __attribute__((packed));
 
 
-#if (EASYMESH_VERSION > 2)
+#if (EASYMESH_VERSION >= 3)
 
 /** TLV: 1905 layer security capability */
 #define SECURITY_PROTOCOL_DPP		0x00
@@ -1337,6 +1359,8 @@ struct tlv_dpp_message {
 } __attribute__ ((packed));
 
 
+#if (EASYMESH_VERSION >= 4)
+
 /** TLV: Anticipated channel preference */
 struct channel_list {
 	uint8_t num_channel;
@@ -1449,6 +1473,7 @@ struct tlv_controller_cap {
 	uint8_t rsvd[];
 } __attribute__ ((packed));
 
-#endif /* EASYMESH_VERSION > 2 */
+#endif /* >= 4 */
+#endif /* >= 3 */
 
 #endif /* EASYMESH_H */
