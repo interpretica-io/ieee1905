@@ -24,6 +24,7 @@
 #include <libubox/utils.h>
 #include <libubus.h>
 #include <uci.h>
+#include <uci_blob.h>
 
 #include <easy/easy.h>
 
@@ -621,32 +622,62 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 		I1905_IFACE_NAME,
 		NUM_IFACE_ATTRS,
 	};
-	const struct uci_parse_option opts[] = {
-		{ .name = "ifname", .type = UCI_TYPE_LIST },
+	const struct blobmsg_policy aliface_attrs[NUM_IFACE_ATTRS] = {
+		[I1905_IFACE_NAME] = { .name = "ifname", .type = BLOBMSG_TYPE_ARRAY },
 	};
-	struct uci_option *tb[NUM_IFACE_ATTRS];
+	const struct uci_blob_param_list aliface_list = {
+		.n_params = NUM_IFACE_ATTRS,
+		.params = aliface_attrs,
+	};
+	struct blob_attr *ctb, *attr;
+	struct blob_buf b = {0};
+	int rem;
 
 
-	uci_parse_section(s, opts, NUM_IFACE_ATTRS, tb);
-
-	if (tb[I1905_IFACE_NAME]) {
-		struct i1905_iface_config *ifcfg = NULL;
-		struct uci_element *e;
-
-		fprintf(stderr, "Interface list: ");
-		uci_foreach_element(&tb[I1905_IFACE_NAME]->v.list, e) {
-			fprintf(stderr, "%s ", e->name);
-
-			ifcfg = i1905_config_alloc_iface(e->name);
-			if (ifcfg) {
-				list_add_tail(&ifcfg->list, &cfg->iflist);
-				if (if_isbridge(e->name))
-					ifcfg->is_bridge = true;
-			}
-		}
-		fprintf(stderr, "\n");
+	blob_buf_init(&b, 0);
+	uci_to_blob(&b, s, &aliface_list);
+	ctb = blob_memdup(b.head);
+	if (!ctb) {
+		blob_buf_free(&b);
+		return 0;
 	}
 
+	fprintf(stderr, "Interface list: ");
+	blobmsg_for_each_attr(attr, ctb, rem) {
+		if (blobmsg_type(attr) == BLOBMSG_TYPE_ARRAY) {
+			struct blob_attr *x;
+			int rem1;
+
+			blobmsg_for_each_attr(x, attr, rem1) {
+				if (blobmsg_type(x) != BLOBMSG_TYPE_STRING)
+					continue;
+
+				char *in = strdup(blobmsg_data(x));
+				const char delim[] = ", ";
+				char *token, *tmp;
+
+				token = strtok_r(in, delim, &tmp);
+				while (token != NULL) {
+					struct i1905_iface_config *ifcfg = NULL;
+
+					fprintf(stderr, "%s ", token);
+					ifcfg = i1905_config_alloc_iface(token);
+					if (ifcfg) {
+						list_add_tail(&ifcfg->list, &cfg->iflist);
+						if (if_isbridge(token))
+							ifcfg->is_bridge = true;
+					}
+
+					token = strtok_r(NULL, delim, &tmp);
+				}
+				free(in);
+			}
+		}
+	}
+	fprintf(stderr, "\n");
+
+	free(ctb);
+	blob_buf_free(&b);
 	return 0;
 }
 
