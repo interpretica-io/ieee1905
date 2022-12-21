@@ -426,6 +426,15 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		} else if (strstr(val, "sae")) {
 			ap->auth_type = 0x0040;  /* WPS_AUTH_SAE */
 			ap->enc_type = 0x0008;	 /* WPS_ENCR_AES */
+		} else if (strstr(val, "psk-mixed")) {
+			ap->auth_type = 0x0022;	/* WPS_AUTH_WPAPSK | WPS_AUTH_WPA2PSK */
+			ap->enc_type = 0x0008;	/* WPS_ENCR_AES */
+		} else if (strstr(val, "psk")) {
+			ap->auth_type = 0x0002;	/* WPS_AUTH_WPAPSK */
+			ap->enc_type = 0x0008;	/* WPS_ENCR_AES */
+		} else if (strstr(val, "none")) {
+			ap->auth_type = 0x0001;	/* WPS_AUTH_OPEN */
+			ap->enc_type = 0x0001;	/* WPS_ENCR_NONE */
 		} else {
 			free(ap);
 			fprintf(stderr, "Unsupported ap encryption in config\n");
