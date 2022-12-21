@@ -115,6 +115,12 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 		uci_add_option(ctx, pkg, sec, "encryption", "sae", false);
 	else if ((ap->auth_type & WPS_AUTH_WPA2PSK) == WPS_AUTH_WPA2PSK)
 		uci_add_option(ctx, pkg, sec, "encryption", "psk2", false);
+	else if (ap->auth_type == 0x0022)
+		uci_add_option(ctx, pkg, sec, "encryption", "psk-mixed", false);
+	else if (ap->auth_type == 0x0002)
+		uci_add_option(ctx, pkg, sec, "encryption", "psk", false);
+	else if (ap->auth_type == 0x0001)
+		uci_add_option(ctx, pkg, sec, "encryption", "none", false);
 
 	uci_commit(ctx, &pkg, false);
 	uci_free_context(ctx);
