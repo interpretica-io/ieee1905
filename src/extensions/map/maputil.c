@@ -25,6 +25,38 @@
 #include "easymesh.h"
 #include "map_module.h"
 
+static __thread int map_errval;
+
+int *map_get_errval(void)
+{
+	return &map_errval;
+}
+
+static const char *map_status_to_string(enum MAP_STATUS err)
+{
+	switch (err) {
+	case MAP_STATUS_ERR_CMDU_TYPE_NOT_SUPPORTED:
+		return "MAP: CMDU type not supported";
+	case MAP_STATUS_ERR_MAP_PROFILE_NOT_SUPPORTED:
+		return "MAP: Multi-AP Profile not supported";
+	case MAP_STATUS_ERR_MAP_POLICY_NOT_FOUND:
+		return "MAP: Policy required to parse CMDU not found";
+	case MAP_STATUS_ERR_TLVS_OUTPUT_ARRAY_INSUFFICIENT:
+		return "MAP: TLVs output array insufficient";
+
+	default:
+		return "MAP: error description not provided";
+	}
+}
+
+const char *map_strerror(int err)
+{
+	if (err >= MAP_STATUS_ERR_FIRST && err < MAP_STATUS_ERR_AFTER_LAST)
+		return map_status_to_string(err);
+
+	return ieee1905_strerror(err);
+}
+
 #define cmdu_mask_setbit(m, f)						\
 do {									\
 	if (f >= 0x8000)						\

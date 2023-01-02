@@ -182,7 +182,7 @@ int *ieee1905_get_errval(void)
 #define ieee1905_set_error(v)	(ieee1905_errval = (v))
 
 static const char *ieee1905_errlist[IEEE1905_ERROR_MAXNUM] = {
-	"Ok",
+	[CMDU_STATUS_OK] = "Ok",
 	[CMDU_STATUS_ERR_TLV_MALFORMED] = "TLV is malformed",
 	[CMDU_STATUS_ERR_TLV_NUM_LESS] = "Number of TLVs less than required",
 	[CMDU_STATUS_ERR_TLV_NUM_MORE] = "Number of TLVs more than required",
@@ -190,6 +190,7 @@ static const char *ieee1905_errlist[IEEE1905_ERROR_MAXNUM] = {
 	[CMDU_STATUS_ERR_TLV_RESIDUE_DATA] = "Stray non-zero bytes after EOM",
 	[CMDU_STATUS_ERR_TLV_LEN_INSUFFICIENT] = "TLV length insufficient",
 	[CMDU_STATUS_ERR_TLV_LEN_OVERFLOW] = "TLV length points to beyond CMDU",
+	[CMDU_STATUS_ERR_CMDU_MALFORMED] = "CMDU input structure malformed",
 	[CMDU_STATUS_ERR_MISC] = "Misc cmdu error",
 };
 
@@ -197,7 +198,7 @@ const char *ieee1905_strerror(int err)
 {
 	int last_err = err;
 
-	if (last_err >= 0 && last_err <= IEEE1905_ERROR_LAST)
+	if (last_err >= 0 && last_err <= IEEE1905_ERROR_LAST && ieee1905_errlist[last_err])
 		return ieee1905_errlist[last_err];
 
 	return "";
@@ -723,8 +724,10 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 
 
 	ieee1905_set_error(CMDU_STATUS_OK);
-	if (!c || !c->data || !c->datalen)
+	if (!c || !c->data || !c->datalen) {
+		ieee1905_set_error(CMDU_STATUS_ERR_CMDU_MALFORMED);
 		return -1;
+	}
 
 	for (i = 0; i < policy_len; i++) {
 		memset(tv[i], 0, 16 * sizeof(struct tlv *));

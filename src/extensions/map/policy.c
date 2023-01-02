@@ -40,9 +40,12 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 	int idx = 0;
 	int i;
 
+	map_error = MAP_STATUS_OK;
 
-	if (!cmdu)
+	if (!cmdu || !cmdu->cdata) {
+		map_error =  MAP_STATUS_ERR_CMDU_MALFORMED;
 		return -1;
+	}
 
 	type = cmdu_get_type(cmdu);
 
@@ -50,36 +53,47 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 		idx = type;
 	} else if (type >= CMDU_TYPE_MAP_START && type <= CMDU_TYPE_MAP_END) {
 		idx = type - CMDU_TYPE_MAP_START + CMDU_TYPE_1905_END + 1;
-	} else
+	} else {
+		map_error = MAP_STATUS_ERR_CMDU_TYPE_NOT_SUPPORTED;
 		return -1;
+	}
 
 	switch (revision) {
 	case 2:
-		if (idx > ARRAY_SIZE(easymesh_policy_r2))
+		if (idx > ARRAY_SIZE(easymesh_policy_r2)) {
+			map_error = MAP_STATUS_ERR_MAP_POLICY_NOT_FOUND;
 			return -1;
+		}
 
 		pol = &easymesh_policy_r2[idx];
 		break;
 #if (EASYMESH_VERSION > 2)
 	case 4:
-		if (idx > ARRAY_SIZE(easymesh_policy_r4))
+		if (idx > ARRAY_SIZE(easymesh_policy_r4)) {
+			map_error = MAP_STATUS_ERR_MAP_POLICY_NOT_FOUND;
 			return -1;
+		}
 
 		pol = &easymesh_policy_r4[idx];
 		break;
 #endif
 	default:
+
+		map_error = MAP_STATUS_ERR_MAP_PROFILE_NOT_SUPPORTED;
 		return -1;
 	}
 
-	if (pol->pol == NULL)
+	if (pol->pol == NULL) {
+		map_error = MAP_STATUS_ERR_MAP_POLICY_NOT_FOUND;
 		return -1;
+	}
 
 	if (pol->num == 0)
 		return 0;
 
 	if (num_tv < pol->num) {
 		fprintf(stderr, "%s: minimum %zu tv needed!\n", __func__, pol->num);
+		map_error = MAP_STATUS_ERR_TLVS_OUTPUT_ARRAY_INSUFFICIENT;
 		return -1;
 	}
 
@@ -87,5 +101,10 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 	for (i = 0; i < num_tv; i++)
 		memset(tv[i], 0, 16 * sizeof(struct tlv *));
 
-	return cmdu_parse_tlvs(cmdu, tv, pol->pol, pol->num);
+	if (cmdu_parse_tlvs(cmdu, tv, pol->pol, pol->num)) {
+		map_error = ieee1905_error;
+		return -1;
+	}
+
+	return 0;
 }
