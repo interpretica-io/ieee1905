@@ -927,12 +927,26 @@ struct tlv_map_profile {
 
 /** TLV: Profile-2 AP capability */
 struct tlv_profile2_ap_cap {
+#if (EASYMESH_VERSION > 2)
+	uint8_t max_prio_rules;
+	uint8_t reserved;
+	uint8_t caps;
+#else
 	uint16_t reserved;
-#define STATS_UNIT_MASK		0x60
-#define STATS_UNIT_BYTE		0x00
-#define STATS_UNIT_KB		0x40
-#define STATS_UNIT_MB		0x80
 	uint8_t unit;
+#endif /* EASYMESH_VERSION */
+
+#define STATS_UNIT_MASK              0xC0
+#define STATS_UNIT_MB                0x80
+#define STATS_UNIT_KB                0x40
+#define STATS_UNIT_BYTE              0x00
+
+#if (EASYMESH_VERSION > 2)
+#define PRIORITIZATION_SUPPORTED     0x20
+#define DPP_ONBOARDING_SUPPORTED     0x10
+#define TRAFFIC_SEPARATION_SUPPORTED 0x08
+#endif /* EASYMESH_VERSION */
+
 	uint8_t max_vids;
 } __attribute__((packed));
 
@@ -970,9 +984,14 @@ struct tlv_profile2_error_code {
 struct tlv_ap_radio_adv_cap {
 	uint8_t radio[6];
 	uint8_t cap;
-#define RADIO_CAP_ADVANCED_MASK		0x60
-#define RADIO_CAP_COMBINED_FHBK		0x80
-#define RADIO_CAP_COMBINED_P1P2		0x40
+#define RADIO_CAP_COMBINED_FHBK      0x80
+#define RADIO_CAP_COMBINED_P1P2      0x40
+#if (EASYMESH_VERSION > 2)
+#define RADIO_CAP_MSCS_AND_EM        0x20
+#define RADIO_CAP_SCS_AND_EM         0x10
+#define RADIO_CAP_DSCP_TO_UP_MAPPING 0x08
+#define RADIO_CAP_DSCP_POLICY        0x04
+#endif /* EASYMESH_VERSION */
 } __attribute__((packed));
 
 
