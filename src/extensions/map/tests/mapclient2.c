@@ -20,8 +20,6 @@
 #include <sys/ioctl.h>
 #include <net/if_arp.h>
 
-#include <pthread.h>
-
 #include <easy/easy.h>
 
 #include <1905_tlvs.h>

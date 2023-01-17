@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
+#include <time.h>
 
 #include "debug.h"
 #include "timer.h"
@@ -257,17 +258,14 @@ static struct cmdu_frag_rx *cmdufrag_lookup(void *rxfq, uint16_t type,
 	struct cmdu_frag_rx *frag = NULL;
 
 
-	pthread_mutex_lock(&q->qlock);
 	hlist_for_each_entry(frag, &q->table[idx], hlist) {
 		if (frag->type == type && frag->mid == mid &&
 		    !memcmp(frag->origin, origin, 6)) {
 			if (frag->fid == fid) {
-				pthread_mutex_unlock(&q->qlock);
 				return frag;
 			}
 		}
 	}
-	pthread_mutex_unlock(&q->qlock);
 
 	return NULL;
 }
@@ -367,9 +365,7 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 	if (frag) {
 		int idx = cmdu_frag_hash(type, mid, origin);
 
-		pthread_mutex_lock(&q->qlock);
 		q->pending_cnt++;
-		pthread_mutex_unlock(&q->qlock);
 
 		fprintf(stderr,
 			"ENQ: type = 0x%04x  mid = %hu fid = %d  origin = " MACFMT "\n",
@@ -386,7 +382,6 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 				return -1;
 			}
 
-			pthread_mutex_lock(&q->qlock);
 			firstfrag->last->next = frag;
 			firstfrag->last = frag;
 			firstfrag->tlen += frag->cmdu->datalen;
@@ -398,11 +393,9 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 			 * If the first one ages-out, then all the related
 			 * fragments will be cleaned up.
 			 */
-			pthread_mutex_unlock(&q->qlock);
 			return 0;
 		}
 
-		pthread_mutex_lock(&q->qlock);
 		hlist_add_head(&frag->hlist, &q->table[idx]);
 
 		if (timer_pending(&q->ageing_timer)) {
@@ -418,7 +411,6 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 			timer_set(&q->ageing_timer, frag->ageing_time);
 		}
 
-		pthread_mutex_unlock(&q->qlock);
 		return 0;
 	}
 
@@ -528,7 +520,6 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 
 	idx = cmdu_frag_hash(type, mid, origin);
 
-	pthread_mutex_lock(&q->qlock);
 	hlist_for_each_entry_safe(frag, tmp, &q->table[idx], hlist) {
 		if (frag->type == type && frag->mid == mid &&
 			!memcmp(frag->origin, origin, 6)) {
@@ -542,7 +533,6 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 			break;
 		}
 	}
-	pthread_mutex_unlock(&q->qlock);
 
 	if (!frag)
 		return NULL;
@@ -589,7 +579,6 @@ int cmdufrag_queue_init(void *rxfq)
 	struct cmdufrag_queue *q = (struct cmdufrag_queue *)rxfq;
 
 	memset(q, 0, sizeof(*q));
-	pthread_mutex_init(&q->qlock, NULL);
 	timer_init(&q->ageing_timer, cmdu_fragqueue_ageing_timer_run);
 
 	return 0;
@@ -601,7 +590,6 @@ void cmdufrag_queue_flush(void *rxfq)
 	struct cmdu_frag_rx *msg = NULL;
 	int idx = 0;
 
-	pthread_mutex_lock(&q->qlock);
 	for (idx = 0; idx < NUM_FRAGMENTS; idx++) {
 		hlist_for_each_entry(msg, &q->table[idx], hlist)
 			cmdu_fragqueue_delete_chain(msg);
@@ -610,7 +598,6 @@ void cmdufrag_queue_flush(void *rxfq)
 	}
 
 	q->pending_cnt = 0;
-	pthread_mutex_unlock(&q->qlock);
 }
 
 void cmdufrag_queue_free(void *rxfq)
@@ -619,5 +606,4 @@ void cmdufrag_queue_free(void *rxfq)
 
 	cmdufrag_queue_flush(q);
 	timer_del(&q->ageing_timer);
-	pthread_mutex_destroy(&q->qlock);
 }

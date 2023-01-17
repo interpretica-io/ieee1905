@@ -63,7 +63,6 @@ struct neigh_entry {
 };
 
 struct neigh_queue {
-	pthread_mutex_t qlock;
 	struct hlist_head table[NEIGH_ENTRIES_MAX];
 
 	int pending_cnt;

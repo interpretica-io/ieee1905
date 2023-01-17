@@ -9,7 +9,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <pthread.h>
 
 #include <easy/easy.h>
 
@@ -215,7 +214,6 @@ int neigh_queue_init(void *nq)
 	struct neigh_queue *q = (struct neigh_queue *)nq;
 
 	memset(q, 0, sizeof(*q));
-	pthread_mutex_init(&q->qlock, NULL);
 	timer_init(&q->ageing_timer, neigh_ageing_timer_run);
 
 	return 0;
@@ -228,14 +226,11 @@ struct neigh_entry *neigh_lookup(void *nq, uint8_t *macaddr)
 	struct neigh_entry *e = NULL;
 
 
-	pthread_mutex_lock(&q->qlock);
 	hlist_for_each_entry(e, &q->table[idx], hlist) {
 		if (!memcmp(e->macaddr, macaddr, 6)) {
-			pthread_mutex_unlock(&q->qlock);
 			return e;
 		}
 	}
-	pthread_mutex_unlock(&q->qlock);
 
 	return NULL;
 }
@@ -248,7 +243,6 @@ int i1905_get_non1905_for_interface(void *nq, struct i1905_interface *iface)
 	int i;
 
 
-	pthread_mutex_lock(&q->qlock);
 	for (i = 0; i < NEIGH_ENTRIES_MAX; i++) {
 		hlist_for_each_entry(e, &q->table[i], hlist) {
 			if ((iface->brport && e->brport == iface->brport) ||
@@ -264,7 +258,6 @@ int i1905_get_non1905_for_interface(void *nq, struct i1905_interface *iface)
 			}
 		}
 	}
-	pthread_mutex_unlock(&q->qlock);
 
 	return 0;
 }
@@ -277,7 +270,6 @@ struct neigh_entry *neigh_queue_print(void *nq)
 	int idx = 0;
 
 
-	pthread_mutex_lock(&q->qlock);
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
 			struct ip_address_entry *t;
@@ -302,7 +294,6 @@ struct neigh_entry *neigh_queue_print(void *nq)
 			dbg7("%s", buf);
 		}
 	}
-	pthread_mutex_unlock(&q->qlock);
 
 	return NULL;
 }
@@ -313,7 +304,6 @@ void neigh_queue_flush(void *nq)
 	struct neigh_entry *e = NULL;
 	int idx = 0;
 
-	pthread_mutex_lock(&q->qlock);
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
 		hlist_for_each_entry(e, &q->table[idx], hlist)
 			neigh_entry_delete(e);
@@ -322,7 +312,6 @@ void neigh_queue_flush(void *nq)
 	}
 
 	q->pending_cnt = 0;
-	pthread_mutex_unlock(&q->qlock);
 }
 
 void neigh_queue_free(void *nq)
@@ -331,7 +320,6 @@ void neigh_queue_free(void *nq)
 
 	neigh_queue_flush(q);
 	timer_del(&q->ageing_timer);
-	pthread_mutex_destroy(&q->qlock);
 }
 
 int ipaddr_equal(struct ip_address *a, struct ip_address *b)
@@ -346,7 +334,6 @@ int ipaddr_equal(struct ip_address *a, struct ip_address *b)
 
 int neigh_set_type(void *nq, uint8_t *macaddr, enum neigh_type type)
 {
-	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
 
 
@@ -354,16 +341,13 @@ int neigh_set_type(void *nq, uint8_t *macaddr, enum neigh_type type)
 	if (!e)
 		return -1;
 
-	pthread_mutex_lock(&q->qlock);
 	e->type = type;
-	pthread_mutex_unlock(&q->qlock);
 
 	return 0;
 }
 
 uint16_t neigh_get_brport(void *nq, uint8_t *macaddr)
 {
-	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
 	uint16_t brport = 0xffff;
 
@@ -372,16 +356,13 @@ uint16_t neigh_get_brport(void *nq, uint8_t *macaddr)
 	if (!e)
 		return 0xffff;
 
-	pthread_mutex_lock(&q->qlock);
 	brport = e->brport;
-	pthread_mutex_unlock(&q->qlock);
 
 	return brport;
 }
 
 int neigh_set_1905(void *nq, uint8_t *macaddr)
 {
-	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
 
 
@@ -389,16 +370,13 @@ int neigh_set_1905(void *nq, uint8_t *macaddr)
 	if (!e)
 		return -1;
 
-	pthread_mutex_lock(&q->qlock);
 	e->is1905 = 1;
-	pthread_mutex_unlock(&q->qlock);
 
 	return 0;
 }
 
 int neigh_set_1905_slave(void *nq, uint8_t *macaddr)
 {
-	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
 
 
@@ -406,16 +384,13 @@ int neigh_set_1905_slave(void *nq, uint8_t *macaddr)
 	if (!e)
 		return -1;
 
-	pthread_mutex_lock(&q->qlock);
 	e->is1905_slave = 1;
-	pthread_mutex_unlock(&q->qlock);
 
 	return 0;
 }
 
 bool is_neigh_1905(void *nq, uint8_t *macaddr)
 {
-	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
 	bool is1905;
 
@@ -424,9 +399,7 @@ bool is_neigh_1905(void *nq, uint8_t *macaddr)
 	if (!e)
 		return false;
 
-	pthread_mutex_lock(&q->qlock);
 	is1905 = e->is1905 == 1 ? true : false;
-	pthread_mutex_unlock(&q->qlock);
 
 	return is1905;
 }
@@ -450,7 +423,6 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		dbg("[%jd.%jd] Neigh " MACFMT " changed. state 0x%04x -> 0x%04x\n",
 		    (uintmax_t)tsp.tv_sec, (uintmax_t)tsp.tv_usec, MAC2STR(macaddr), e->state, state);
 
-		pthread_mutex_lock(&q->qlock);
 		e->state = state;
 		if (type != NEIGH_TYPE_UNKNOWN)
 			e->type = type;
@@ -493,7 +465,6 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, e->ageing_time);
 		}
-		pthread_mutex_unlock(&q->qlock);
 		return 0;
 	}
 
@@ -504,7 +475,6 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		bool ipknown = false;
 
 
-		pthread_mutex_lock(&q->qlock);
 		hlist_add_head(&e->hlist, &q->table[idx]);
 
 		q->pending_cnt++;
@@ -542,7 +512,6 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			}
 		}
 
-		pthread_mutex_unlock(&q->qlock);
 		return 1;	/* XXX: when an entry gets added */
 	}
 
@@ -565,11 +534,8 @@ int neigh_dequeue(void *nq, uint8_t *macaddr, void **cookie)
 
 	idx = neigh_hash(macaddr);
 
-	pthread_mutex_lock(&q->qlock);
 	hlist_del(&e->hlist, &q->table[idx]);
 	q->pending_cnt--;
-	pthread_mutex_unlock(&q->qlock);
-
 	//fprintf(stderr, "DEQ: Entry " MACFMT "\n", MAC2STR(macaddr));
 
 

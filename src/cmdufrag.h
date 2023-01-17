@@ -15,7 +15,6 @@
 #define CMDUFRAG_H
 
 #include <stdint.h>
-#include <pthread.h>
 #include <sys/time.h>
 #include <libubox/list.h>
 
@@ -59,7 +58,6 @@ struct cmdu_frag_rx {
 		((MAC_ADDR_HASH(o) ^ (t) ^ (m)) & (NUM_FRAGMENTS - 1))
 
 struct cmdufrag_queue {
-	pthread_mutex_t qlock;
 	struct hlist_head table[NUM_FRAGMENTS];
 	int pending_cnt;
 	atimer_t ageing_timer;

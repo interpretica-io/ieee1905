@@ -16,7 +16,6 @@
 #define CMDU_H
 
 #include <stdint.h>
-#include <pthread.h>
 #include <sys/time.h>
 #include <libubox/list.h>
 
