@@ -620,6 +620,8 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		//TODO: ubus notify discovered registrar
 		fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
 			freq->band);
+
+		iface->upstream = true;
 	}
 
 	/* return from here if apconfig is not requested */

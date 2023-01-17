@@ -214,6 +214,7 @@ struct i1905_interface {
 	bool pbc_supported;		/**< whether WPS PBC is supported by this interface of not */
 	bool pbc_ongoing;		/**< whether PBC is ongoing or not */
 	bool is_registrar;
+	bool upstream;			/**< true when points towards the registrar */
 
 	bool lo;			/** for cmdu loopback to localhost */
 	bool invalid;

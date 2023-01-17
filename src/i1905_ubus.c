@@ -176,6 +176,7 @@ static int i1905_ubus_dump_links(struct i1905_private *priv, struct blob_buf *bb
 		hwaddr_ntoa(iface->aladdr, alstr);
 		hwaddr_ntoa(iface->macaddr, ifstr);
 		blobmsg_add_string(bb, "ifname", iface->ifname);
+		blobmsg_add_u8(bb, "upstream", iface->upstream ? true : false);
 		blobmsg_add_string(bb, "ieee1905id", alstr);
 		blobmsg_add_string(bb, "macaddress", ifstr);
 
@@ -216,6 +217,7 @@ static int i1905_ubus_dump_non1905neighbors(struct i1905_private *priv,
 
 		aa = blobmsg_open_table(bb, "");
 		blobmsg_add_string(bb, "ifname", lif->ifname);
+		blobmsg_add_u8(bb, "upstream", lif->upstream ? true : false);
 
 		aaa = blobmsg_open_array(bb, lif->ifname);
 		list_for_each_entry(nnbr, &lif->non1905_nbrlist, list) {
