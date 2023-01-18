@@ -692,6 +692,44 @@ int i1905_ubus_non1905neighbors(struct ubus_context *ctx, struct ubus_object *ob
 	return 0;
 }
 
+int i1905_ubus_show_arptable(struct ubus_context *ctx, struct ubus_object *obj,
+			     struct ubus_request_data *req, const char *method,
+			     struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct neigh_queue *q = &p->neigh_q;
+	struct blob_buf bb;
+	void *a, *aa;
+	int i;
+
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	a = blobmsg_open_array(&bb, "arptable");
+	for (i = 0; i < NEIGH_ENTRIES_MAX; i++) {
+		struct neigh_entry *e = NULL;
+		char macstr[18] = {0};
+
+		if (hlist_empty(&q->table[i]))
+			continue;
+
+		hlist_for_each_entry(e, &q->table[i], hlist) {
+			aa = blobmsg_open_table(&bb, "");
+			hwaddr_ntoa(e->macaddr, macstr);
+			blobmsg_add_string(&bb, "macaddr", macstr);
+			blobmsg_add_u8(&bb, "is1905", e->is1905 ? true : false);
+			blobmsg_add_u8(&bb, "is1905_slave", e->is1905_slave ? true : false);
+			blobmsg_close_table(&bb, aa);
+		}
+	}
+	blobmsg_close_array(&bb, a);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return 0;
+}
+
 enum {
 	I1905_APCONFIG_IFNAME,
 	I1905_APCONFIG_BAND,
@@ -1757,7 +1795,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[14] = {
+	struct ubus_method m[15] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
@@ -1765,6 +1803,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		UBUS_METHOD_NOARG("neighbors", i1905_ubus_neighbors),
 		UBUS_METHOD_NOARG("links", i1905_ubus_links),
 		UBUS_METHOD_NOARG("others", i1905_ubus_non1905neighbors),
+		UBUS_METHOD_NOARG("arptable", i1905_ubus_show_arptable),
 		UBUS_METHOD("apconfig", i1905_ubus_apconfig, apconfig_policy),
 		UBUS_METHOD_NOARG("refresh", i1905_ubus_refresh),
 		UBUS_METHOD("cmdu", i1905_ubus_cmdu_tx, cmdu_tx_policy),
