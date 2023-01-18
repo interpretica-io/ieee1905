@@ -332,6 +332,8 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 
 	i1905_free_all_invalid_links(iface, aladdr_origin);
 
+	i1905_dm_neighbor_update_non1905_neighbors(iface, aladdr_origin);
+
 	//TODO: tv[4], tv[5]
 
 	return 0;

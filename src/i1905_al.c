@@ -129,6 +129,89 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 	return 0;
 }
 
+int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
+					   struct i1905_interface *iface)
+{
+	struct neigh_queue *q = (struct neigh_queue *)&p->neigh_q;
+	struct i1905_device *rdevs[NEIGH_ENTRIES_MAX] = {0};
+	struct neigh_entry *e = NULL;
+	uint8_t stas[768] = {0};
+	int num_rdevs = 0;
+	int numb = 128;
+	int idx = 0;
+	int i, k;
+
+
+	/* get associated STAs */
+	platform_wifi_get_assoclist(iface->ifname, stas, &numb);
+
+	/* delete current non1905-neighbors through this interface */
+	list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
+	iface->num_neighbor_non1905 = 0;
+
+	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
+		hlist_for_each_entry(e, &q->table[idx], hlist) {
+			if (e->is1905) {
+				struct i1905_device *rdev = NULL;
+
+				rdev = i1905_get_neigh_device(iface, e->macaddr);
+				if (rdev)
+					rdevs[num_rdevs++] = rdev;
+
+				continue;
+			}
+
+			if (e->is1905_slave)
+				continue;
+
+			if ((iface->brport && e->brport == iface->brport) ||
+			    !strncmp(e->ifname, iface->ifname, 16)) {
+				struct i1905_non1905_neighbor *nnbr;
+
+				if (e->type != NEIGH_TYPE_WIFI) {
+					nnbr = calloc(1, sizeof(*nnbr));
+					if (nnbr) {
+						memcpy(nnbr->macaddr, e->macaddr, 6);
+						list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
+						iface->num_neighbor_non1905++;
+					}
+				} else {
+					for (i = 0; i < numb; i++) {
+						if (!memcmp(&stas[i*6], e->macaddr, 6)) {
+							nnbr = calloc(1, sizeof(*nnbr));
+							if (nnbr) {
+								memcpy(nnbr->macaddr, e->macaddr, 6);
+								list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
+								iface->num_neighbor_non1905++;
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	/* discard non1905-neighbors reported by our neighbors */
+	for (i = 0; i < num_rdevs; i++) {
+		struct i1905_device *rdev = rdevs[i];
+
+		for (k = 0; k < rdev->num_neighbor_non1905; k++) {
+			struct i1905_non1905_neighbor *xn, *tmp;
+
+			list_for_each_entry_safe(xn, tmp, &iface->non1905_nbrlist, list) {
+				if (hwaddr_equal(&rdev->non1905_macaddrs[k*6], xn->macaddr)) {
+					list_del(&xn->list);
+					iface->num_neighbor_non1905--;
+					free(xn);
+				}
+			}
+		}
+	}
+
+	return 0;
+}
+
 int i1905_dm_update_interface_self(struct i1905_private *p,
 				   struct i1905_interface *iface)
 {
@@ -196,58 +279,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		}
 	}
 
-	//TODO: improve
-	{
-		struct neigh_queue *q = (struct neigh_queue *)&p->neigh_q;
-		struct neigh_entry *e = NULL;
-		int idx = 0;
-		uint8_t stas[768] = {0};
-		int numb = 128;
-
-		/* get associated STAs */
-		platform_wifi_get_assoclist(iface->ifname, stas, &numb);
-
-		/* replace old non-1905 neighbor list */
-		list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
-		iface->num_neighbor_non1905 = 0;
-
-		for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
-			hlist_for_each_entry(e, &q->table[idx], hlist) {
-				if (e->is1905)
-					continue;
-
-				if (e->is1905_slave)
-					continue;
-
-				if ((iface->brport && e->brport == iface->brport) ||
-				    !strncmp(e->ifname, iface->ifname, 16)) {
-					struct i1905_non1905_neighbor *nnbr;
-					int i = 0;
-
-					if (e->type != NEIGH_TYPE_WIFI) {
-						nnbr = calloc(1, sizeof(*nnbr));
-						if (nnbr) {
-							memcpy(nnbr->macaddr, e->macaddr, 6);
-							list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
-							iface->num_neighbor_non1905++;
-						}
-					} else {
-						for (i = 0; i < numb; i++) {
-							if (!memcmp(&stas[i*6], e->macaddr, 6)) {
-								nnbr = calloc(1, sizeof(*nnbr));
-								if (nnbr) {
-									memcpy(nnbr->macaddr, e->macaddr, 6);
-									list_add_tail(&nnbr->list, &iface->non1905_nbrlist);
-									iface->num_neighbor_non1905++;
-									break;
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	/* consider downstream-only non1905 neighbors */
+	if (!iface->upstream)
+		i1905_dm_update_interface_non1905_nbrs(p, iface);
 
 	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
 	if_getmediatype(iface->ifname, &mtype);

@@ -120,6 +120,41 @@ struct i1905_net_non1905_neighbor *i1905_dm_neighbor_non1905_nbr_create(void)
 	return xnbr;
 }
 
+int i1905_dm_neighbor_get_non1905_neighbors(struct i1905_device *rdev, uint8_t *macaddrs)
+{
+	struct i1905_interface *rif;
+	int i = 0;
+
+	list_for_each_entry(rif, &rdev->iflist, list) {
+		struct i1905_net_non1905_neighbor *non;
+
+		if (list_empty(&rif->non1905_nbrlist))
+			continue;
+
+		list_for_each_entry(non, &rif->non1905_nbrlist, list) {
+			memcpy(&macaddrs[i*6], non->macaddr, 6);
+			i++;
+		}
+	}
+
+	return 0;
+}
+
+struct i1905_device *i1905_get_neigh_device(struct i1905_interface *iface,
+					    uint8_t *aladdr)
+{
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_device *rdev = NULL;
+
+	list_for_each_entry(rdev, &self->topology.devlist, list) {
+		if (hwaddr_equal(rdev->aladdr, aladdr)) {
+			return rdev;
+		}
+	}
+
+	return NULL;
+}
+
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 					      uint8_t *aladdr)
 {
@@ -480,6 +515,28 @@ void i1905_dm_neighbor_free_invalid_interfaces(struct i1905_device *rdev)
 	}
 }
 
+int i1905_dm_neighbor_update_non1905_neighbors(struct i1905_interface *iface,
+					       uint8_t *aladdr)
+{
+	struct i1905_device *rdev = NULL;
+
+
+	rdev = i1905_get_neigh_device(iface, aladdr);
+	if (!rdev)
+		return -1;
+
+	if (rdev->non1905_macaddrs)
+		free(rdev->non1905_macaddrs);
+
+	if (!rdev->num_neighbor_non1905)
+		return -1;
+
+	rdev->non1905_macaddrs = calloc(rdev->num_neighbor_non1905,  6 * sizeof(uint8_t));
+	if (!rdev->non1905_macaddrs)
+		return -1;
+
+	return i1905_dm_neighbor_get_non1905_neighbors(rdev, rdev->non1905_macaddrs);
+}
 
 int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct tlv *t)
 {
