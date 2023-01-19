@@ -391,6 +391,8 @@ struct i1905_selfdevice {
 	uint32_t num_master_interface;	/**< number of master interfaces */
 	struct list_head miflist;	/**< list of struct i1905_master_interface */
 
+	int num_non1905_neighbor;
+
 	struct i1905_fwdtable fwd;
 	struct i1905_topology topology;	/**< network topology */
 

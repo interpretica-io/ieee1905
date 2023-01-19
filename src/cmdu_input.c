@@ -264,10 +264,12 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, devinfo->aladdr, 6);
 	num_interface = devinfo->num_interface;
+#if 0	//XXX: Testing Testing
 	if (num_interface > 1 && !tv[1][0]) {
 		dbg("%s: Discard topology response - missing TLV DEVICE_BRIDGING_CAPABILITIES\n", __func__);
 		return -1;
 	}
+#endif
 
 	ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
 	if (ret == -99) {

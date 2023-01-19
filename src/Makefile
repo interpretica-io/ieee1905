@@ -53,7 +53,7 @@ LIBSX += -lwifi-7
 endif
 
 
-extmod_subdirs ?= $(wildcard extensions/*)
+extmod_subdirs = $(wildcard extensions/*)
 extmod_sofile = $(wildcard $(d)/*.so)
 extmod_files = $(foreach d, $(extmod_subdirs), $(extmod_sofile))
 #LIBS += -rdynamic -ldl
@@ -81,6 +81,7 @@ ieee1905d: $(OBJS)
 extmods:
 	@echo "$(extmod_subdirs)"
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
+	$(MAKE) -C extensions/topology all
 
 tests: fuzz
 	#$(MAKE) -C tests all

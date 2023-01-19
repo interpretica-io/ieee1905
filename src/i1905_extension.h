@@ -71,6 +71,14 @@ struct i1905_extmodule {
 	struct list_head list;
 };
 
+struct i1905_non1905_ifneighbor {
+	uint8_t if_macaddr[6];		/* interface macaddress */
+	uint32_t num_non1905;
+	uint8_t non1905_macaddr[];	/* packed array of 6-byte macaddresses */
+} __attribute__ ((packed));
+
+
+int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t sz);
 
 int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src, uint16_t type,
 		       uint16_t *mid, uint8_t *data, int len);
