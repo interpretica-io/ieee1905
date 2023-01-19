@@ -307,6 +307,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	}
 
 	/* non-1905 neighbor list */
+	i1905_free_all_non1905_nbrs_of_neighbor(iface, aladdr_origin);
 	if (tv[2][0]) {
 		int num = 0;
 

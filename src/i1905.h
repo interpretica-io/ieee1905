@@ -282,6 +282,8 @@ void i1905_free_interface_links(struct i1905_interface *iface);
 
 void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr);
 
+void i1905_free_all_non1905_nbrs_of_neighbor(struct i1905_interface *iface, uint8_t *aladdr);
+
 int i1905_dm_neighbor_update_non1905_neighbors(struct i1905_interface *iface,
 					       uint8_t *aladdr);
 

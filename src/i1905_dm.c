@@ -273,6 +273,22 @@ struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 	return rif;
 }
 
+void i1905_free_all_non1905_nbrs_of_neighbor(struct i1905_interface *iface, uint8_t *aladdr)
+{
+	struct i1905_device *dev;
+
+	dev = i1905_dm_neighbor_lookup(iface, aladdr);
+	if (dev) {
+		struct i1905_interface *rif;
+
+		list_for_each_entry(rif, &dev->iflist, list) {
+			list_flush(&rif->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
+			dev->num_neighbor_non1905 -= rif->num_neighbor_non1905;
+			rif->num_neighbor_non1905 = 0;
+		}
+	}
+}
+
 void i1905_free_interface_links(struct i1905_interface *iface)
 {
 	struct i1905_neighbor_interface *ifpeer, *tmp;
@@ -529,7 +545,7 @@ int i1905_dm_neighbor_update_non1905_neighbors(struct i1905_interface *iface,
 		free(rdev->non1905_macaddrs);
 
 	if (!rdev->num_neighbor_non1905)
-		return -1;
+		return 0;
 
 	rdev->non1905_macaddrs = calloc(rdev->num_neighbor_non1905,  6 * sizeof(uint8_t));
 	if (!rdev->non1905_macaddrs)
@@ -562,11 +578,6 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 		list_add_tail(&rif->list, &rdev->iflist);
 		rdev->num_interface++;
 	}
-
-	/* XXX: replace old non-1905 neighbor list with this one */
-	list_flush(&rif->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
-	rdev->num_neighbor_non1905 -= rif->num_neighbor_non1905;
-	rif->num_neighbor_non1905 = 0;
 
 	num = (tlv_length(t) - 6) / 6;
 
