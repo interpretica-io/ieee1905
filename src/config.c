@@ -386,8 +386,8 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 
 	if (!tb[I1905_AP_BAND] || !tb[I1905_AP_SSID]) {
 		fprintf(stderr, "Invalid ap config section!"
-				"'band' or 'ssid' missing\n");
-		return -1;
+				"'band' or 'ssid' missing. Ignore..\n");
+		return 0;
 	}
 
 	ap = calloc(1, sizeof(*ap));
@@ -439,7 +439,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		} else {
 			free(ap);
 			fprintf(stderr, "Unsupported ap encryption in config\n");
-			return -1;
+			return 0;
 		}
 	}
 
@@ -450,7 +450,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		if (ap->keylen == 0 || ap->keylen > 64) {
 			free(ap);
 			fprintf(stderr, "Invalid ap keylen in config\n");
-			return -1;
+			return 0;
 		}
 		memcpy(ap->key, val, ap->keylen);
 	}
@@ -462,7 +462,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		if (strlen(val) != 36) {
 			free(ap);
 			fprintf(stderr, "Invalid UUID in config\n");
-			return -1;
+			return 0;
 		}
 
 		strncpy(uuidstr, val, sizeof(uuidstr));
@@ -477,7 +477,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		if (strlen(val) > 64) {
 			free(ap);
 			fprintf(stderr, "Invalid manufacturer in config\n");
-			return -1;
+			return 0;
 		}
 		strncpy(ap->manufacturer, val, strlen(val));
 	} else {
@@ -491,7 +491,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		if (strlen(val) > 32) {
 			free(ap);
 			fprintf(stderr, "Invalid model_name in config\n");
-			return -1;
+			return 0;
 		}
 		strncpy(ap->model_name, val, strlen(val));
 	} else {
@@ -505,7 +505,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		if (strlen(val) > 32) {
 			free(ap);
 			fprintf(stderr, "Invalid device_name in config\n");
-			return -1;
+			return 0;
 		}
 		strncpy(ap->device_name, val, strlen(val));
 	} else {
@@ -519,7 +519,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		if (strlen(val) > 32) {
 			free(ap);
 			fprintf(stderr, "Invalid model number in config\n");
-			return -1;
+			return 0;
 		}
 		strncpy(ap->model_number, val, strlen(val));
 	}
@@ -530,7 +530,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 		if (strlen(val) > 32) {
 			free(ap);
 			fprintf(stderr, "Invalid serial number in config\n");
-			return -1;
+			return 0;
 		}
 		strncpy(ap->serial_number, val, strlen(val));
 	}
