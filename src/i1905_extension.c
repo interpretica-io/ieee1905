@@ -326,7 +326,7 @@ int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...)
 	return 0;
 }
 
-int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t sz)
+int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t *sz)
 {
 	struct i1905_non1905_ifneighbor *ent;
 	struct i1905_selfdevice *self;
@@ -337,12 +337,16 @@ int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t sz)
 	int rsz = 0;
 
 
-	if (!ieee1905)
+	if (!ieee1905) {
+		errno = -EINVAL;
 		return -1;
+	}
 
 	i1905 = (struct i1905_context *)ieee1905;
-	if (!i1905->context)
+	if (!i1905->context) {
+		errno = -EINVAL;
 		return -1;
+	}
 
 	p = i1905->context;
 	self = &p->dm.self;
@@ -357,13 +361,15 @@ int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t sz)
 		rsz += sizeof(struct i1905_non1905_ifneighbor) + 6 * lif->num_neighbor_non1905;
 	}
 
-	if (sz < rsz) {
-		errno = E2BIG;
+	if (*sz < rsz) {
+		*sz = rsz;
+		errno = -E2BIG;
 		return -1;
 	}
 
+	memset(buf, 0, *sz);
+	*sz = 0;
 	pos = 0;
-	memset(buf, 0, rsz);
 	ent = (struct i1905_non1905_ifneighbor *)buf;
 
 	list_for_each_entry(lif, &self->iflist, list) {
@@ -389,6 +395,7 @@ int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t sz)
 		pos += sizeof(ent->num_non1905);
 	}
 
+	*sz = pos;
 	return 0;
 }
 

@@ -78,7 +78,7 @@ struct i1905_non1905_ifneighbor {
 } __attribute__ ((packed));
 
 
-int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t sz);
+int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t *sz);
 
 int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src, uint16_t type,
 		       uint16_t *mid, uint8_t *data, int len);
