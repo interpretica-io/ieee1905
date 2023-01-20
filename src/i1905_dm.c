@@ -541,11 +541,13 @@ int i1905_dm_neighbor_update_non1905_neighbors(struct i1905_interface *iface,
 	if (!rdev)
 		return -1;
 
-	if (rdev->non1905_macaddrs)
-		free(rdev->non1905_macaddrs);
-
 	if (!rdev->num_neighbor_non1905)
 		return 0;
+
+	if (rdev->non1905_macaddrs) {
+		free(rdev->non1905_macaddrs);
+		rdev->non1905_macaddrs = NULL;
+	}
 
 	rdev->non1905_macaddrs = calloc(rdev->num_neighbor_non1905,  6 * sizeof(uint8_t));
 	if (!rdev->non1905_macaddrs)

@@ -133,10 +133,12 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 					   struct i1905_interface *iface)
 {
 	struct neigh_queue *q = (struct neigh_queue *)&p->neigh_q;
-	struct i1905_device *rdevs[NEIGH_ENTRIES_MAX] = {0};
+	//struct i1905_device *rdevs[NEIGH_ENTRIES_MAX] = {0};
+	struct i1905_selfdevice *self = &p->dm.self;
+	struct i1905_device *rdev = NULL;
 	struct neigh_entry *e = NULL;
 	uint8_t stas[768] = {0};
-	int num_rdevs = 0;
+	//int num_rdevs = 0;
 	int numb = 128;
 	int idx = 0;
 	int i, k;
@@ -152,12 +154,13 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
 			if (e->is1905) {
+				/*
 				struct i1905_device *rdev = NULL;
 
 				rdev = i1905_get_neigh_device(iface, e->macaddr);
 				if (rdev)
 					rdevs[num_rdevs++] = rdev;
-
+				*/
 				continue;
 			}
 
@@ -192,9 +195,12 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 		}
 	}
 
+
+	//for (i = 0; i < num_rdevs; i++) {
+	//	struct i1905_device *rdev = rdevs[i];
+
 	/* discard non1905-neighbors reported by our neighbors */
-	for (i = 0; i < num_rdevs; i++) {
-		struct i1905_device *rdev = rdevs[i];
+	list_for_each_entry(rdev, &self->topology.devlist, list) {
 
 		for (k = 0; k < rdev->num_neighbor_non1905; k++) {
 			struct i1905_non1905_neighbor *xn, *tmp;
