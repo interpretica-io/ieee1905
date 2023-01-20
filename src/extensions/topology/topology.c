@@ -531,9 +531,9 @@ int topology_update_non1905_nbrlist_for_selfnode(struct topology_private *priv)
 
 	selfnode = list_first_entry(&priv->network->probelist, struct node, list);
 
-	ret = ieee1905_get_non1905_neighbors(&priv->ieee1905, buf, sz);
+	ret = ieee1905_get_non1905_neighbors(&priv->ieee1905, buf, &sz);
 	if (ret && errno == -E2BIG) {
-		fprintf(stderr, "%s: -E2BIG\n", __func__);	//TODO
+		fprintf(stderr, "%s: required bufsize = %zu\n", __func__, sz);	//TODO
 		return -1;
 	}
 
