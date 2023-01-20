@@ -258,6 +258,7 @@ struct node *topology_alloc_node(uint8_t *macaddr)
 
 	memcpy(n->macaddr, macaddr, 6);
 	INIT_LIST_HEAD(&n->nbrlist);
+	INIT_LIST_HEAD(&n->non1905_nbrlist);
 	n->probed = 0;
 	return n;
 }
