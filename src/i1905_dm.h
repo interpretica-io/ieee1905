@@ -117,6 +117,7 @@ enum i1905_mediatype {
 	I1905_802_11AF_GHZ               = (0x0107),
 #ifdef WIFI_EASYMESH
 	I1905_802_11AX                   = (0x0108),  /* 11ax */
+	I1905_802_11BE                   = (0x0109),  /* 11be */
 #endif
 	I1905_1901_WAVELET               = (0x0200),
 	I1905_1901_FFT                   = (0x0201),

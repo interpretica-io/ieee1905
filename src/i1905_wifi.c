@@ -229,6 +229,9 @@ int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 	if (!!(s & WIFI_AX)) {
 		info("802.11ax\n");
 		*std = I1905_802_11AX;
+	} else if (!!(s & WIFI_BE)) {
+		info("802.11be\n");
+		*std = I1905_802_11BE;
 	} else
 #endif
 	if (!!(s & WIFI_AC)) {

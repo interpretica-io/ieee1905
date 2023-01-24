@@ -70,6 +70,7 @@ static const char *media_type2str(enum i1905_mediatype m)
 	C2S(802_11AF_GHZ)
 #ifdef WIFI_EASYMESH
 	C2S(802_11AX)
+	C2S(802_11BE)
 #endif
 	C2S(1901_WAVELET)
 	C2S(1901_FFT)

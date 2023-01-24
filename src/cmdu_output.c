@@ -329,7 +329,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		if (IS_MEDIA_WIFI(ifs->media)) {
 			liface->sizeof_mediainfo = sizeof(struct ieee80211_info);
 #ifdef WIFI_EASYMESH
-			if (ifs->media == I1905_802_11AX)
+			if (ifs->media == I1905_802_11AX || ifs->media == I1905_802_11BE)
 				liface->sizeof_mediainfo = 0;
 #endif
 		} else
