@@ -94,6 +94,7 @@ struct topology_private {
 	int num_types;
 	int paused;
 	atimer_t t;
+	uint32_t ticks;
 	struct net *network;
 	uint8_t alid[6];
 	struct i1905_context ieee1905;
@@ -801,9 +802,18 @@ int topology_process_topology_discovery(struct topology_private *priv, struct cm
 void refresh_timer_cb(atimer_t *t)
 {
 	struct topology_private *p = container_of(t, struct topology_private, t);
+	struct node *selfnode;
 
-	topology_probe_nodes(p, NULL);
-	timer_set(t, 600000);
+	p->ticks += 5000;
+	if (p->ticks >= 600000) {
+		p->ticks = 0;
+		topology_probe_nodes(p, NULL);
+	}
+
+	selfnode = list_first_entry(&p->network->probelist, struct node, list);
+	topology_free_non1905_neighbors_of_node(selfnode);
+	topology_update_non1905_nbrlist_for_selfnode(p);
+	timer_set(t, 5000);
 }
 
 int topology_recv_cmdu(void *priv, struct cmdu_buff *frm)
@@ -836,7 +846,7 @@ int topology_start(void *priv)
 	struct topology_private *p = (struct topology_private *)priv;
 
 	p->paused = 0;
-	timer_set(&p->t, 65000);
+	timer_set(&p->t, 1000);
 
 	return 0;
 }
@@ -1026,10 +1036,11 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 			struct blob_attr *msg)
 {
 	struct topology_private *p = container_of(obj, struct topology_private, obj);
-	struct blob_buf bb = {0};
-	struct node *n;
-	struct neighbor *nbr;
+	struct non1905_device *non;
 	void *a, *aa, *aaa, *aaaa;
+	struct blob_buf bb = {0};
+	struct neighbor *nbr;
+	struct node *n;
 
 
 	memset(&bb, 0, sizeof(bb));
@@ -1045,6 +1056,7 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 		hwaddr_ntoa(n->macaddr, n_macstr);
 		blobmsg_add_string(&bb, "macaddress", n_macstr);
 		blobmsg_add_u32(&bb, "num_neighbors", n->num_neighbor);
+		blobmsg_add_u32(&bb, "num_non1905_neighbors", n->num_non1905_neighbor);
 
 		aaa = blobmsg_open_array(&bb, "neighbors");
 		list_for_each_entry(nbr, &n->nbrlist, list) {
@@ -1059,6 +1071,21 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_close_table(&bb, aaaa);
 		}
 		blobmsg_close_array(&bb, aaa);
+
+		aaa = blobmsg_open_array(&bb, "non1905_neighbors");
+		list_for_each_entry(non, &n->non1905_nbrlist, list) {
+			char lifmacstr[18] = {0};
+
+			aaaa = blobmsg_open_table(&bb, "");
+			hwaddr_ntoa(non->macaddr, nbr_macstr);
+			hwaddr_ntoa(non->local_ifmacaddr, lifmacstr);
+
+			blobmsg_add_string(&bb, "macaddress", nbr_macstr);
+			blobmsg_add_string(&bb, "via", lifmacstr);
+			blobmsg_close_table(&bb, aaaa);
+		}
+		blobmsg_close_array(&bb, aaa);
+
 		blobmsg_close_table(&bb, aa);
 	}
 	blobmsg_close_array(&bb, a);
@@ -1208,6 +1235,7 @@ int topology_init(void **priv, struct i1905_context *ieee1905)
 
 	topology_alloc_root_node(p, aladdr);
 	topology_publish_object(p, IEEE1905_OBJECT_TOPOLOGY);
+	timer_set(&p->t, 1000);
 
 	return 0;
 }
