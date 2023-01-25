@@ -1106,19 +1106,21 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		}
 
 		/* last resort neigh cache */
-		ent = neigh_lookup(&p->neigh_q, dst);
-		if (ent) {
-			char *ifname = ent->ifname;
+		if (!sent) {
+			ent = neigh_lookup(&p->neigh_q, dst);
+			if (ent) {
+				char *ifname = ent->ifname;
 
-			if (if_isbridge(ifname))
-				ifname = i1905_brport_to_ifname(p, ent->brport);
+				if (if_isbridge(ifname))
+					ifname = i1905_brport_to_ifname(p, ent->brport);
 
-			if (ifname) {
-				iface = i1905_ifname_to_interface(p, ifname);
-				ret = i1905_cmdu_tx(iface->priv, dst,
-						    src, type, &mid,
-						    data, data_len, true);
-				sent = true;
+				if (ifname) {
+					iface = i1905_ifname_to_interface(p, ifname);
+					ret = i1905_cmdu_tx(iface->priv, dst,
+							    src, type, &mid,
+							    data, data_len, true);
+					sent = true;
+				}
 			}
 		}
 	}
