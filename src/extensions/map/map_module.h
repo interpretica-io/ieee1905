@@ -72,4 +72,6 @@ const char *map_strerror(int err);
 
 int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tvi, int revision);
 
+int map_cmdu_get_multiap_profile(struct cmdu_buff *cmdu);
+
 #endif /* MAP_MODULE_H */

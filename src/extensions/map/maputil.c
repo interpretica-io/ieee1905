@@ -482,3 +482,27 @@ int map_unsubscribe(void *bus, void *subscriber)
 
 	return ret;
 }
+
+int map_cmdu_get_multiap_profile(struct cmdu_buff *cmdu)
+{
+	struct tlv_map_profile *p;
+	struct tlv *t;
+
+	if (!cmdu || !cmdu->cdata) {
+		map_error =  MAP_STATUS_ERR_CMDU_MALFORMED;
+		return -1;
+	}
+
+	t = cmdu_peek_tlv(cmdu, MAP_TLV_MULTIAP_PROFILE);
+	if (!t)
+		return MULTIAP_PROFILE_1;
+
+	if (tlv_length(t) != sizeof(struct tlv_map_profile)) {
+		map_error =  MAP_STATUS_ERR_TLV_MALFORMED;
+		return -1;
+	}
+
+	p = (struct tlv_map_profile *)t->data;
+
+	return p->profile;
+}
