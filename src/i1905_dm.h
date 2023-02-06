@@ -309,6 +309,7 @@ struct i1905_device {
 	atimer_t immediate_nbr_agetimer;
 	int is_immediate_neighbor;	/**< whether this 1905 device is our immediate neighbor */
 	//bool changed;			/* flag topo change notification */
+	bool upstream;                  /**< true when this deivce is on our upstream path */
 	bool enabled;
 	uint8_t aladdr[6];		/**< ALID or AL-macaddress of the device */
 	enum i1905_version version;	/**< version, one of I1905_VERSION_ */

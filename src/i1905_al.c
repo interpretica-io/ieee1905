@@ -196,11 +196,10 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 	}
 
 
-	//for (i = 0; i < num_rdevs; i++) {
-	//	struct i1905_device *rdev = rdevs[i];
-
-	/* discard non1905-neighbors reported by our neighbors */
+	/* discard non1905-neighbors reported by our downstream neighbors */
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
+		if (rdev->upstream)
+			continue;
 
 		for (k = 0; k < rdev->num_neighbor_non1905; k++) {
 			struct i1905_non1905_neighbor *xn, *tmp;
