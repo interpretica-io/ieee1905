@@ -988,7 +988,7 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 	list_for_each_entry(ifs, &self->iflist, list) {
 		if (strncmp(ifs->ifname, ifname, 16) && ifs->authenticated) {
 			/* relay the notification */
-			ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+			ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 					      ETHERTYPE_1905, rxf);
 			if (ret)
 				dbg("%s: err sending PBC notification\n", ifs->ifname);

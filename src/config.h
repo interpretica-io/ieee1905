@@ -64,6 +64,7 @@ struct i1905_apconfig {
 struct i1905_config {
 	const char *objname;
 	bool enabled;
+	uint16_t primary_vid;           /* primary vlanid; default = 0 (untagged) */
 	uint32_t registrar;		/* bitmap of I1905_CONFIG_REGISTRAR_* */
 	bool extensions;		/* allow extensions ? */
 	struct list_head extlist;	/* list of i1905_extension_config */

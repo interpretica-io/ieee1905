@@ -139,6 +139,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 	enum {
 		I1905_ENABLED,
 		I1905_MACADDRESS,
+		I1905_PRIMARY_VLANID,
 		I1905_REGISTRAR,
 		I1905_EXTENSION,
 		I1905_EXTMODULE,
@@ -156,6 +157,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 	const struct uci_parse_option opts[] = {
 		{ .name = "enabled", .type = UCI_TYPE_STRING },
 		{ .name = "macaddress", .type = UCI_TYPE_STRING },
+		{ .name = "primary_vid", .type = UCI_TYPE_STRING },
 		{ .name = "registrar", .type = UCI_TYPE_STRING },
 		{ .name = "extension", .type = UCI_TYPE_STRING },
 		{ .name = "extmodule", .type = UCI_TYPE_LIST },
@@ -208,6 +210,15 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 			__func__, MAC2STR(cfg->macaddr));
 	}
 
+	if (tb[I1905_PRIMARY_VLANID]) {
+		const char *val = tb[I1905_PRIMARY_VLANID]->v.string;
+		int vid = atoi(val);
+
+		if (vid > 0 && vid < 4095)
+			cfg->primary_vid = vid;
+		else
+			fprintf(stderr, "Ignore invalid primary vlan %d\n", vid);
+	}
 
 	if (tb[I1905_REGISTRAR]) {
 		const char *val = tb[I1905_REGISTRAR]->v.string;
@@ -772,6 +783,7 @@ int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
 int i1905_config_defaults(struct i1905_config *cfg)
 {
 	cfg->registrar = 0;
+	cfg->primary_vid = 0;
 
 	INIT_LIST_HEAD(&cfg->iflist);
 	INIT_LIST_HEAD(&cfg->extlist);
@@ -802,6 +814,7 @@ int i1905_dump_config(struct i1905_config *cfg)
 	fprintf(stderr, "Configuration\n");
 	fprintf(stderr, "---\n");
 	fprintf(stderr, " Enabled      : %d\n", cfg->enabled);
+	fprintf(stderr, " Primary VLAN : %d\n", cfg->primary_vid);
 	fprintf(stderr, " AL-macaddr   : " MACFMT"\n", MAC2STR(cfg->macaddr));
 	fprintf(stderr, " Manufacturer : %s\n", cfg->manufacturer);
 	fprintf(stderr, " ModelName    : %s\n", cfg->model_name);

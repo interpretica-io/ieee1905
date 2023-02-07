@@ -442,7 +442,7 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 		/* send out through all interfaces */
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {
 			ifpriv = iface->priv;
-			ret &= i1905_cmdu_tx(ifpriv, dstmac, srcmac,
+			ret &= i1905_cmdu_tx(ifpriv, iface->vid, dstmac, srcmac,
 					     type, &msgid, data, len, lo);
 			lo = false;
 		}
@@ -455,7 +455,7 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 			return -1;
 
 		ifpriv = iface->priv;
-		ret = i1905_cmdu_tx(ifpriv, dstmac, srcmac, type, &msgid,
+		ret = i1905_cmdu_tx(ifpriv, iface->vid, dstmac, srcmac, type, &msgid,
 				    data, len, true);
 	} else {
 		struct i1905_neighbor_interface *nif;
@@ -469,9 +469,9 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 
 			list_for_each_entry(nif, &iface->nbriflist, list) {
 				if (hwaddr_equal(nif->aladdr, dstmac)) {
-					ret = i1905_cmdu_tx(iface->priv, dstmac,
-							    srcmac, type, &msgid,
-							    data, len, true);
+					ret = i1905_cmdu_tx(iface->priv, iface->vid,
+							    dstmac, srcmac, type,
+							    &msgid, data, len, true);
 					sent = true;
 					break;
 				}

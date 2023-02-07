@@ -125,7 +125,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 		return -1;
 	}
 
-	ret = i1905_send_cmdu(iface->priv, MCAST_LLDP, iface->aladdr,
+	ret = i1905_send_cmdu(iface->priv, iface->vid, MCAST_LLDP, iface->aladdr,
 			      ETHERTYPE_LLDP, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending BRIDGE DISCOVERY\n");
@@ -212,7 +212,7 @@ int i1905_send_topology_discovery(struct i1905_interface *iface)
 
 	cmdu_set_mid(frm, cmdu_get_next_mid());
 
-	ret = i1905_send_cmdu(iface->priv, MCAST_1905, iface->aladdr,
+	ret = i1905_send_cmdu(iface->priv, iface->vid, MCAST_1905, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");
@@ -247,7 +247,7 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 
 	cmdu_put_eom(frm);
 
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr,
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending TOPOLOGY QUERY\n");
@@ -538,7 +538,8 @@ int i1905_send_topology_response(struct i1905_interface *iface,
 	cmdu_set_mid(resp, mid);
 
 
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
+			      ETHERTYPE_1905, resp);
 	if (ret) {
 		dbg("Error sending TOPOLOGY_RESPONSE\n");
 	}
@@ -612,7 +613,7 @@ int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest)
 	mid = cmdu_get_next_mid();
 	cmdu_set_mid(frm, mid);
 
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr,
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
 		dbg("Error sending TOPOLOGY QUERY\n");
@@ -847,7 +848,7 @@ int i1905_send_link_metric_response(struct i1905_interface *iface,
 		return -1;
 
 	cmdu_set_mid(resp, mid);
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
 		dbg("Error sending LINK_METRIC_RESPONSE\n");
 	}
@@ -1054,7 +1055,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 
 		cmdu_set_mid(frm, mid);
 		loud("%s: ifname = %s\n", __func__, ifs->ifname);
-		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+		ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			dbg("Error sending AP_AUTOCONFIG_SEARCH\n");
@@ -1181,7 +1182,7 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 			mid = cmdu_get_next_mid();
 
 		cmdu_set_mid(frm, mid);
-		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+		ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			dbg("Error sending AP_AUTOCONFIG_RENEW\n");
@@ -1264,7 +1265,7 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface *iface,
 		return -1;
 
 	cmdu_set_mid(resp, mid);
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr, ETHERTYPE_1905, resp);
 	if (ret) {
 		dbg("Error sending AP_AUTOCONFIG_RESPONSE\n");
 	}
@@ -1347,7 +1348,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 	dbg("%s: out-ifname = %s    dest = " MACFMT "   mid = %hu\n", __func__,
 	    out_iface->ifname, MAC2STR(dest), mid);
 
-	ret = i1905_send_cmdu(out_pif, dest, iface->aladdr, ETHERTYPE_1905, frm);
+	ret = i1905_send_cmdu(out_pif, iface->vid, dest, iface->aladdr, ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 	}
@@ -1413,7 +1414,7 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 	dbg("%s: out-ifname = %s  dest = " MACFMT "\n", __func__, iface->ifname,
 	    MAC2STR(dest));
 
-	ret = i1905_send_cmdu(out_pif, dest, iface->aladdr, ETHERTYPE_1905, frm);
+	ret = i1905_send_cmdu(out_pif, iface->vid, dest, iface->aladdr, ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M2\n");
 	}
@@ -1447,7 +1448,7 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 
 	cmdu_put_eom(frm);
 
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr,
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending TOPOLOGY QUERY\n");
@@ -1752,7 +1753,8 @@ int i1905_send_higherlayer_response(struct i1905_interface *iface,
 		return -1;
 
 	cmdu_set_mid(resp, mid);
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr, ETHERTYPE_1905, resp);
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
+			      ETHERTYPE_1905, resp);
 	if (ret) {
 		dbg("Error sending HIGHER_LAYER_RESPONSE\n");
 	}
@@ -1844,7 +1846,7 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_me
 		cmdu_put_eom(frm);
 
 		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
-		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+		ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			fprintf(stderr, "Error sending PBC_EVENT_NOTIFICATION\n");
@@ -1928,7 +1930,7 @@ int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macadd
 		cmdu_put_eom(frm);
 
 		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
-		ret = i1905_send_cmdu(ifs->priv, MCAST_1905, ifs->aladdr,
+		ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
 			fprintf(stderr, "Error sending PBC_JOIN_NOTIFICATION\n");
@@ -2020,7 +2022,7 @@ int i1905_send_vendor_specific(struct i1905_interface *iface, int argc, char *ar
 
 	cmdu_set_mid(frm, cmdu_get_next_mid());
 
-	ret = i1905_send_cmdu(iface->priv, MCAST_1905, iface->aladdr,
+	ret = i1905_send_cmdu(iface->priv, iface->vid, MCAST_1905, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending VENDOR_SPECIFIC\n");

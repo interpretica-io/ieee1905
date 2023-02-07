@@ -211,6 +211,7 @@ struct i1905_interface {
 	uint8_t macaddr[6];		/**< macaddress of the interface */
 	uint8_t aladdr[6];		/**< 1905 ALID or AL-macaddress or the device this interface belongs to */
 	uint32_t ifstatus;		/**< interface status */
+	uint16_t vid;                   /**< outgoing cmdus will be tagged if non-zero */
 	bool authenticated;		/**< whether 1905 authenticated or not */
 	bool pbc_supported;		/**< whether WPS PBC is supported by this interface of not */
 	bool pbc_ongoing;		/**< whether PBC is ongoing or not */

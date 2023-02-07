@@ -140,12 +140,12 @@ void i1905_teardown_interface(struct i1905_private *priv, const char *ifname);
 int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *iface);
 
 
-int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
+int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 		  uint8_t *dst, uint8_t *src, uint16_t type,
 		  uint16_t *mid, uint8_t *data, int datalen,
 		  bool loopback);
 
-int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
+int i1905_send_cmdu(struct i1905_interface_private *ifpriv, uint16_t vid,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm);
 

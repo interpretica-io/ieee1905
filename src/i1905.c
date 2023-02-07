@@ -511,7 +511,7 @@ struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 	return NULL;
 }
 
-int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
+int i1905_send_cmdu(struct i1905_interface_private *ifpriv, uint16_t vid,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm)
 {
@@ -529,9 +529,13 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		frm->cdata->hdr.mid = cmdu_get_next_mid();
 
 	/* prepare ethhdr */
-	frm->head += 4;
-	eh = (struct ether_header *)frm->head;
 	frm->len = frm->datalen + sizeof(struct ether_header) + sizeof(struct cmdu_header);
+	if (vid > 0)
+		frm->len += 4;
+	else
+		frm->head += 4;
+
+	eh = (struct ether_header *)frm->head;
 	if (hwaddr_is_zero(src)) {
 #ifdef CMDU_SA_IS_ALMAC
 		memcpy(eh->ether_shost, iface->aladdr, 6);
@@ -552,7 +556,12 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv,
 		memcpy(eh->ether_dhost, dst, 6);
 	}
 
-	eh->ether_type = htons(ethtype);
+	eh->ether_type = vid > 0 ? htons(0x8100) : htons(ethtype);
+	if (vid > 0) {
+		buf_put_be16(frm->head + ETH_HLEN, vid);
+		buf_put_be16(frm->head + ETH_HLEN + 2, ethtype);
+	}
+
 	sa.sll_ifindex = ifindex;
 	sa.sll_halen = ETH_ALEN;
 	memcpy(sa.sll_addr, dst, 6);
@@ -605,7 +614,7 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 		if (ifname && !strncmp(ifname, ifs->ifname, 16))
 			continue;
 
-		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
+		ret = i1905_cmdu_tx(ifpriv, ifs->vid, dst, src, type, &mid,
 				     frm->data, frm->datalen, lo);
 		lo = false;
 		if (ret < 0) {
@@ -667,7 +676,7 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 		ifpriv->lastmid[ifpriv->lastmid_idx] = mid;
 		ifpriv->lastmid_idx = (ifpriv->lastmid_idx + 1) % 4;
 #endif
-		ret = i1905_cmdu_tx(ifpriv, dst, src, type, &mid,
+		ret = i1905_cmdu_tx(ifpriv, ifs->vid, dst, src, type, &mid,
 				     frm->data, frm->datalen, false);
 		if (ret < 0) {
 			dbg("Error relay mcast through '%s' (err = %d, %s)\n",
@@ -678,7 +687,7 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 	return 0;
 }
 
-int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
+int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 			       uint8_t *dst, uint8_t *src, uint16_t type,
 			       uint16_t *mid, uint8_t *data, int datalen,
 			       bool loopback)
@@ -739,7 +748,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 		memcpy(frm->aladdr, iface->aladdr, 6);
 
 	err("TX Frag %d (datalen = %d) -->\n", i, frm->datalen);
-	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
+	ret = i1905_send_cmdu(ifpriv, vid, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
 		err("%s: failed!\n", __func__);
 		goto out;
@@ -771,7 +780,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv,
 			}
 
 			err("TX Frag-%d (datalen = %d) -->\n", i, ffrm->datalen);
-			ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, ffrm);
+			ret = i1905_send_cmdu(ifpriv, vid, dst, src, ETHERTYPE_1905, ffrm);
 			if (ret < 0) {
 				err("%s: failed!\n", __func__);
 				cmdu_free(ffrm);
@@ -794,7 +803,7 @@ out:
 	return ret;
 }
 
-int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
+int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
 		  uint8_t *data, int datalen, bool loopback)
 {
@@ -811,7 +820,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	iface = i1905_interface_priv(ifpriv);
 
 	if (datalen > FRAG_DATA_SIZE) {
-		return i1905_cmdu_fragment_and_tx(ifpriv, dst, src,
+		return i1905_cmdu_fragment_and_tx(ifpriv, vid, dst, src,
 						  type, mid, data, datalen,
 						  loopback);
 	}
@@ -832,7 +841,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv,
 	if (hwaddr_equal(dst, iface->aladdr))
 		memcpy(frm->aladdr, iface->aladdr, 6);
 
-	ret = i1905_send_cmdu(ifpriv, dst, src, ETHERTYPE_1905, frm);
+	ret = i1905_send_cmdu(ifpriv, vid, dst, src, ETHERTYPE_1905, frm);
 	if (ret < 0) {
 		err("%s: failed!\n", __func__);
 		goto out;
@@ -1303,6 +1312,7 @@ static int i1905_init_interface(struct i1905_private *priv,
 
 	iface->device = &priv->dm.self;
 	memcpy(iface->aladdr, cfg->macaddr, 6);
+	iface->vid = cfg->primary_vid;
 
 	if (setup_ifpriv)
 		ret = setup_ifpriv(priv, iface);
