@@ -1677,6 +1677,61 @@ out_rollback:
 	return ret;
 }
 
+/* vlan policy */
+enum {
+	I1905_VLAN_ID,		/* vlan id for tagging */
+	NUM_I1905_VLAN_POLICY,
+};
+
+static const struct blobmsg_policy vlan_policy[NUM_I1905_VLAN_POLICY] = {
+	[I1905_VLAN_ID] = { .name = "vid", .type = BLOBMSG_TYPE_INT32 },
+};
+
+int i1905_ubus_vlan(struct ubus_context *ctx, struct ubus_object *obj,
+		    struct ubus_request_data *req, const char *method,
+		    struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct blob_attr *tb[NUM_I1905_VLAN_POLICY];
+	struct i1905_config *cfg = &p->cfg;
+	int ret = 0;
+
+
+	blobmsg_parse(vlan_policy, NUM_I1905_VLAN_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (!tb[I1905_VLAN_ID]) {
+		struct blob_buf bb;
+		void *a;
+
+		memset(&bb, 0, sizeof(bb));
+		blob_buf_init(&bb, 0);
+		a = blobmsg_open_table(&bb, "vlan");
+		blobmsg_add_u32(&bb, "vid", cfg->primary_vid);
+		blobmsg_close_table(&bb, a);
+
+		ubus_send_reply(ctx, req, bb.head);
+		blob_buf_free(&bb);
+	} else {
+		uint16_t vid;
+
+		vid = (uint16_t)blobmsg_get_u32(tb[I1905_VLAN_ID]);
+		if (vid > 4094) {
+			ret = -1;
+		} else {
+			struct i1905_selfdevice *self = &p->dm.self;
+			struct i1905_interface *iface;
+
+			cfg->primary_vid = vid;
+			list_for_each_entry(iface, &self->iflist, list) {
+				iface->vid = vid;
+			}
+		}
+	}
+
+	return ret;
+}
+
 enum {
 	I1905_EXT_NAME,
 	NUM_I1905_EXT_POLICY,
@@ -1811,7 +1866,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[15] = {
+	struct ubus_method m[16] = {
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
@@ -1827,6 +1882,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		UBUS_METHOD("rxcmdu", i1905_ubus_cmdu_rx, cmdu_rx_policy),
 		UBUS_METHOD("add_interface", i1905_ubus_interface_add, interface_policy),
 		UBUS_METHOD("del_interface", i1905_ubus_interface_del, interface_policy),
+		UBUS_METHOD("vlan", i1905_ubus_vlan, vlan_policy),
 	};
 	int num_methods = ARRAY_SIZE(m);
 
