@@ -716,10 +716,21 @@ int i1905_ubus_show_arptable(struct ubus_context *ctx, struct ubus_object *obj,
 
 		hlist_for_each_entry(e, &q->table[i], hlist) {
 			aa = blobmsg_open_table(&bb, "");
+			uint16_t brport;
+			char *ifname = NULL;
+
 			hwaddr_ntoa(e->macaddr, macstr);
 			blobmsg_add_string(&bb, "macaddr", macstr);
 			blobmsg_add_u8(&bb, "is1905", e->is1905 ? true : false);
 			blobmsg_add_u8(&bb, "is1905_slave", e->is1905_slave ? true : false);
+
+			brport = neigh_get_brport(q, e->macaddr);
+			if (brport != 0xffff) {
+				ifname = i1905_brport_to_ifname(p, brport);
+				if (ifname)
+					blobmsg_add_string(&bb, "ifname", ifname);
+			}
+
 			blobmsg_close_table(&bb, aa);
 		}
 	}
