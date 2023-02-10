@@ -284,6 +284,19 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 			iface->num_ipaddrs = num;
 			memcpy(iface->ipaddrs, ips, num * sizeof(struct ip_address));
+#if 1	//debug
+			for (int i = 0; i < num; i++) {
+				char buf[256] = {0};
+				size_t sz = 256;
+
+				if (ips[i].family == AF_INET)
+					inet_ntop(AF_INET, &ips[i].addr.ip4, buf, sz);
+				else
+					inet_ntop(AF_INET6, &ips[i].addr.ip6, buf, sz);
+
+				printf("%s: ip = %s\n", iface->ifname, buf);
+			}
+#endif	//debug
 		}
 	}
 
