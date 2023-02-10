@@ -1964,6 +1964,7 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 		if (memcmp(iface->ifname, ifname, 16))
 			continue;
 
+		iface->invalid = false;
 		ifpriv = (struct i1905_interface_private *)iface->priv;
 		snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, iface->ifname);
 		add_iface_methods(&ifpriv->obj);
@@ -2000,6 +2001,7 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 		if (memcmp(iface->ifname, ifname, 16))
 			continue;
 
+		iface->invalid = true;
 		ifpriv = (struct i1905_interface_private *)iface->priv;
 		if (ifpriv->obj.id != OBJECT_INVALID) {
 			free_iface_methods(&ifpriv->obj);

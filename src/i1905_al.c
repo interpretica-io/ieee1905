@@ -144,12 +144,15 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 	int i, k;
 
 
-	/* get associated STAs */
-	platform_wifi_get_assoclist(iface->ifname, stas, &numb);
-
 	/* delete current non1905-neighbors through this interface */
 	list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
 	iface->num_neighbor_non1905 = 0;
+
+	if (iface->invalid)
+		return 0;
+
+	/* get associated STAs */
+	platform_wifi_get_assoclist(iface->ifname, stas, &numb);
 
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
