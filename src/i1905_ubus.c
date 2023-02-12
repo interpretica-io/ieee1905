@@ -726,6 +726,7 @@ int i1905_ubus_show_arptable(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_add_string(&bb, "macaddr", macstr);
 			blobmsg_add_u8(&bb, "is1905", e->is1905 ? true : false);
 			blobmsg_add_u8(&bb, "is1905_slave", e->is1905_slave ? true : false);
+			blobmsg_add_u32(&bb, "state", e->state);
 
 			brport = neigh_get_brport(q, e->macaddr);
 			if (brport != 0xffff) {
