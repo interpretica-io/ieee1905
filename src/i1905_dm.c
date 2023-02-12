@@ -1238,8 +1238,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 		return -99;
 	}
 
-	if (iface->upstream)
-		rdev->upstream = true;
+	rdev->upstream = iface->upstream ? true : false;
 
 	switch (t->type) {
 	case TLV_TYPE_DEVICE_INFORMATION_TYPE:

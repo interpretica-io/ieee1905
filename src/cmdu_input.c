@@ -623,6 +623,15 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
 			freq->band);
 
+		/* (re)set upstream interface */
+		list_for_each_entry(ifs, &self->iflist, list) {
+			if (iface == ifs)
+				continue;
+
+			if (ifs->upstream)
+				ifs->upstream = false;
+		}
+
 		iface->upstream = true;
 	}
 
