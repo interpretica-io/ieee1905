@@ -216,6 +216,9 @@ static int i1905_ubus_dump_non1905neighbors(struct i1905_private *priv,
 		struct i1905_non1905_neighbor *nnbr;
 		char xnbr[18] = {0};
 
+		if (lif->invalid)
+			continue;
+
 		aa = blobmsg_open_table(bb, "");
 		blobmsg_add_string(bb, "ifname", lif->ifname);
 		blobmsg_add_u8(bb, "upstream", lif->upstream ? true : false);
