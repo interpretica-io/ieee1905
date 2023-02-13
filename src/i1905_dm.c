@@ -444,9 +444,21 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 static void i1905_dm_immediate_neighbor_agetimer_cb(atimer_t *t)
 {
 	struct i1905_device *rdev = container_of(t, struct i1905_device, immediate_nbr_agetimer);
+	struct i1905_neighbor_interface *link = NULL;
+	struct i1905_selfdevice *self = rdev->dev;
+	struct i1905_interface *iface;
 
 	dbg("invalidate immediate neighbor " MACFMT "\n", MAC2STR(rdev->aladdr));
 	rdev->is_immediate_neighbor = 0;
+
+	list_for_each_entry(iface, &self->iflist, list) {
+		list_for_each_entry(link, &iface->nbriflist, list) {
+			if (hwaddr_equal(link->aladdr, rdev->aladdr)) {
+				if (link->direct)
+					link->direct = false;
+			}
+		}
+	}
 }
 
 struct i1905_device *i1905_dm_neighbor_create(void)
