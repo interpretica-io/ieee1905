@@ -467,8 +467,7 @@ int topology_probe_nodes(void *arg, const char *ifname)
 	return ret;
 }
 
-int topology_add_nbrlist_for_node(struct node *n, uint8_t *ifmacaddr,
-				  uint8_t *n_ifmacaddr,
+int topology_add_nbrlist_for_node(struct node *n, uint8_t *n_local_macaddr,
 				  uint8_t *macaddrs, int num)
 {
 	int i;
@@ -480,8 +479,7 @@ int topology_add_nbrlist_for_node(struct node *n, uint8_t *ifmacaddr,
 			return -1;
 		}
 
-		memcpy(e->local_ifmacaddr, n_ifmacaddr, 6);
-		memcpy(e->ifmacaddr, ifmacaddr, 6);
+		memcpy(e->local_ifmacaddr, n_local_macaddr, 6);
 		e->node = n;
 		timer_set(&e->ageout, 62000);
 		list_add_tail(&e->list, &n->nbrlist);
@@ -491,8 +489,8 @@ int topology_add_nbrlist_for_node(struct node *n, uint8_t *ifmacaddr,
 	return 0;
 }
 
-int topology_add_non1905_nbrlist_for_node(struct node *n, uint8_t *ifmacaddr,
-					  uint8_t *n_ifmacaddr,
+int topology_add_non1905_nbrlist_for_node(struct node *n,
+					  uint8_t *xnbr_local_macaddr,
 					  uint8_t *macaddrs, int num)
 {
 	int i;
@@ -504,8 +502,7 @@ int topology_add_non1905_nbrlist_for_node(struct node *n, uint8_t *ifmacaddr,
 			return -1;
 		}
 
-		memcpy(e->local_ifmacaddr, n_ifmacaddr, 6);
-		memcpy(e->ifmacaddr, ifmacaddr, 6);
+		memcpy(e->local_ifmacaddr, xnbr_local_macaddr, 6);
 		e->node = n;
 		list_add_tail(&e->list, &n->non1905_nbrlist);
 		n->num_non1905_neighbor++;
@@ -536,7 +533,6 @@ int topology_update_non1905_nbrlist_for_selfnode(struct topology_private *priv)
 	while (pos < sz) {
 		ent = (struct i1905_non1905_ifneighbor *)&buf[pos];
 		ret = topology_add_non1905_nbrlist_for_node(selfnode,
-							    ent->if_macaddr,
 							    ent->if_macaddr,
 							    &ent->non1905_macaddr[0],
 							    ent->num_non1905);
@@ -611,13 +607,13 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 		while (tv[1][num]) {
 			struct tlv *t = tv[1][num];
 			struct tlv_1905neighbor *nbr = (struct tlv_1905neighbor *)t->data;
-			uint8_t nbr_ifmacaddr[6] = {0};
+			uint8_t nbr_local_macaddr[6] = {0};
 			uint16_t rlen = tlv_length(t);
 			uint8_t nbrlist[rlen];
 			int n = 0;
 
 
-			memcpy(nbr_ifmacaddr, nbr->local_macaddr, 6);
+			memcpy(nbr_local_macaddr, nbr->local_macaddr, 6);
 			rlen -= 6;
 
 			memset(nbrlist, 0, rlen);
@@ -628,8 +624,7 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 			}
 
 			ret = topology_add_nbrlist_for_node(e,
-							    cmdu->dev_macaddr,
-							    nbr_ifmacaddr,
+							    nbr_local_macaddr,
 							    nbrlist,
 							    n);
 			num++;
@@ -651,13 +646,13 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 			struct tlv *t = tv[2][num];
 			struct tlv_non1905_neighbor *xnbr =
 					(struct tlv_non1905_neighbor *)t->data;
-			uint8_t if_macaddr[6] = {0};
+			uint8_t xnbr_local_macaddr[6] = {0};
 			uint16_t rlen = tlv_length(t);
 			uint8_t xnbrlist[rlen];
 			int n = 0;
 
 
-			memcpy(if_macaddr, xnbr->local_macaddr, 6);
+			memcpy(xnbr_local_macaddr, xnbr->local_macaddr, 6);
 			rlen -= 6;
 
 			memset(xnbrlist, 0, rlen);
@@ -668,8 +663,7 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 			}
 
 			ret = topology_add_non1905_nbrlist_for_node(e,
-								    cmdu->dev_macaddr,
-								    if_macaddr,
+								    xnbr_local_macaddr,
 								    xnbrlist,
 								    n);
 			num++;
@@ -890,33 +884,27 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 		aaa = blobmsg_open_array(&bb, "neighbors");
 		list_for_each_entry(nbr, &n->nbrlist, list) {
 			char nbr_lifmacstr[18] = {0};
-			char lifmacstr[18] = {0};
 
 			aaaa = blobmsg_open_table(&bb, "");
 			hwaddr_ntoa(nbr->macaddr, nbr_macstr);
 			hwaddr_ntoa(nbr->local_ifmacaddr, nbr_lifmacstr);
-			hwaddr_ntoa(nbr->ifmacaddr, lifmacstr);
 
 			blobmsg_add_string(&bb, "macaddress", nbr_macstr);
-			blobmsg_add_string(&bb, "local_interface", lifmacstr);
-			blobmsg_add_string(&bb, "nbr_interface", nbr_lifmacstr);
+			blobmsg_add_string(&bb, "via", nbr_lifmacstr);
 			blobmsg_close_table(&bb, aaaa);
 		}
 		blobmsg_close_array(&bb, aaa);
 
 		aaa = blobmsg_open_array(&bb, "non1905_neighbors");
 		list_for_each_entry(non, &n->non1905_nbrlist, list) {
-			char nbr_lifmacstr[18] = {0};
-			char lifmacstr[18] = {0};
+			char xnbr_lifmacstr[18] = {0};
 
 			aaaa = blobmsg_open_table(&bb, "");
 			hwaddr_ntoa(non->macaddr, nbr_macstr);
-			hwaddr_ntoa(non->local_ifmacaddr, nbr_lifmacstr);
-			hwaddr_ntoa(non->ifmacaddr, lifmacstr);
+			hwaddr_ntoa(non->local_ifmacaddr, xnbr_lifmacstr);
 
 			blobmsg_add_string(&bb, "macaddress", nbr_macstr);
-			blobmsg_add_string(&bb, "local_interface", lifmacstr);
-			blobmsg_add_string(&bb, "nbr_interface", nbr_lifmacstr);
+			blobmsg_add_string(&bb, "via", xnbr_lifmacstr);
 			blobmsg_close_table(&bb, aaaa);
 		}
 		blobmsg_close_array(&bb, aaa);
