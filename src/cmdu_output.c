@@ -1594,6 +1594,9 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 	list_for_each_entry(ifs, &self->iflist, list) {
 		struct ipv4_interface *tif4;
 
+		if (ifs->lo || ifs->num_ipaddrs == 0)
+			continue;
+
 		ptr += offset;
 		tif4 = (struct ipv4_interface *)ptr;
 
@@ -1683,6 +1686,10 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	list_for_each_entry(ifs, &self->iflist, list) {
 		struct ipv6_interface *tif6;
+
+
+		if (ifs->lo || ifs->num_ipaddrs == 0)
+			continue;
 
 		ptr += offset;
 		tif6 = (struct ipv6_interface *)ptr;
