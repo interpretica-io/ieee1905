@@ -1170,6 +1170,51 @@ struct tlv_1905_security_cap {
 } __attribute__ ((packed));
 
 
+/** TLV: AP Wi-Fi 6 capabilities */
+struct tlv_ap_wifi6_caps {
+	uint8_t ruid[6];
+	uint8_t num_roles;
+	struct wifi6_agent_role {
+#define AGENT_ROLE_MASK                     0xC0
+#define AGENT_ROLE_AP                       0
+#define AGENT_ROLE_BH_STA                   1
+#define H160_SUPPORTED                      0x20
+#define HE8080_SUPPORTED                    0x10
+#define MCS_NSS_LEN_MASK                    0x0F
+		uint8_t caps;
+		union {
+			uint8_t mcs_nss_4[4];
+			uint8_t mcs_nss_8[8];
+			uint8_t mcs_nss_12[12];
+		} __attribute__((packed));
+		struct wifi6_agent_role_other_caps {
+#define SU_BEAMFORMER_SUPPORTED             0x80
+#define SU_BEAMFORMEE_SUPPORTED             0x40
+#define MU_B_FORMER_STATUS_SUPPORTED        0x20
+#define B_FORMEE_STS_LE_80_SUPPORTED        0x10
+#define B_FORMEE_STS_GT_80_SUPPORTED        0x08
+#define UL_MU_MIMO_SUPPORTED                0x04
+#define UL_OFDMA_SUPPORTED                  0x02
+#define DL_OFDMA_SUPPORTED                  0x01
+			uint8_t beamform_caps;
+#define MAX_NUM_USRS_DL_MU_MIMO_MASK        0xF0
+#define MAX_NUM_USRS_UL_MU_MIMO_MASK        0x0F
+			uint8_t max_mu_mimo_users;
+			uint8_t max_dl_ofdma_users;
+			uint8_t max_ul_ofdma_users;
+#define RTS_SUPPORTED                       0x80
+#define MU_RTS_SUPPORTED                    0x40
+#define MULTI_BSSID_SUPPORTED               0x20
+#define MU_EDCA_SUPPORTED                   0x10
+#define TWT_REQUESTER_SUPPORTED             0x08
+#define TWT_RESPONDER_SUPPORTED             0x04
+#define SPATIAL_REUSE_SUPPORTED             0x02
+#define ACU_SUPPORTED                       0x01
+			uint8_t other_caps;
+		} __attribute__((packed));
+	} __attribute__((packed)) roles[];
+} __attribute__ ((packed));
+
 /** TLV: MIC */
 struct tlv_mic {
 	uint8_t flag;
