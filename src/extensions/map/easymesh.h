@@ -1211,7 +1211,7 @@ struct tlv_ap_wifi6_caps {
 #define SPATIAL_REUSE_SUPPORTED             0x02
 #define ACU_SUPPORTED                       0x01
 			uint8_t other_caps;
-		} __attribute__((packed));
+		} __attribute__((packed)) agent_role_other_caps;
 	} __attribute__((packed)) roles[];
 } __attribute__ ((packed));
 
