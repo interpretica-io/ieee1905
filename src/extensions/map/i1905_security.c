@@ -432,7 +432,7 @@ int i1905_send_encap_eapol_frame(struct i1905_interface *iface, uint8_t *dest,
 
 	cmdu_set_mid(frm, *mid);
 
-	ret = i1905_send_cmdu(iface->priv, dest, iface->aladdr,
+	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
 		fprintf(stderr, "Error sending ENCAP-EAPOL FRAME\n");
