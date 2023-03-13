@@ -302,10 +302,14 @@ void neigh_queue_flush(void *nq)
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
+	struct hlist_node *tmp;
 	int idx = 0;
 
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
-		hlist_for_each_entry(e, &q->table[idx], hlist)
+		if (hlist_empty(&q->table[idx]))
+			continue;
+
+		hlist_for_each_entry_safe(e, tmp, &q->table[idx], hlist)
 			neigh_entry_delete(e);
 
 		q->table[idx].first = NULL;
