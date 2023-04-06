@@ -1593,8 +1593,19 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	list_for_each_entry(ifs, &self->iflist, list) {
 		struct ipv4_interface *tif4;
+		bool has_ipv4_addr = false;
 
 		if (ifs->lo || ifs->num_ipaddrs == 0)
+			continue;
+
+		for (j = 0; j < ifs->num_ipaddrs; j++) {
+			if (ifs->ipaddrs[j].family == AF_INET) {
+				has_ipv4_addr = true;
+				break;
+			}
+		}
+
+		if (!has_ipv4_addr)
 			continue;
 
 		ptr += offset;
@@ -1686,9 +1697,19 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	list_for_each_entry(ifs, &self->iflist, list) {
 		struct ipv6_interface *tif6;
-
+		bool has_ipv6_addr = false;
 
 		if (ifs->lo || ifs->num_ipaddrs == 0)
+			continue;
+
+		for (j = 0; j < ifs->num_ipaddrs; j++) {
+			if (ifs->ipaddrs[j].family == AF_INET6) {
+				has_ipv6_addr = true;
+				break;
+			}
+		}
+
+		if (!has_ipv6_addr)
 			continue;
 
 		ptr += offset;
