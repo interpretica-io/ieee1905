@@ -1236,31 +1236,41 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	mid = cmdu_get_mid(rxf);
 	src = cmdu_get_origin(rxf);
 
-	/* update with origin's aladdr if available */
+	rxf->flags = priv->cfg.extensions ? 1 : 0;
+
+	if (type < CMDU_TYPE_1905_END) {
+		if (rxf->flags == 0 && is_cmdu_type_response(type)) {
+			/* discard responses with no matching request awaiting */
+			ret = cmdu_ackq_dequeue(&priv->txack_q, type, mid, src, &cookie);
+			if (ret) {
+				dbg("%s: drop unexpected CMDU (mid = %d)\n",
+				    __func__, mid);
+				goto out;
+			}
+		}
+
+		if (i1905ftable[type]) {
+			ret = i1905ftable[type](rxf->dev_ifname, rxf->origin, rxf, priv, cookie);
+			if (ret)
+				goto out;
+		}
+	}
+
+	/* Allow extensions to process the cmdu */
 	if (rxf->dev_ifname[0] != '\0') {
 		struct i1905_neighbor_interface *link = NULL;
 		struct i1905_interface *iface = NULL;
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
-			/* assume src-macaddr of received cmdu same as
-			 * sender's aladdr.
-			 */
-			memcpy(rxf->aladdr, src, 6);
-
-			/* override with real aladdr of the sender if a
-			 * valid link is found with this sender.
-			 */
-			link = i1905_link_neighbor_lookup(iface, src);
-			if (link)
+			link = i1905_link_neighbor_interface_lookup(iface, src);
+			if (link && !hwaddr_is_zero(link->aladdr))
 				memcpy(rxf->aladdr, link->aladdr, 6);
 		}
 	}
 
-
 	dbg("%s: rx-ifname = %s, src = " MACFMT ", aladdr = " MACFMT " type = %s (mid = %hu)\n",
 	    __func__, rxf->dev_ifname, MAC2STR(src), MAC2STR(rxf->aladdr), cmdu_type2str(type), mid);
-
 
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);
 	switch (res) {
@@ -1269,28 +1279,9 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	case CMDU_OK:
 	case CMDU_DONE:
 	case CMDU_DROP:
-		rxf->flags = 1;
 	default:
 		break;
 	}
-
-	if (type >= CMDU_TYPE_1905_END) {
-		dbg("%s: Unknown cmdu!\n", __func__);
-		return -1;
-	}
-
-	if (rxf->flags == 0 && is_cmdu_type_response(type)) {
-		/* discard responses with no matching request awaiting */
-		ret = cmdu_ackq_dequeue(&priv->txack_q, type, mid, src, &cookie);
-		if (ret) {
-			dbg("%s: drop unexpected CMDU (mid = %d)\n",
-			    __func__, mid);
-			goto out;
-		}
-	}
-
-	if (i1905ftable[type])
-		ret = i1905ftable[type](rxf->dev_ifname, rxf->origin, rxf, priv, cookie);
 
 out:
 	if (cookie)

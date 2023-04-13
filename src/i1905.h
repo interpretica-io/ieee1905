@@ -278,6 +278,9 @@ struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *
 struct i1905_neighbor_interface *i1905_link_neighbor_lookup(struct i1905_interface *iface,
 						      uint8_t *macaddr);
 
+struct i1905_neighbor_interface *i1905_link_neighbor_interface_lookup(struct i1905_interface *iface,
+								      uint8_t *ifpeer_macaddr);
+
 void i1905_free_interface_links(struct i1905_interface *iface);
 
 void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr);
