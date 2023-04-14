@@ -1187,8 +1187,10 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 					ret = i1905_cmdu_tx(iface->priv, vid, dst,
 							    src, type, &mid,
 							    data, data_len, true);
-					sent = true;
-					break;
+					if (!ret) {
+						sent = true;
+						break;
+					}
 				}
 			}
 
