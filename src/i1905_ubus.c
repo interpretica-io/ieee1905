@@ -1170,7 +1170,6 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	} else {
 		struct i1905_neighbor_interface *nif;
 		struct neigh_entry *ent = NULL;
-		bool sent = false;
 
 		ret = -1;
 
@@ -1181,38 +1180,34 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 			goto done;
 		}
 
+		/* first check neigh cache */
+		ent = neigh_lookup(&p->neigh_q, dst);
+		if (ent && ent->state == NEIGH_STATE_REACHABLE) {
+			char *ifname = ent->ifname;
+
+			if (if_isbridge(ifname))
+				ifname = i1905_brport_to_ifname(p, ent->brport);
+
+			if (ifname) {
+				iface = i1905_ifname_to_interface(p, ifname);
+				ret = i1905_cmdu_tx(iface->priv, vid, dst,
+						    src, type, &mid,
+						    data, data_len, true);
+				goto done;
+			}
+		}
+
+		/* check available link(s) to dst */
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {
 			list_for_each_entry(nif, &iface->nbriflist, list) {
 				if (hwaddr_equal(nif->aladdr, dst)) {
 					ret = i1905_cmdu_tx(iface->priv, vid, dst,
 							    src, type, &mid,
 							    data, data_len, true);
-					if (!ret) {
-						sent = true;
-						break;
-					}
-				}
-			}
+					if (!ret)
+						goto done;
 
-			if (sent)
-				break;
-		}
-
-		/* last resort neigh cache */
-		if (!sent) {
-			ent = neigh_lookup(&p->neigh_q, dst);
-			if (ent) {
-				char *ifname = ent->ifname;
-
-				if (if_isbridge(ifname))
-					ifname = i1905_brport_to_ifname(p, ent->brport);
-
-				if (ifname) {
-					iface = i1905_ifname_to_interface(p, ifname);
-					ret = i1905_cmdu_tx(iface->priv, vid, dst,
-							    src, type, &mid,
-							    data, data_len, true);
-					sent = true;
+					warn("%s: cmdu tx failed\n", __func__);
 				}
 			}
 		}
