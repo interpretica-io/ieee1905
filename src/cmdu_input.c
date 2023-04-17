@@ -191,6 +191,10 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	if (ret)
 		fprintf(stderr, "Error sending relaying TOPOLOGY_CHANGE\n");
 
+	//TODO: processed by extensions; use meaningful flag
+	if (rxf->flags == 1)
+		return 0;
+
 	/* query what changed */
 	ret = i1905_send_topology_query(iface, aladdr_origin);
 
