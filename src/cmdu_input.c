@@ -81,9 +81,9 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
 
-	if (hwaddr_is_zero(macaddr_origin) || hwaddr_is_zero(aladdr_origin)) {
-		dbg("%s: Invalid topology discovery: tlv-aladdr = " MACFMT ", tlv-macaddr = " MACFMT "\n",
-		    __func__, MAC2STR(aladdr_origin), MAC2STR(macaddr_origin));
+	if (hwaddr_is_zero(aladdr_origin)) {
+		dbg("%s: Invalid topology discovery: tlv-aladdr = " MACFMT "\n",
+		    __func__, MAC2STR(aladdr_origin));
 		/* return -1; */	/* why? see reason below */
 	}
 
@@ -95,6 +95,11 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	if (hwaddr_is_zero(macaddr_origin) && !strncmp(ifname, "lo", 2))
 		memcpy(macaddr_origin, aladdr_origin, 6);
 
+	if (hwaddr_is_zero(macaddr_origin)) {
+		dbg("%s: Invalid topology discovery: tlv-macaddr = " MACFMT "\n",
+			    __func__, MAC2STR(macaddr_origin));
+		return -1;
+	}
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -1267,7 +1272,7 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
-			link = i1905_link_neighbor_interface_lookup(iface, src);
+			link = i1905_link_lookup(iface, src, src);
 			if (link && !hwaddr_is_zero(link->aladdr))
 				memcpy(rxf->aladdr, link->aladdr, 6);
 		}
@@ -1309,7 +1314,7 @@ int i1905_process_lldp(struct i1905_private *priv, struct cmdu_buff *rxf)
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
-			link = i1905_link_neighbor_lookup(iface, src);
+			link = i1905_link_lookup(iface, src, src);
 			if (link)
 				link->has_bridge = false;
 		}

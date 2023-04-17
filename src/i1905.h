@@ -274,12 +274,8 @@ struct i1905_interface *i1905_lookup_interface(struct i1905_private *p,
 struct i1905_interface *i1905_dm_neighbor_interface_lookup(struct i1905_device *rdev,
 							   uint8_t *ifmacaddr);
 
-
-struct i1905_neighbor_interface *i1905_link_neighbor_lookup(struct i1905_interface *iface,
-						      uint8_t *macaddr);
-
-struct i1905_neighbor_interface *i1905_link_neighbor_interface_lookup(struct i1905_interface *iface,
-								      uint8_t *ifpeer_macaddr);
+struct i1905_neighbor_interface *i1905_link_lookup(struct i1905_interface *iface,
+						   uint8_t *macaddr, uint8_t *aladdr);
 
 void i1905_free_interface_links(struct i1905_interface *iface);
 

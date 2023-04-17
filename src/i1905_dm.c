@@ -219,33 +219,16 @@ struct i1905_ipv6 *i1905_dm_ipv6_create(void)
 	return ip;
 }
 
-struct i1905_neighbor_interface *i1905_link_neighbor_interface_lookup(struct i1905_interface *iface,
-								      uint8_t *ifpeer_macaddr)
+struct i1905_neighbor_interface *i1905_link_lookup(struct i1905_interface *iface,
+						   uint8_t *macaddr, uint8_t *aladdr)
 {
 	struct i1905_neighbor_interface *ifpeer = NULL;
 
 	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
-		if (hwaddr_equal(ifpeer->macaddr, ifpeer_macaddr)) {
-			ifpeer->tsp = time(NULL);
-			timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
-			return ifpeer;
-		}
-	}
+		prlink("Lookup link", iface->aladdr, iface->macaddr, ifpeer->macaddr, ifpeer->aladdr);
 
-	return NULL;
-}
-
-struct i1905_neighbor_interface *i1905_link_neighbor_lookup(struct i1905_interface *iface,
-							    uint8_t *macaddr)
-{
-	struct i1905_neighbor_interface *ifpeer = NULL;
-
-	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
-		prlink("Lookup link", ifpeer->aladdr, ifpeer->macaddr, iface->macaddr, iface->aladdr);
-
-		if (hwaddr_equal(ifpeer->macaddr, macaddr) ||
-		    hwaddr_equal(ifpeer->aladdr, macaddr)) {
-
+		if (hwaddr_equal(ifpeer->aladdr, aladdr) ||
+		    hwaddr_equal(ifpeer->macaddr, macaddr)) {
 			ifpeer->tsp = time(NULL);
 			timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 			return ifpeer;
@@ -1300,6 +1283,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 				 uint8_t *macaddr, uint16_t cmdu_type)
 {
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_neighbor_interface *if_peer;
 	struct i1905_interface *rif = NULL;
 	struct i1905_device *rdev = NULL;
 	bool newlink = false;
@@ -1307,6 +1291,9 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	bool newnbr = false;
 
 
+
+	if (!macaddr || hwaddr_is_zero(macaddr))
+		return -1;
 
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
@@ -1326,7 +1313,86 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	}
 
 	rdev->tsp = time(NULL);
-	if (cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY) {
+
+	if (hwaddr_equal(aladdr, macaddr)) {
+		/* check if _any_ link to this nbr exists or not */
+		if_peer = i1905_link_lookup(iface, macaddr, aladdr);
+		if (!if_peer) {
+			if_peer = i1905_link_create(iface);
+			if (if_peer) {
+				newlink = true;
+				memcpy(if_peer->macaddr, macaddr, 6);
+				memcpy(if_peer->aladdr, aladdr, 6);
+				list_add_tail(&if_peer->list, &iface->nbriflist);
+				iface->num_links++;
+				prlink("Created link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+			}
+		}
+	} else {
+		rif = i1905_dm_neighbor_interface_lookup(rdev, macaddr);
+		if (rif) {
+			if_peer = i1905_link_lookup(iface, macaddr, aladdr);
+			if (if_peer) {
+				if (hwaddr_equal(if_peer->macaddr, aladdr)) {
+					/* replace link's macaddr with true srcmac */
+					memcpy(if_peer->macaddr, macaddr, 6);
+					if_peer->tsp = time(NULL);
+					timer_set(&if_peer->staletimer, I1905_IFLINK_AGEOUT);
+					prlink("Updated link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+				}
+			} else {
+				if_peer = i1905_link_create(iface);
+				if (if_peer) {
+					newlink = true;
+					memcpy(if_peer->macaddr, macaddr, 6);
+					memcpy(if_peer->aladdr, aladdr, 6);
+					list_add_tail(&if_peer->list, &iface->nbriflist);
+					iface->num_links++;
+					prlink("Created link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+				}
+			}
+		} else {
+			/* add this nbr interface */
+			rif = i1905_dm_neighbor_interface_create();
+			if (!rif) {
+				fprintf(stderr, "%s: failed to create nbr-iface\n", __func__);
+				return -1;
+			}
+
+			memcpy(rif->macaddr, macaddr, 6);
+			memcpy(rif->aladdr, aladdr, 6);
+			rif->device = rdev;
+			rif->priv = NULL;
+			list_add_tail(&rif->list, &rdev->iflist);
+			rdev->num_interface++;
+
+			/* create link towards it if not present */
+			if_peer = i1905_link_lookup(iface, macaddr, aladdr);
+			if (if_peer) {
+				if (hwaddr_equal(if_peer->macaddr, aladdr)) {
+					/* replace link's macaddr with true srcmac */
+					memcpy(if_peer->macaddr, macaddr, 6);
+					if_peer->tsp = time(NULL);
+					timer_set(&if_peer->staletimer, I1905_IFLINK_AGEOUT);
+					prlink("Updated link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+				}
+			} else {
+				if_peer = i1905_link_create(iface);
+				if (if_peer) {
+					newlink = true;
+					memcpy(if_peer->macaddr, macaddr, 6);
+					memcpy(if_peer->aladdr, aladdr, 6);
+					list_add_tail(&if_peer->list, &iface->nbriflist);
+					iface->num_links++;
+					prlink("Created link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+				}
+			}
+		}
+	}
+
+	if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY) {
+		if_peer->direct = true;
+
 		if (!rdev->is_immediate_neighbor)
 			newnbr = true;
 
@@ -1349,103 +1415,16 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 						iface->macaddr);
 	}
 
-	/* record macaddr of origin interface if not already done */
-	if (macaddr && !hwaddr_is_zero(macaddr) /* && !hwaddr_equal(aladdr, macaddr) */) {
-		struct i1905_neighbor_interface *if_peer;
+	if (newlink) {
+		struct i1905_interface_private *ifpriv = iface->priv;
+		struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
 
-		list_for_each_entry(rif, &rdev->iflist, list) {
-			if (hwaddr_equal(rif->macaddr, macaddr)) {
-				dbg("%s: update iflink\n", __func__);
-
-				/* add this macaddr as if_peer if not already done */
-				if_peer = i1905_link_neighbor_interface_lookup(iface, macaddr);
-				if (!if_peer) {
-					if_peer = i1905_link_create(iface);
-					newlink = true;
-					dbg("%s: %s created link\n", __func__, iface->ifname);
-					if (if_peer) {
-						dbg("***NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
-						    MAC2STR(aladdr), MAC2STR(macaddr));
-
-						memcpy(if_peer->macaddr, macaddr, 6);
-						memcpy(if_peer->aladdr, aladdr, 6);
-						/* other fields like media, genphy and metric
-						 * will be filled when available from topology
-						 * response from this peer.
-						 */
-						list_add_tail(&if_peer->list, &iface->nbriflist);
-						iface->num_links++;
-					}
-				}
-
-				if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
-					if_peer->direct = true;
-
-				if (newlink) {
-					struct i1905_interface_private *ifpriv = iface->priv;
-					struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
-
-					i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
-								iface->aladdr,
-								iface->macaddr,
-								if_peer->aladdr,
-								if_peer->macaddr,
-								if_peer->direct);
-				}
-
-				return 0;
-			}
-		}
-
-		rif = i1905_dm_neighbor_interface_create();
-		if (!rif) {
-			fprintf(stderr, "%s: failed to create nbr-iface\n", __func__);
-			return -1;
-		}
-
-		memcpy(rif->macaddr, macaddr, 6);
-		memcpy(rif->aladdr, aladdr, 6);
-		rif->device = rdev;
-		rif->priv = NULL;
-
-		list_add_tail(&rif->list, &rdev->iflist);
-		rdev->num_interface++;
-
-		/* add this macaddr as if_peer if not already done */
-		if_peer = i1905_link_neighbor_interface_lookup(iface, macaddr);
-		if (!if_peer) {
-			if_peer = i1905_link_create(iface);
-			newlink = true;
-			dbg("%s: %s created link\n", __func__, iface->ifname);
-			if (if_peer) {
-				dbg("+++ NBR aladdr = " MACFMT " if-macaddr = " MACFMT "\n",
-				    MAC2STR(aladdr), MAC2STR(macaddr));
-
-				memcpy(if_peer->macaddr, macaddr, 6);
-				memcpy(if_peer->aladdr, aladdr, 6);
-				/* other fields like media, genphy and metric
-				 * will be filled when available from topology
-				 * response from this peer.
-				 */
-				list_add_tail(&if_peer->list, &iface->nbriflist);
-				iface->num_links++;
-			}
-		}
-
-		if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY)
-			if_peer->direct = true;
-
-		if (newlink) {
-			struct i1905_interface_private *ifpriv = iface->priv;
-			struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
-
-			i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
-						iface->aladdr,
-						iface->macaddr,
-						if_peer->aladdr,
-						if_peer->macaddr,
-						if_peer->direct);
-		}
+		i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
+					iface->aladdr,
+					iface->macaddr,
+					if_peer->aladdr,
+					if_peer->macaddr,
+					if_peer->direct);
 	}
 
 	return 0;
