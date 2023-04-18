@@ -193,6 +193,50 @@ struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface
 	return ifpeer;
 }
 
+static void i1905_remote_link_ageout_cb(atimer_t *t)
+{
+	struct i1905_neighbor_interface *rlink =
+		container_of(t, struct i1905_neighbor_interface, staletimer);
+
+	warn("NOP: Remote link " MACFMT " ageout\n", MAC2STR(rlink->macaddr));
+}
+
+struct i1905_neighbor_interface *i1905_remote_link_create(struct i1905_interface *rif)
+{
+	struct i1905_neighbor_interface *link;
+
+	link = calloc(1, sizeof(*link));
+	if (!link) {
+		dbg("-ENOMEM\n");
+		return NULL;
+	}
+
+	link->iface = rif;
+	link->tsp = time(NULL);
+	timer_init(&link->staletimer, i1905_remote_link_ageout_cb);
+	link->media = I1905_MEDIA_UNKNOWN;
+	link->has_bridge = true;
+
+	return link;
+}
+
+struct i1905_neighbor_interface *i1905_remote_link_lookup(struct i1905_interface *rif,
+							  uint8_t *macaddr, uint8_t *aladdr)
+{
+	struct i1905_neighbor_interface *rlink = NULL;
+
+	list_for_each_entry(rlink, &rif->nbriflist, list) {
+		prlink("Lookup remote link", rif->macaddr, rif->aladdr, rlink->macaddr, rlink->aladdr);
+		if (hwaddr_equal(rlink->macaddr, macaddr) &&
+		    hwaddr_equal(rlink->aladdr, aladdr)) {
+			rlink->tsp = time(NULL);
+			return rlink;
+		}
+	}
+
+	return NULL;
+}
+
 struct i1905_ipv4 *i1905_dm_ipv4_create(void)
 {
 	struct i1905_ipv4 *ip;
@@ -312,37 +356,26 @@ void i1905_invalidate_links(struct i1905_interface *iface)
 	}
 }
 
-void i1905_free_invalid_links(struct i1905_interface *iface)
+void i1905_remote_link_free_invalid(struct i1905_interface *rif)
 {
 	struct i1905_neighbor_interface *link, *tmp;
 
 
-	list_for_each_entry_safe(link, tmp, &iface->nbriflist, list) {
+	list_for_each_entry_safe(link, tmp, &rif->nbriflist, list) {
 		if (!link->invalid)
 			continue;
 
 		if (timer_pending(&link->staletimer))
 			timer_del(&link->staletimer);
 
-		prlink("Free invalid link", link->aladdr, link->macaddr, iface->macaddr, iface->aladdr);
-		if (iface->priv && iface->device) {
-			struct i1905_private *priv = i1905_selfdevice_to_context(iface->device);
-
-			i1905_extmodules_notify(priv, IEEE1905_LINK_REMOVED,
-						iface->aladdr,
-						iface->macaddr,
-						link->aladdr,
-						link->macaddr,
-						0);
-		}
-
+		prlink("Free invalid link", link->aladdr, link->macaddr, rif->macaddr, rif->aladdr);
 		list_del(&link->list);
-		iface->num_links--;
+		rif->num_links--;
 		free(link);
 	}
 }
 
-void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr)
+void i1905_remote_link_free_all_invalid(struct i1905_interface *iface, uint8_t *aladdr)
 {
 	struct i1905_device *dev;
 
@@ -352,7 +385,7 @@ void i1905_free_all_invalid_links(struct i1905_interface *iface, uint8_t *aladdr
 		int i = 0;
 
 		list_for_each_entry(rif, &dev->iflist, list) {
-			i1905_free_invalid_links(rif);
+			i1905_remote_link_free_invalid(rif);
 			dbg("Interface " MACFMT ", num-links = %d\n",
 			    MAC2STR(rif->macaddr), rif->num_links);
 			i += rif->num_links;
@@ -629,25 +662,22 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 		struct i1905_neighbor_interface *nif = NULL;
 
 
-		nif = i1905_link_neighbor_lookup(rif, nbr->nbr[j].aladdr);
+		nif = i1905_remote_link_lookup(rif, nbr->local_macaddr, nbr->nbr[j].aladdr);
 		if (nif) {
 			nif->invalid = false;
-			prlink("Valid link", nbr->nbr[j].aladdr, nif->macaddr, rif->macaddr, rif->aladdr);
+			prlink("Valid link", rif->aladdr, nbr->local_macaddr, nif->macaddr, nif->aladdr);
 		} else {
-			nif = i1905_link_create(rif);
+			nif = i1905_remote_link_create(rif);
 			if (!nif) {
 				fprintf(stderr, "-ENOMEM\n");
 				return -1;
 			}
 			memcpy(nif->aladdr, nbr->nbr[j].aladdr, 6);
-
+			memcpy(nif->macaddr, rif->macaddr, 6);
 			list_add_tail(&nif->list, &rif->nbriflist);
 			rif->num_links++;
 		}
 
-		/* 'nif->macaddr' is unknown here. It will be populated from
-		 * link-metric response.
-		 */
 		nif->has_bridge = nbr->nbr[j].has_bridge;
 
 		/* create neighbor-neighbor device if not known */
@@ -946,8 +976,10 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		rdev->num_interface++;
 	}
 
+#if 0	// invalidate links only from topology resonse
 	/* invalidate current links through 'rif' before updating below */
 	i1905_invalidate_links(rif);
+#endif
 
 	while (remlen >= remlen_min) {
 		struct i1905_neighbor_interface *nif;
@@ -957,11 +989,11 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			txlinfo = (struct tx_link_info *)&txl->link[j];
 
 
-			nif = i1905_link_neighbor_lookup(rif, txl->neighbor_aladdr);
+			nif = i1905_remote_link_lookup(rif, txlinfo->neighbor_macaddr, txl->neighbor_aladdr);
 			if (nif) {
 				nif->invalid = false;
 			} else {
-				nif = i1905_link_create(rif);
+				nif = i1905_remote_link_create(rif);
 				if (!nif) {
 					fprintf(stderr, "-ENOMEM\n");
 					return -1;
@@ -985,11 +1017,11 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			rxlinfo = (struct rx_link_info *)&rxl->link[j];
 
 
-			nif = i1905_link_neighbor_lookup(rif, rxl->neighbor_aladdr);
+			nif = i1905_remote_link_lookup(rif, rxlinfo->neighbor_macaddr, rxl->neighbor_aladdr);
 			if (nif) {
 				nif->invalid = false;
 			} else {
-				nif = i1905_link_create(rif);
+				nif = i1905_remote_link_create(rif);
 				if (!nif) {
 					fprintf(stderr, "-ENOMEM\n");
 					return -1;

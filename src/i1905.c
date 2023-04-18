@@ -464,33 +464,8 @@ static void i1905_free_interface(struct i1905_private *priv,
 	list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
 
 	//i1905_free_interface_neighbors
-	//i1905_free_interface_links
 	//i1905_free_interface_vendors
-
-
-#if 1	//Testing
-	struct i1905_neighbor_interface *ifpeer = NULL;
-	struct i1905_device *rdev, *tmp;
-
-	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
-		list_for_each_entry_safe(rdev, tmp, &priv->dm.self.topology.devlist, list) {
-			if (!hwaddr_equal(ifpeer->aladdr, rdev->aladdr))
-				continue;
-
-			if (timer_pending(&rdev->agetimer))
-				timer_del(&rdev->agetimer);
-
-			if (timer_pending(&rdev->immediate_nbr_agetimer))
-				timer_del(&rdev->immediate_nbr_agetimer);
-
-			list_del(&rdev->list);
-			i1905_dm_neighbor_free(rdev);
-		}
-	}
-#endif
-
 	i1905_free_interface_links(iface);
-
 	free(iface);
 }
 
