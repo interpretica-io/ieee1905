@@ -73,11 +73,6 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	if (!tv[0][0] || !tv[1][0]) {
-		err("Error! missing TLV(s) in topology discovery\n");
-		return -1;
-	}
-
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
 
@@ -158,10 +153,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	if (tv[0][0])
-		memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
-
-
+	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
 		fprintf(stderr,
 			"%s: Discard topo notification from aladdr = 0!\n",
@@ -254,11 +246,6 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 6);
 	if (ret)
 		return -1;
-
-	if (!tv[0][0]) {
-		dbg("%s: Discard topology response - missing TLV DEVICE_INFORMATION_TYPE\n", __func__);
-		return -1;
-	}
 
 	devinfo = (struct tlv_device_info *)tv[0][0]->data;
 	if (hwaddr_is_zero(devinfo->aladdr)) {
@@ -376,14 +363,7 @@ int i1905_handle_link_metric_query(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	if (!tv[0][0]) {
-		fprintf(stderr, "%s: Invalid LINK METRIC QUERY!\n", __func__);
-		return -1;
-	}
-
-
 	lq = (struct tlv_linkmetric_query *)tv[0][0]->data;
-
 	if (lq->query_type > LINKMETRIC_QUERY_TYPE_BOTH)
 		return -1;
 
@@ -505,10 +485,6 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
-		return -1;
-
-
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
 		dbg("%s: Discard ap-autoconfig search from aladdr = 00:00..\n", __func__);
@@ -585,8 +561,6 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
-
-
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
@@ -604,16 +578,12 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	if (!tv[0][0] || !tv[1][0])
-		return -1;
-
 	freq = (struct tlv_supported_band *)tv[1][0]->data;
 	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		dbg("%s: Discard ap-autoconfig response for invalid WiFi band\n",
 		    __func__);
 		return -1;
 	}
-
 
 	if (tv[0][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
 		dbg("%s: Discard ap-autoconfig response for role != registrar\n",
@@ -718,9 +688,6 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 3);
 	if (ret)
-		return -1;
-
-	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
 		return -1;
 
 	//TODO: ignore this renew if not from the already established registrar
@@ -905,14 +872,10 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	if (!tv[0][0])
-		return -1;
-
 	msg = tv[0][0]->data;
 	msglen = tlv_length(tv[0][0]);
 
 	mid = cmdu_get_mid(rxf);
-
 	bufprintf(msg, msglen, "Received M1 Buffer");
 
 	wsc_msgtype = wsc_get_message_type(msg, msglen);
@@ -964,10 +927,6 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 2);
 	if (ret)
 		return -1;
-
-	if (!tv[0][0] || !tv[1][0])
-		return -1;
-
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
@@ -1051,10 +1010,6 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	if (!tv[0][0] || !tv[1][0])
-		return -1;
-
-
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
 		fprintf(stderr,
@@ -1113,10 +1068,6 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 6);
 	if (ret)
 		return -1;
-
-	if (!tv[0][0] || !tv[1][0] || !tv[2][0])
-		return -1;
-
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
