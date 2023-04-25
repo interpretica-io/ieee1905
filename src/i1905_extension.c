@@ -399,6 +399,84 @@ int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t *sz)
 	return 0;
 }
 
+int ieee1905_get_links(void *ieee1905, void *buf, size_t *sz)
+{
+	struct i1905_selfdevice *self;
+	struct i1905_ifneighbor *ent;
+	struct i1905_interface *lif;
+	struct i1905_context *i1905;
+	struct i1905_private *p;
+	int pos = 0;
+	int rsz = 0;
+
+
+	if (!ieee1905) {
+		errno = -EINVAL;
+		return -1;
+	}
+
+	i1905 = (struct i1905_context *)ieee1905;
+	if (!i1905->context) {
+		errno = -EINVAL;
+		return -1;
+	}
+
+	p = i1905->context;
+	self = &p->dm.self;
+
+	list_for_each_entry(lif, &self->iflist, list) {
+		if (list_empty(&lif->nbriflist))
+			continue;
+
+		if (lif->lo || hwaddr_is_zero(lif->macaddr))
+			continue;
+
+		rsz += sizeof(struct i1905_ifneighbor) +
+			lif->num_links * sizeof(struct i1905_ifneighbor_link);
+	}
+
+	if (*sz < rsz) {
+		*sz = rsz;
+		errno = -E2BIG;
+		return -1;
+	}
+
+	memset(buf, 0, *sz);
+	*sz = 0;
+	pos = 0;
+
+	list_for_each_entry(lif, &self->iflist, list) {
+		struct i1905_neighbor_interface *link = NULL;
+		int i = 0;
+
+		if (list_empty(&lif->nbriflist))
+			continue;
+
+		if (lif->lo || hwaddr_is_zero(lif->macaddr))
+			continue;
+
+		ent = (struct i1905_ifneighbor *)((uint8_t *)buf + pos);
+		memcpy(ent->if_macaddr, lif->macaddr, 6);
+		pos += 6;
+		list_for_each_entry(link, &lif->nbriflist, list) {
+			struct i1905_ifneighbor_link *el = &ent->link[i];
+
+			memcpy(el->macaddr, link->macaddr, 6);
+			memcpy(el->aladdr, link->aladdr, 6);
+			el->direct = link->direct;
+			el->media = link->media;
+			pos += sizeof(*el);
+			i++;
+		}
+
+		ent->num_links = i;
+		pos += sizeof(ent->num_links);
+	}
+
+	*sz = pos;
+	return 0;
+}
+
 int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 		       uint16_t type, uint16_t *mid, uint8_t *data, int len)
 {

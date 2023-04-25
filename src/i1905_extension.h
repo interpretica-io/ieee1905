@@ -77,8 +77,35 @@ struct i1905_non1905_ifneighbor {
 	uint8_t non1905_macaddr[];	/* packed array of 6-byte macaddresses */
 } __attribute__ ((packed));
 
-
+/** Get all non-1905 neighbors of this device.
+ *
+ * @param[in] ieee1905 1905-context received by extension during registration.
+ * @param[out] buf output buffer returning packed array of 'struct i1905_non1905_ifneighbor'.
+ * @param[out] sz size of output buffer.
+ * @return 0 on success, -1 on error.
+ */
 int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t *sz);
+
+/* struct i1905_ifneighbor represents connection between local and a remote 1905 device */
+struct i1905_ifneighbor {
+	uint8_t if_macaddr[6];		/* interface macaddress */
+	uint32_t num_links;
+	struct i1905_ifneighbor_link {
+		uint8_t macaddr[6];	/* interface macaddress of remote 1905 device */
+		uint8_t aladdr[6];	/* AL-address of remote 1905 device */
+		bool direct;		/* true when remote 1905 device is one hop away */
+		uint32_t media;		/* one of 'enum i1905_mediatype' */
+	} __attribute__ ((packed)) link[];
+} __attribute__ ((packed));
+
+/** Get links to all reachable 1905 devices in the network.
+ *
+ * @param[in] ieee1905 1905-context received by extension during registration
+ * @param[out] buf output buffer returning the links as array of 'struct i1905_ifneighbor'.
+ * @param[out] sz size of output buffer.
+ * @return 0 on success, -1 on error.
+ */
+int ieee1905_get_links(void *ieee1905, void *buf, size_t *sz);
 
 int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src, uint16_t type,
 		       uint16_t *mid, uint8_t *data, int len);
