@@ -1190,10 +1190,12 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 
 			if (ifname) {
 				iface = i1905_ifname_to_interface(p, ifname);
-				ret = i1905_cmdu_tx(iface->priv, vid, dst,
-						    src, type, &mid,
-						    data, data_len, true);
-				goto done;
+				if (iface) {
+					ret = i1905_cmdu_tx(iface->priv, vid, dst,
+							    src, type, &mid,
+							    data, data_len, true);
+					goto done;
+				}
 			}
 		}
 
