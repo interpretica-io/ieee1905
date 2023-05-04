@@ -1,6 +1,7 @@
 include:
   - project: 'iopsys/gitlab-ci-pipeline'
     file: '/static-code-analysis.yml'
+    ref: '0.27'
 
 stages:
     - static_code_analysis
@@ -11,6 +12,7 @@ variables:
   DEBUG: 'TRUE'
   SOURCE_FOLDER: "."
   RUN_CPPCHECK: "cppcheck --enable=all --error-exitcode=1 --suppress=unusedFunction --suppress=unreadVariable --suppress=variableScope --suppress=syntaxError ."
+  CPPCHECK_OPTIONS: "--enable=all --error-exitcode=1 --suppress=unusedFunction --suppress=unreadVariable --suppress=variableScope --suppress=syntaxError ."
   RUN_CPD: "/home/user/pmd-bin-6.19.0/bin/run.sh cpd --minimum-tokens 200 --language c --exclude ./test/cmocka --exclude ./src/tests --exclude ./src/extensions --files"
   COMMON_IMAGE: iopsys/code-analysis:0.25
 
@@ -29,18 +31,3 @@ run_compile_test:
             - timestamp.log
             - coverage.tar.gz
 
-    #run_functional_test:
-    #stage: functional_test
-    #image: dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis
-    #allow_failure: false
-    #script:
-    #    - "./gitlab-ci/install-dependencies.sh"
-    #    - "./gitlab-ci/setup.sh"
-    #    - "./gitlab-ci/functional-test.sh"
-    #
-    #artifacts:
-    #    when: always
-    #    paths:
-    #        - functional-test-coverage.xml
-    #        - timestamp.log
-    #        - coverage.tar.gz
