@@ -132,7 +132,7 @@ DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH) = {
 		.len = 1, /* tlv_map_profile */
 	},
 	[6] = { .type = MAP_TLV_DPP_CHIRP_VALUE,
-		.present = TLV_PRESENT_ONE,
+		.present = TLV_PRESENT_OPTIONAL_ONE,
 	},
 };
 
