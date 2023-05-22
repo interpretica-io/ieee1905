@@ -564,6 +564,66 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 	return ret;
 }
 
+int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
+{
+	struct i1905_local_interface *ent;
+	struct i1905_selfdevice *self;
+	struct i1905_context *i1905;
+	struct i1905_interface *lif;
+	struct i1905_private *p;
+	int rsz = 0;
+	int i = 0;
+
+
+	if (!ieee1905) {
+		errno = -EINVAL;
+		return -1;
+	}
+
+	i1905 = (struct i1905_context *)ieee1905;
+	if (!i1905->context) {
+		errno = -EINVAL;
+		return -1;
+	}
+
+	p = i1905->context;
+	self = &p->dm.self;
+
+	list_for_each_entry(lif, &self->iflist, list) {
+		if (lif->lo || hwaddr_is_zero(lif->macaddr))
+			continue;
+
+		rsz += sizeof(struct i1905_local_interface);
+	}
+
+	if (*sz < rsz) {
+		*sz = rsz;
+		errno = -E2BIG;
+		return -1;
+	}
+
+	memset(buf, 0, *sz);
+	list_for_each_entry(lif, &self->iflist, list) {
+		if (lif->lo || hwaddr_is_zero(lif->macaddr))
+			continue;
+
+		ent = (struct i1905_local_interface *)buf + i;
+		memcpy(ent->if_macaddr, lif->macaddr, 6);
+		ent->mediatype = lif->media;
+		if (lif->mediainfo) {
+			if (IS_MEDIA_WIFI(ent->mediatype))
+				memcpy(ent->mediainfo, lif->mediainfo, sizeof(struct ieee80211_info));
+			else if (IS_MEDIA_1901(ent->mediatype))
+				memcpy(ent->mediainfo, lif->mediainfo, sizeof(struct ieee1901_info));
+		}
+
+		i++;
+	}
+
+	*sz = rsz;
+	return 0;
+}
+
 int ieee1905_get_alid(void *ieee1905, uint8_t *aladdr)
 {
 	struct i1905_context *i1905;
@@ -581,3 +641,135 @@ int ieee1905_get_alid(void *ieee1905, uint8_t *aladdr)
 
 	return 0;
 }
+
+#if 0
+int ieee1905_get_neighbor_info(void *ieee1905, uint8_t *aladdr, void *buf, size_t *sz)
+{
+	struct i1905_neighbor_device *dev;
+	struct i1905_device *rdev = NULL;
+	struct i1905_selfdevice *self;
+	struct i1905_context *i1905;
+	struct i1905_private *p;
+	struct i1905_ipv4 *ip4;
+	struct i1905_ipv6 *ip6;
+	int found = 0;
+	int pos = 0;
+	int ret = 0;
+	size_t rsz;
+	int i = 0;
+
+
+	if (!ieee1905 || !aladdr || !buf)
+		return -1;
+
+	i1905 = (struct i1905_context *)ieee1905;
+	if (!i1905->context)
+		return -1;
+
+	p = i1905->context;
+	self = &p->dm.self;
+
+	list_for_each_entry(rdev, &self->topology.devlist, list) {
+		if (hwaddr_equal(rdev->aladdr, aladdr)) {
+			found = 1;
+			break;
+		}
+	}
+
+	if (!found) {
+		errno = -EINVAL;
+		return -1;
+	}
+
+	rsz = sizeof(struct i1905_neighbor_device) +
+		rdev->num_ipv4 * sizeof(struct ipv4_entry) +
+		rdev->num_ipv6 * sizeof(struct ipv6_entry) +
+		rdev->num_interface * sizeof(struct i1905_local_interface);
+
+	if (*sz < rsz) {
+		*sz = rsz;
+		errno = -E2BIG;
+		return -1;
+	}
+
+	memset(buf, 0, *sz);
+	dev = (struct i1905_neighbor_device *)buf;
+
+	memcpy(dev->aladdr, aladdr, 6);
+	dev->version = rdev->version;
+	memcpy(dev->name, rdev->name, 64);
+	memcpy(dev->manufacturer, rdev->manufacturer, 64);
+	memcpy(dev->model, rdev->model, 64);
+	if (strlen(rdev->url) < sizeof(dev->url))
+		memcpy(dev->url, rdev->url, strlen(rdev->url));
+	else
+		memcpy(dev->url, rdev->url, sizeof(dev->url) - 1);
+
+	dev->num_interface = rdev->num_interface;
+	dev->num_ipv4 = rdev->num_ipv4;
+	dev->num_ipv6 = rdev->num_ipv6;
+	pos = offsetof(dev->data);
+
+	list_for_each_entry(ip4, &rdev->ipv4list, list) {
+		struct ipv4_entry *ipv4 = (struct ipv4_entry *)&dev->data[pos];
+
+		memcpy(ipv4->macaddr, ip4->macaddr, 6);
+		memcpy(ipv4->addr, &ipv4->addr, sizeof(struct in_addr));
+		ipv4->type = ipv4->type;
+		memcpy(ipv4->dhcpserver, &ipv4->dhcpserver, sizeof(struct in_addr));
+		if (++i >= rdev->num_ipv4)
+			break;
+
+		pos += sizeof(struct ipv4_entry);
+	}
+
+	i = 0;
+	list_for_each_entry(ip6, &rdev->ipv6list, list) {
+		struct ipv6_entry *ipv6 = (struct ipv6_entry *)&dev->data[pos];
+
+		memcpy(ipv6->macaddr, ip6->macaddr, 6);
+		memcpy(ipv6->addr, &ip6->addr, sizeof(struct in6_addr));
+		ipv6->type = ip6->type;
+		memcpy(ipv6->origin, &ip6->origin, sizeof(struct in6_addr));
+		if (++i >= rdev->num_ipv6)
+			break;
+
+		pos += sizeof(struct ipv6_entry);
+	}
+
+	i = 0;
+	list_for_each_entry(rif, &rdev->iflist, list) {
+		struct i1905_local_interface *iface =
+			(struct i1905_local_interface *)&dev->data[pos];
+
+		memcpy(iface->macaddr, rif->macaddr, 6);
+		iface->media = rif->media;
+		iface->power = rif->power;
+
+		if (IS_MEDIA_WIFI(rif->media)) {
+			struct ieee80211_info *winfo;
+
+			winfo = (struct ieee80211_info *)rif->mediainfo;
+			if (winfo) {
+				memcpy(iface->winfo.bssid, winfo->bssid, 6);
+				iface->winfo.role = winfo->role;
+				iface->winfo.ap_bandwidth = winfo->ap_bandwidth;
+				iface->winfo.ap_channel_seg0_idx = winfo->ap_channel_seg0_idx;
+				iface->winfo.ap_channel_seg1_idx = winfo->ap_channel_seg1_idx;
+			}
+		}
+		if (++i > rdev->num_interface)
+			break;
+
+		pos += sizeof(struct i1905_local_interface);
+	}
+
+	fprintf(stderr, "Nbr " MACFMT" data ---\n", MAC2STR(dev->));
+	for (i = 0; i < rsz; i++) {
+		fprintf(stderr, "%02x ", buf[i] & 0xff);
+	}
+	fprintf(stderr, "\n");
+
+
+}
+#endif

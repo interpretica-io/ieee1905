@@ -32,6 +32,7 @@
 #include "i1905_extension.h"
 
 
+
 #define IEEE1905_OBJECT_TOPOLOGY	"ieee1905.topology"
 
 static int topology_init(void **priv, struct i1905_context *ieee1905);
@@ -54,8 +55,9 @@ struct neighbor {
 	struct list_head list;
 	uint8_t macaddr[6];		/* 1905-al address */
 	uint8_t ifmacaddr[6];		/* neighbor's interface */
-	uint8_t local_ifmacaddr[6];	/* interface in this neighbor device */
-	void *node;
+	uint8_t local_ifmacaddr[6];	/* interface in the 'node' device */
+	bool has_bridge;
+	void *node;			/* 'node' to which this is neighbor */
 };
 
 struct non1905_device {
@@ -66,14 +68,23 @@ struct non1905_device {
 	void *node;
 };
 
+struct node_interface {
+	uint8_t macaddr[6];
+	uint16_t mediatype;
+	uint8_t mediainfo[32];
+	struct list_head list;
+};
+
 struct node {
 	struct getter_context *gt;
 	int probed;				/* for selfnode, always = 1 */
 	time_t tsp;
 	uint8_t macaddr[6];
+	int num_ifs;
 	int num_neighbor;
 	int num_non1905_neighbor;
 	struct list_head list;			/* next in probelist */
+	struct list_head iflist;		/* list of 'struct node_interface' */
 	struct list_head nbrlist;		/* list of 'struct neighbor' */
 	struct list_head non1905_nbrlist;	/* list of 'struct non1905_device' */
 };
@@ -97,6 +108,44 @@ struct topology_private {
 	struct ubus_object obj;
 };
 
+static const char *media_type2str(uint16_t m)
+{
+	switch (m) {
+	case 0x0000: return "IEEE_802_3U_FAST_ETHERNET";
+	case 0x0001: return "IEEE_802_3AB_GIGABIT_ETHERNET";
+	case 0x0100: return "IEEE_802_11B_2_4_GHZ";
+	case 0x0101: return "IEEE_802_11G_2_4_GHZ";
+	case 0x0102: return "IEEE_802_11A_5_GHZ";
+	case 0x0103: return "IEEE_802_11N_2_4_GHZ";
+	case 0x0104: return "IEEE_802_11N_5_GHZ";
+	case 0x0105: return "IEEE_802_11AC_5_GHZ";
+	case 0x0106: return "IEEE_802_11AD_60_GHZ";
+	case 0x0107: return "IEEE_802_11AF";
+	case 0x0108: return "IEEE_802_11AX";
+	case 0x0109: return "IEEE_802_11BE";
+	case 0x0200: return "IEEE_1901_WAVELET";
+	case 0x0201: return "IEEE_1901_FFT";
+	case 0x0300: return "IEEE_MOCA_V1_1";
+	default:
+		     return "Unknown";
+	}
+}
+
+static const char *role_type2str(uint8_t r)
+{
+	if (r == IEEE80211_ROLE_AP)
+		return "ap";
+	else if (r == IEEE80211_ROLE_STA)
+		return "sta";
+	else if (r == IEEE80211_ROLE_P2P_CLIENT)
+		return "p2p_client";
+	else if (r == IEEE80211_ROLE_P2P_GO)
+		return "p2p_go";
+	else if (r == IEEE80211_ROLE_AD_PCP)
+		return "pcp";
+
+	return "Unknown";
+}
 
 #define print_list(l,h,type)					\
 do {								\
@@ -246,6 +295,19 @@ struct node *topology_lookup_node(uint8_t *macaddr, struct list_head *list)
 	return NULL;
 }
 
+struct node_interface *topology_lookup_interface(uint8_t *macaddr, struct list_head *list)
+{
+	struct node_interface *i;
+
+	list_for_each_entry(i, list, list) {
+		if (!memcmp(i->macaddr, macaddr, 6)) {
+			return i;
+		}
+	}
+
+	return NULL;
+}
+
 struct node *topology_alloc_node(uint8_t *macaddr)
 {
 	struct node *n;
@@ -258,9 +320,25 @@ struct node *topology_alloc_node(uint8_t *macaddr)
 		return NULL;
 
 	memcpy(n->macaddr, macaddr, 6);
+	INIT_LIST_HEAD(&n->iflist);
 	INIT_LIST_HEAD(&n->nbrlist);
 	INIT_LIST_HEAD(&n->non1905_nbrlist);
 	return n;
+}
+
+void topology_free_interfaces_of_node(struct node *n)
+{
+	struct node_interface *ifs, *tmp;
+
+	if (!n)
+		return;
+
+	list_for_each_entry_safe(ifs, tmp, &n->iflist, list) {
+		list_del(&ifs->list);
+		free(ifs);
+	}
+
+	n->num_ifs = 0;
 }
 
 static void topology_free_neighbor(struct neighbor *n)
@@ -399,7 +477,11 @@ struct topology_private *alloc_topology(void)
 
 int topology_alloc_root_node(struct topology_private *priv, uint8_t *aladdr)
 {
+	size_t sz = 1024;
 	struct node *rn;
+	uint8_t buf[sz];
+	int ret;
+	int i;
 
 	rn = topology_alloc_node(aladdr);
 	if (!rn)
@@ -407,6 +489,33 @@ int topology_alloc_root_node(struct topology_private *priv, uint8_t *aladdr)
 
 	rn->probed = 1;
 	time(&rn->tsp);
+
+	ret = ieee1905_get_local_interfaces(&priv->ieee1905, buf, &sz);
+	if (ret && errno == -E2BIG) {
+		fprintf(stderr, "%s: Failed to get local interface list\n", __func__);
+		goto out;
+	}
+
+	rn->num_ifs = sz / sizeof(struct i1905_local_interface);
+
+	for (i = 0; i < rn->num_ifs; i++) {
+		struct i1905_local_interface *e;
+		struct node_interface *lif;
+
+		lif = calloc(1, sizeof(*lif));
+		if (!lif) {
+			fprintf(stderr, "-ENOMEM: calloc failed\n");
+			continue;
+		}
+
+		e = (struct i1905_local_interface *)buf + i;
+		memcpy(lif->macaddr, e->if_macaddr, 6);
+		lif->mediatype = e->mediatype;
+		memcpy(lif->mediainfo, e->mediainfo, sizeof(e->mediainfo));
+		list_add_tail(&lif->list, &rn->iflist);
+	}
+
+out:
 	list_add_tail(&rn->list, &priv->network->probelist);
 	priv->network->num_nodes++;
 	return 0;
@@ -467,8 +576,27 @@ int topology_probe_nodes(void *arg, const char *ifname)
 	return ret;
 }
 
+#if 0
+int topology_update_nodes_info(void *arg)
+{
+	struct topology_private *p = (struct topology_private *)arg;
+	struct node *n = NULL;
+	int ret = 0;
+	struct list_head *nodelist = &p->network->probelist.next;
+
+	list_for_each_entry(n, nodelist, list) {
+		uint8_t buf[1024];
+		size_t sz = sizeof(buf);
+
+		ret |= ieee1905_get_neighbor_info(p, n->aladdr, buf, &sz);
+	}
+
+	return ret;
+}
+#endif
+
 int topology_add_nbrlist_for_node(struct node *n, uint8_t *n_local_macaddr,
-				  uint8_t *macaddrs, int num)
+				  uint8_t *macaddrs, uint8_t *has_br, int num)
 {
 	int i;
 
@@ -480,6 +608,7 @@ int topology_add_nbrlist_for_node(struct node *n, uint8_t *n_local_macaddr,
 		}
 
 		memcpy(e->local_ifmacaddr, n_local_macaddr, 6);
+		e->has_bridge = has_br[i];
 		e->node = n;
 		timer_set(&e->ageout, 62000);
 		list_add_tail(&e->list, &n->nbrlist);
@@ -551,16 +680,20 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 		[0] = { .type = TLV_TYPE_DEVICE_INFORMATION_TYPE, .present = TLV_PRESENT_ONE },
 		[1] = { .type = TLV_TYPE_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_OPTIONAL_MORE },
 		[2] = { .type = TLV_TYPE_NON_1905_NEIGHBOR_DEVICE_LIST, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[3] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES, .present = TLV_PRESENT_OPTIONAL_MORE },
 	};
 	struct tlv_device_info *devinfo;
 	uint8_t aladdr[6] = {0};
-	struct tlv *tv[3][16];
+	struct tlv *tv[4][16];
 	struct node *e;
+	uint8_t *ptr;
+	int offset;
 	int ret;
+	int i;
 
 
 	/* fprintf(stderr, "%s: rx-ifname = '%s'\n", __func__, cmdu->dev_ifname); */
-	ret = cmdu_parse_tlvs(cmdu, tv, pol, 3);
+	ret = cmdu_parse_tlvs(cmdu, tv, pol, 4);
 	if (ret)
 		return -1;
 
@@ -570,8 +703,8 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 	}
 
 	devinfo = (struct tlv_device_info *)tv[0][0]->data;
-	if (hwaddr_is_zero(devinfo->aladdr))
-		return -1;
+	ptr = (uint8_t *)devinfo;
+	offset = sizeof(struct tlv_device_info);
 
 	if (hwaddr_is_zero(devinfo->aladdr)) {
 		fprintf(stderr, "%s: Discard topology response from aladdr = 00:00..\n", __func__);
@@ -584,8 +717,15 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 	}
 
 	memcpy(aladdr, devinfo->aladdr, 6);
+	if (devinfo->num_interface > 1 && !tv[3][0]) {
+		fprintf(stderr,
+			"%s: Discard topology response missing TLV DEVICE_BRIDGING_CAPABILITIES\n", __func__);
+		return -1;
+	}
+
 	e = topology_lookup_node(aladdr, &priv->network->probelist);
 	if (e) {
+		topology_free_interfaces_of_node(e);
 		topology_free_neighbors_of_node(e);
 		topology_free_non1905_neighbors_of_node(e);
 	} else {
@@ -600,6 +740,30 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 		priv->network->num_nodes++;
 	}
 
+	/* update interface list */
+	for (i = 0; i < devinfo->num_interface; i++) {
+		struct local_interface *tif;
+		struct node_interface *ifs;
+
+		ptr += offset;
+		tif = (struct local_interface *)ptr;
+
+		ifs = calloc(1, sizeof(*ifs));
+		if (!ifs) {
+			fprintf(stderr, "-ENOMEM\n");
+			continue;
+		}
+
+		memcpy(ifs->macaddr, tif->macaddr, 6);
+		ifs->mediatype = buf_get_be16((uint8_t *)&tif->mediatype);
+		if (tif->sizeof_mediainfo > 0 && tif->sizeof_mediainfo <= 32)
+			memcpy(ifs->mediainfo, tif->mediainfo, tif->sizeof_mediainfo);
+
+		list_add_tail(&ifs->list, &e->iflist);
+		e->num_ifs++;
+		offset = sizeof(struct local_interface) + tif->sizeof_mediainfo;
+	}
+
 	/* update neighbor list */
 	if (tv[1][0]) {
 		int num = 0;
@@ -607,25 +771,29 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 		while (tv[1][num]) {
 			struct tlv *t = tv[1][num];
 			struct tlv_1905neighbor *nbr = (struct tlv_1905neighbor *)t->data;
-			uint8_t nbr_local_macaddr[6] = {0};
+			uint8_t node_local_macaddr[6] = {0};
 			uint16_t rlen = tlv_length(t);
 			uint8_t nbrlist[rlen];
+			uint8_t has_br[rlen];
 			int n = 0;
 
 
-			memcpy(nbr_local_macaddr, nbr->local_macaddr, 6);
+			memcpy(node_local_macaddr, nbr->local_macaddr, 6);
 			rlen -= 6;
 
 			memset(nbrlist, 0, rlen);
+			memset(has_br, 0, rlen);
 			while (rlen >= sizeof(struct i1905_neighbor)) {
 				memcpy(&nbrlist[n * 6], nbr->nbr[n].aladdr, 6);
+				has_br[n] = nbr->nbr[n].has_bridge;
 				rlen -= sizeof(struct i1905_neighbor);
 				n++;
 			}
 
 			ret = topology_add_nbrlist_for_node(e,
-							    nbr_local_macaddr,
+							    node_local_macaddr,
 							    nbrlist,
+							    has_br,
 							    n);
 			num++;
 		}
@@ -646,13 +814,13 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 			struct tlv *t = tv[2][num];
 			struct tlv_non1905_neighbor *xnbr =
 					(struct tlv_non1905_neighbor *)t->data;
-			uint8_t xnbr_local_macaddr[6] = {0};
+			uint8_t node_local_macaddr[6] = {0};
 			uint16_t rlen = tlv_length(t);
 			uint8_t xnbrlist[rlen];
 			int n = 0;
 
 
-			memcpy(xnbr_local_macaddr, xnbr->local_macaddr, 6);
+			memcpy(node_local_macaddr, xnbr->local_macaddr, 6);
 			rlen -= 6;
 
 			memset(xnbrlist, 0, rlen);
@@ -663,7 +831,7 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 			}
 
 			ret = topology_add_non1905_nbrlist_for_node(e,
-								    xnbr_local_macaddr,
+								    node_local_macaddr,
 								    xnbrlist,
 								    n);
 			num++;
@@ -874,12 +1042,40 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 	list_for_each_entry(n, &p->network->probelist, list) {
 		char n_macstr[18] = {0};
 		char nbr_macstr[18] = {0};
+		struct node_interface *ifs;
 
 		aa = blobmsg_open_table(&bb, "");
 		hwaddr_ntoa(n->macaddr, n_macstr);
 		blobmsg_add_string(&bb, "macaddress", n_macstr);
+		blobmsg_add_u32(&bb, "num_interfaces", n->num_ifs);
 		blobmsg_add_u32(&bb, "num_neighbors", n->num_neighbor);
 		blobmsg_add_u32(&bb, "num_non1905_neighbors", n->num_non1905_neighbor);
+
+		aaa = blobmsg_open_array(&bb, "interfaces");
+		list_for_each_entry(ifs, &n->iflist, list) {
+			char lif_macstr[18] = {0};
+
+			aaaa = blobmsg_open_table(&bb, "");
+			hwaddr_ntoa(ifs->macaddr, lif_macstr);
+
+			blobmsg_add_string(&bb, "macaddress", lif_macstr);
+			blobmsg_add_string(&bb, "media", media_type2str(ifs->mediatype));
+			if (ifs->mediatype > MEDIA_TYPE_IEEE_802_11B_2_4_GHZ &&
+			    ifs->mediatype < MEDIA_TYPE_IEEE_1901_WAVELET) {
+				struct ieee80211_info *winfo;
+				char ifs_bssidstr[18] = {0};
+
+				winfo = (struct ieee80211_info *)ifs->mediainfo;
+				hwaddr_ntoa(winfo->bssid, ifs_bssidstr);
+				blobmsg_add_string(&bb, "bssid", ifs_bssidstr);
+				blobmsg_add_string(&bb, "role", role_type2str(winfo->role));
+				blobmsg_add_u32(&bb, "bandwidth", winfo->ap_bandwidth);
+				blobmsg_add_u32(&bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
+				blobmsg_add_u32(&bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
+			}
+			blobmsg_close_table(&bb, aaaa);
+		}
+		blobmsg_close_array(&bb, aaa);
 
 		aaa = blobmsg_open_array(&bb, "neighbors");
 		list_for_each_entry(nbr, &n->nbrlist, list) {
@@ -891,6 +1087,7 @@ int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
 
 			blobmsg_add_string(&bb, "macaddress", nbr_macstr);
 			blobmsg_add_string(&bb, "via", nbr_lifmacstr);
+			blobmsg_add_u8(&bb, "has_bridge", nbr->has_bridge ? true : false);
 			blobmsg_close_table(&bb, aaaa);
 		}
 		blobmsg_close_array(&bb, aaa);

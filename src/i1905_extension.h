@@ -98,6 +98,29 @@ struct i1905_ifneighbor {
 	} __attribute__ ((packed)) link[];
 } __attribute__ ((packed));
 
+struct i1905_local_interface {
+	uint8_t if_macaddr[6];
+	uint16_t mediatype;	/* One of the MEDIA_TYPE_* values */
+	uint8_t mediainfo[32];	/* ieee80211_info, ieee1901_info etc. */
+};
+
+int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz);
+
+struct i1905_neighbor_device {
+	uint8_t aladdr[6];
+	uint32_t version;
+	char name[65];			/**< friendly device name */
+	char manufacturer[65];		/**< manufacturer name */
+	char model[65];			/**< model name */
+	char url[256];			/**< control url of the device */
+	uint32_t num_interface;		/**< number of 1905 interfaces */
+	uint32_t num_ipv4;		/**< number of IPv4 addresses this device has */
+	uint32_t num_ipv6;		/**< number of IPv6 addresses this device has */
+	uint8_t data[];
+} __attribute__ ((packed));
+
+//int ieee1905_get_neighbor_info(void *ieee1905, uint8_t *aladdr, void *buf, size_t *sz);
+
 /** Get links to all reachable 1905 devices in the network.
  *
  * @param[in] ieee1905 1905-context received by extension during registration
@@ -111,6 +134,7 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src, uint16_t type
 		       uint16_t *mid, uint8_t *data, int len);
 
 int ieee1905_get_alid(void *ieee1905, uint8_t *aladdr);
+
 
 #ifdef __cplusplus
 }
