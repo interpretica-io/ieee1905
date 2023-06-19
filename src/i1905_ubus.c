@@ -264,13 +264,13 @@ static int i1905_ubus_dump_info(struct i1905_private *priv, struct blob_buf *bb)
 		blobmsg_add_u8(bb, "registrar", true);
 		a = blobmsg_open_array(bb, "registrar_band");
 		if (!!(cfg->registrar & I1905_REGISTRAR_5G))
-			blobmsg_add_string(bb, "", "802.11 5GHz");
+			blobmsg_add_string(bb, "", "802.11 5 GHz");
 
 		if (!!(cfg->registrar & I1905_REGISTRAR_2G))
-			blobmsg_add_string(bb, "", "802.11 2.4GHz");
+			blobmsg_add_string(bb, "", "802.11 2.4 GHz");
 
 		if (!!(cfg->registrar & I1905_REGISTRAR_60G))
-			blobmsg_add_string(bb, "", "802.11 60GHz");
+			blobmsg_add_string(bb, "", "802.11 60 GHz");
 
 		blobmsg_close_array(bb, a);
 	} else {
