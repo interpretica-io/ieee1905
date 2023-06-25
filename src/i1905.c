@@ -287,9 +287,14 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 	snprintf(n->ifname, 16, "%s", ifname);
 	n->ifindex = if_nametoindex(ifname);
-	dbg("%s: %s: ifindex = %d\n", __func__, n->ifname, n->ifindex);
+	dbg("%s: %s (%d)\n", __func__, n->ifname, n->ifindex);
 	if_gethwaddr(ifname, n->macaddr);
 	if_getflags(ifname, &n->ifstatus);
+	if_getoperstate(ifname, &n->operstate);
+	n->ifflags = n->ifstatus;
+	if_getcarrier(ifname, &n->carrier);
+	n->nomaster = 1;
+
 	if (!strncmp(ifname, "lo", 2)) {
 		n->lo = true;
 		goto done;
@@ -307,8 +312,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		uint32_t band = 0;
 		int ret;
 
-		info("%s: is WiFi ", ifname);
-
+		info("%s: is WiFi\n", ifname);
 		n->mediainfo = calloc(1, sizeof(struct ieee80211_info));
 		if (!n->mediainfo) {
 			err("-ENOMEM\n");
@@ -363,6 +367,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 			uint8_t stas[768] = {0};
 			int num = 128;
 
+			dbg("%s: role = AP\n", ifname);
 			ret = platform_wifi_get_assoclist(ifname, stas, &num);
 			if (!ret) {
 				int i;
@@ -389,8 +394,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		    (wifi->role == IEEE80211_ROLE_STA && !hwaddr_is_zero(wifi->bssid)))
 			n->authenticated = true;
 
-		fprintf(stderr, "%s: %s is %sauthenticated\n", __func__, ifname,
-			n->authenticated ? "": "not-");
+		trace("%s is %sauthenticated\n", ifname, n->authenticated ? "": "not-");
 
 		if (wifi->role == IEEE80211_ROLE_AP) {
 			if (i1905_is_registrar(priv)) {
@@ -1247,7 +1251,7 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 	ret = i1905_init_interface_socket_1905(iface, p);
 	ret |= i1905_init_interface_socket_lldp(iface, p);
 
-	fprintf(stderr, "%s: returned %d\n", __func__, ret);
+	dbg("%s: ret = %d\n", __func__, ret);
 
 	return ret;
 }
@@ -1382,7 +1386,8 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 		iface->is_brif = true;
 		iface->brport = if_brportnum(ifname);
 		iface->br_ifindex = br_ifindex;
-		fprintf(stderr, "%s: allow cmdus to %s through bridge\n",
+		iface->nomaster = 0;
+		dbg("%s: allow cmdus to %s through bridge\n",
 			__func__, ifname);
 
 		i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
@@ -1555,8 +1560,7 @@ void i1905_free_interfaces(struct i1905_private *priv)
 	}
 }
 
-int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
-			       bool is_brif, int br_ifindex, bool dellink)
+int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_interface *iface;
 	uint8_t macaddr[6] = {0};
@@ -1564,19 +1568,12 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 	int ret = 0;
 
 
-
 	if (!priv || !ifname)
 		return -1;
 
-
 	trace("%s: --->\n", __func__);
-
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		if (dellink) {
-			return 0;
-		}
-
 		dbg("%s: num_interfaces = %d\n", __func__, priv->dm.self.num_interface);
 		iface = i1905_setup_interface(priv, ifname);
 		if (!iface)
@@ -1587,7 +1584,6 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname,
 
 		/* speedup discovery by neighbor nodes */
 		i1905_send_topology_discovery(iface);
-
 		return ret;
 	}
 
@@ -1984,8 +1980,8 @@ int i1905_init(void **priv, void *opts)
 
 	i1905_dump_config(&p->cfg);
 
-	dbg("%s:  priv = %p  mode = %s )\n", __func__, p,
-			p->cfg.registrar ? "registrar" : "enrollee");
+	dbg("%s:  priv = %p  role = %s)\n", __func__, p,
+	    p->cfg.registrar ? "registrar" : "enrollee");
 
 	if (uopts->lo) {
 		ret = i1905_config_add_interface(&p->cfg, "lo");
@@ -2067,7 +2063,7 @@ int i1905_exit(void *handle)
 
 	free(priv);
 
-	fprintf(stderr, "i1905_exit\n");
+	dbg("i1905_exit\n");
 	return 0;
 }
 

@@ -1111,6 +1111,7 @@ int i1905_dm_neighbor_update_control_url(struct i1905_device *rdev, struct tlv *
 
 int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 {
+	struct i1905_private *priv = i1905_selfdevice_to_context(rdev->dev);
 	struct tlv_ipv4 *ip = (struct tlv_ipv4 *)t->data;
 	int offset = sizeof(struct tlv_ipv4);
 	uint8_t *ptr = t->data;
@@ -1148,6 +1149,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 			//XXX: store ipaddress per interface?
 		}
 
+		neigh_set_1905_slave(&priv->neigh_q, tif->macaddr);
 		offset = sizeof(struct ipv4_interface);
 
 		for (j = 0; j < tif->num_ipv4; j++) {
@@ -1178,6 +1180,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 
 int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 {
+	struct i1905_private *priv = i1905_selfdevice_to_context(rdev->dev);
 	struct tlv_ipv6 *ip = (struct tlv_ipv6 *)t->data;
 	int offset = sizeof(struct tlv_ipv6);
 	uint8_t *ptr = t->data;
@@ -1216,6 +1219,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 			//XXX: store ipaddress per interface?
 		}
 
+		neigh_set_1905_slave(&priv->neigh_q, tif->macaddr);
 		offset = sizeof(struct ipv6_interface);
 
 		for (j = 0; j < tif->num_ipv6; j++) {

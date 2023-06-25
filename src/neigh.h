@@ -15,6 +15,8 @@
 
 #define NEIGH_ENTRIES_MAX		128
 #define NEIGH_AGEOUT_DEFAULT		60000	/* msecs */
+#define NEIGH_AGEOUT_QUICK		2000	/* ms */
+#define NEIGH_AGEOUT_PROBE		4000	/* ms */
 #define MAX_PROBE_COUNT			2
 
 #ifndef MAC_ADDR_HASH
@@ -55,6 +57,7 @@ struct neigh_entry {
 	struct list_head iplist;	/* list of struct ip_address_entry */
 	struct hlist_node hlist;
 	int probing;			/* when probing entry through arping etc. */
+	int unreachable;
 	atimer_t probing_timer;
 
 	uint32_t ageing_time;    /* in msecs */
@@ -83,9 +86,13 @@ bool is_neigh_1905(void *q, uint8_t *macaddr);
 
 struct neigh_entry *neigh_lookup(void *q, uint8_t *macaddr);
 int neigh_dequeue(void *q, uint8_t *macaddr, void **cookie);
-int neigh_enqueue(void *q, uint8_t *macaddr, uint16_t state, const char *ifname,
-		  enum neigh_type type, struct ip_address *ip, uint32_t timeout,
-		  void *cookie);
+struct neigh_entry *neigh_enqueue(void *q, uint8_t *macaddr, uint16_t state,
+				  const char *ifname, enum neigh_type type,
+				  struct ip_address *ip, uint32_t timeout,
+				  void *cookie);
 
+void neigh_set_unreachable(void *nq, const char *ifname);
+void neigh_mark_reachable(void *nq, uint8_t *macaddr, const char *ifname);
+void neigh_probe_unreachable(void *nq, const char *ifname);
 
 #endif /* NEIGH_H */

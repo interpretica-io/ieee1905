@@ -184,3 +184,27 @@ int if_brportnum(const char *ifname)
 
 	return portnum;
 }
+
+int if_getcarrier(const char *ifname, int *carrier)
+{
+	char path[256] = {0};
+	char buf[32] = {0};
+	int ret;
+	int fd;
+
+	*carrier = -1;
+	snprintf(path, sizeof(path), "/sys/class/net/%s/carrier", ifname);
+	fd = open(path, O_RDONLY);
+	if (fd < 0)
+		return -1;
+
+	ret = read(fd, buf, sizeof(buf));
+	close(fd);
+
+	if (ret <= 0)
+		return -1;
+
+	*carrier = atoi(buf);
+	return 0;
+}
+

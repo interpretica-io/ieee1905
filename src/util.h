@@ -61,6 +61,7 @@ enum if_mediatype {
 
 
 int if_brportnum(const char *ifname);
+int if_getcarrier(const char *ifname, int *carrier);
 
 #ifndef BIT
 #define BIT(x)	(1 << (x))

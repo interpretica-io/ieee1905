@@ -170,6 +170,9 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 			if (e->is1905_slave)
 				continue;
 
+			if (e->unreachable)
+				continue;
+
 			if ((iface->brport && e->brport == iface->brport) ||
 			    !strncmp(e->ifname, iface->ifname, 16)) {
 				struct i1905_non1905_neighbor *nnbr;
@@ -294,7 +297,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 				else
 					inet_ntop(AF_INET6, &ips[i].addr.ip6, buf, sz);
 
-				printf("%s: ip = %s\n", iface->ifname, buf);
+				dbg("%s: ip = %s\n", iface->ifname, buf);
 			}
 #endif	//debug
 		}

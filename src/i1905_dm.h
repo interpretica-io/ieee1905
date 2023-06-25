@@ -211,6 +211,8 @@ struct i1905_interface {
 	uint8_t macaddr[6];		/**< macaddress of the interface */
 	uint8_t aladdr[6];		/**< 1905 ALID or AL-macaddress or the device this interface belongs to */
 	uint32_t ifstatus;		/**< interface status */
+	uint32_t ifflags;		/**< interface IFF_* flags */
+	uint8_t operstate;		/**< interface operational state */
 	uint16_t vid;                   /**< outgoing cmdus will be tagged if non-zero */
 	bool authenticated;		/**< whether 1905 authenticated or not */
 	bool pbc_supported;		/**< whether WPS PBC is supported by this interface of not */
@@ -223,6 +225,8 @@ struct i1905_interface {
 	bool is_brif;			/**< whether a bridged (slave) interface */
 	uint32_t brport;		/**< bridge port number when is_brif = true */
 	uint32_t br_ifindex;		/**< bridge (master) interface index when is_brif = true */
+	int nomaster;			/**< is set to 1 when not enslaved */
+	int carrier;			/**< 1 = on, 0 = off */
 
 	void *device;			/**< points to struct 1905_device it belongs to */
 

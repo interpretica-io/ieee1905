@@ -20,6 +20,7 @@
 
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
+#include <linux/if.h>
 
 #include <netlink/netlink.h>
 #include <netlink/utils.h>
@@ -171,7 +172,6 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
 		if (t) {
 			t->brport = fdbs[i].port;
-#if 0
 			char *ifname;
 
 			ifname = i1905_brport_to_ifname(priv, fdbs[i].port);
@@ -179,7 +179,6 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 				memset(t->ifname, 0, 16);
 				strncpy(t->ifname, ifname, 16);
 			}
-#endif
 		}
 	}
 
@@ -198,17 +197,14 @@ static int i1905_neigh_is_wifi_type(struct i1905_private *priv, char *ifname,
 	int i;
 
 
-
 	if (if_isbridge(ifname)) {
-		warn("Only non-composite ifname is allowed in this function\n");
+		dbg("%s: '%s' is not allowed here\n", __func__, ifname);
 		return 0;
 	}
-
 
 	if_getmediatype(ifname, &mtype);
 	if (mtype != IF_MEDIA_WIFI)
 		return 0;
-
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface || iface->mediainfo == NULL)
@@ -236,42 +232,53 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 					 struct ip_address *ip,
 					 uint16_t state)
 {
-	int ret;
+	struct neigh_entry *new = NULL;
 
 
 	if (hwaddr_is_zero(macaddr))
 		return 0;
 
+	if (!add) {
+		dbg("%s: DEL-NEIGH\n", __func__);
+		return 0;
+	}
 
-	ret = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
-			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
-
-	if (ret > 0)
-		i1905_send_topology_notification(priv, ifname);
-
-	/* update bridge port_nos on which the hosts are last seen */
 	if (if_isbridge(ifname)) {
+		struct i1905_interface *iface;
+		struct i1905_selfdevice *self;
+		uint16_t brport;
+
+		/* update bridge portnum on which the hosts are last seen */
 		i1905_update_neigh_brport(priv, ifname);
 
-		if (1 /* ret > 0 */) {
-			uint16_t brport;
+		brport = neigh_get_brport(&priv->neigh_q, macaddr);
+		if (brport != 0xffff)
+			ifname = i1905_brport_to_ifname(priv, brport);
 
-			brport = neigh_get_brport(&priv->neigh_q, macaddr);
-			if (brport != 0xffff)
-				ifname = i1905_brport_to_ifname(priv, brport);
+		/* do not enqueue wifi neigh types from here */
+		self = &priv->dm.self;
+		list_for_each_entry(iface, &self->iflist, list) {
+			if (i1905_neigh_is_wifi_type(priv, iface->ifname, macaddr)) {
+				dbg("Skip enqueue WiFi neigh through neigh table change\n");
+				return 0;
+			}
+		}
+	} else {
+		if (i1905_neigh_is_wifi_type(priv, ifname, macaddr)) {
+			dbg("Skip enqueue WiFi neigh through neigh table change\n");
+			return 0;
 		}
 	}
 
-	/* if the new neigh is of wifi type, mark it accordingly */
-	if (/* ret > 0 && */ ifname) {
-		if (i1905_neigh_is_wifi_type(priv, ifname, macaddr))
-			neigh_set_type(&priv->neigh_q, macaddr, NEIGH_TYPE_WIFI);
-	}
+	new = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
+			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
 
-#ifdef NEIGH_DEBUG
+	if (new)
+		i1905_send_topology_notification(priv, ifname);
+
+#if 1	//def NEIGH_DEBUG
 	neigh_queue_print(&priv->neigh_q);
 #endif
-
 	return 0;
 }
 
@@ -297,8 +304,10 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 
 	nla_memcpy(&ip.addr, nla[NDA_DST], sizeof(ip.addr));
 	nla_memcpy(macaddr, nla[NDA_LLADDR], sizeof(macaddr));
-	ip.family = ndm->ndm_family;
+	if (hwaddr_is_zero(macaddr))
+		return NL_SKIP;
 
+	ip.family = ndm->ndm_family;
 	if (IN6_IS_ADDR_LINKLOCAL(&ip.addr) || IN6_IS_ADDR_MULTICAST(&ip.addr))
 		return NL_SKIP;
 
@@ -307,9 +316,9 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 
 	if_indextoname(ndm->ndm_ifindex, ifname);
 
-	loud("Netlink neigh %s on %s   state = %s\n", ipbuf, ifname,
-	     rtnl_neigh_state2str(ndm->ndm_state, state, sizeof(state)));
-
+	dbg("%s: [ %s ] Neigh " MACFMT " ip = %s on %s, state = %s\n",
+	     __func__, add ? "NEW" : "DEL", MAC2STR(macaddr), ipbuf, ifname,
+		rtnl_neigh_state2str(ndm->ndm_state, state, sizeof(state)));
 
 	i1905_handle_neigh_tbl_change(priv, add, ifname, macaddr, &ip,
 				      ndm->ndm_state);
@@ -325,10 +334,17 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	struct i1905_interface *iface;
 	struct i1905_iface_config *f;
 	uint8_t macaddr[6] = {0};
+	char flagstr[256] = {0};
 	char ifname[16] = {0};
 	int br_ifindex = 0;
+	int operstate_xchg = 0;	/* 0 = no change, 1 = down->up, -1 = up->down */
+	int carrier_xchg = 0; /* 0 = no change, 1 = off->on, -1 = on->off */
+	int operstate = -1;
+	bool addif = false;
+	bool delif = false;
+	int carrier = -1;
+	int master = -1;
 	int ret;
-
 
 
 	trace("%s: ------------->\n", __func__);
@@ -341,117 +357,115 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		return NL_SKIP;
 
 	nla_memcpy(ifname, nla[IFLA_IFNAME], 15);
-	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
-
-
 	iface = i1905_ifname_to_interface(priv, ifname);
-	if (iface)
-		iface->ifstatus = ifi->ifi_flags;
+	if (!iface)
+		return NL_SKIP;	/* not interested */
+
+	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
+	iface->ifflags = ifi->ifi_flags;
+	iface->ifstatus = ifi->ifi_flags;
+	rtnl_link_flags2str(ifi->ifi_flags, flagstr, sizeof(flagstr));
+
+	if (nla[IFLA_OPERSTATE])
+		operstate = nla_get_u8(nla[IFLA_OPERSTATE]);
+
+	if (nla[IFLA_CARRIER])
+		carrier = nla_get_u8(nla[IFLA_CARRIER]);
+
+	if (nla[IFLA_MASTER])
+		master = nla_get_u32(nla[IFLA_MASTER]);
+
+	if (iface->is_brif) {
+		if (!add && master > 0 && master == iface->br_ifindex) {
+			iface->nomaster = 1;
+			delif = true;
+		} else if (add && master == iface->br_ifindex && iface->nomaster) {
+			iface->nomaster = 0;
+			addif = true;
+		}
+	}
+
+	if (operstate != -1) {
+		if (iface->operstate == IF_OPER_DOWN && operstate == IF_OPER_UP)
+			operstate_xchg = 1;
+		else if (iface->operstate == IF_OPER_UP && operstate == IF_OPER_DOWN)
+			operstate_xchg = -1;
+
+		iface->operstate = operstate;
+	}
+
+	if (carrier != -1) {
+		if (iface->carrier == 0 && carrier == 1)
+			carrier_xchg = 1;
+		else if (iface->carrier == 1 && carrier == 0)
+			carrier_xchg = -1;
+
+		iface->carrier = carrier;
+	}
+
+	dbg("%s: %s (%d) family = %d, flags = 0x%x %s, opstate = %d, carrier = %d, master (%d) --->\n",
+	    add ? "NEWLINK" : "DELLINK", ifname, ifi->ifi_index,
+	    ifi->ifi_family, ifi->ifi_flags, flagstr, operstate, carrier, master);
+
+	dbg("%s: operstate = %d, carrier = %d, nomaster = %d\n", ifname, iface->operstate, iface->carrier, iface->nomaster);
 
 	if (if_isbridge(ifname)) {
-		dbg("%s: %s: %s (ifindex = %d) bridge\n", __func__,
-		    add ? "NEWLINK" : "DELLINK", ifname, ifi->ifi_index);
-
-		if (i1905_lookup_interface_in_config(priv, ifname)) {
-			struct i1905_interface *ifs;
-
-
-			dbg("%s: link changed! invalidate member ports\n",
-			    ifname);
-
-			list_for_each_entry(ifs, &priv->dm.self.iflist, list) {
-				if (ifs->br_ifindex == ifi->ifi_index) {
-					fprintf(stderr, "TODO: handle br link change!\n");
-					//ifs->invalid = true;
-				}
-			}
-		}
-
-		return NL_OK;
-	}
-
-	if (!!(ifi->ifi_flags & IFF_RUNNING)) {
-		dbg("%s: %s is UP RUNNING\n", __func__, ifname);
-	}
-
-	if (!(ifi->ifi_flags & IFF_UP)) {
-		dbg("%s: %s is down. skip..\n", __func__, ifname);
-		return NL_OK;
-	}
-
-
-	br_ifindex = if_isbridge_interface(ifname);
-	if (br_ifindex < 0) {
-		dbg("%s: %s error getting br_ifindex\n", __func__, ifname);
+		//TODO
 		return NL_SKIP;
 	}
 
-	dbg("%s: %s : %s (" MACFMT ", %d), master = %d, fam = %d, flags = 0x%x\n",
-	    __func__, add ? "NEWLINK" : "DELLINK",
-	    ifname, MAC2STR(macaddr), ifi->ifi_index,
-	    br_ifindex, ifi->ifi_family,
-	    ifi->ifi_flags);
+	br_ifindex = if_isbridge_interface(ifname);
+	if (br_ifindex > 0) {
+		iface->is_brif = true;
+		iface->brport = if_brportnum(iface->ifname);
+		iface->br_ifindex = br_ifindex;
+	}
 
-
+#if 0
 	if (add && br_ifindex > 0 && iface && ifi->ifi_family == AF_BRIDGE) {
-		i1905_handle_iflink_change(priv, ifname, true, br_ifindex, false);
+		i1905_handle_iflink_change(priv, ifname);
 		trace("%s: %s <----------\n", __func__, ifname);
-
 		return NL_OK;
 	}
+#endif
 
-	/* for delif bridged interface, br_ifindex = 0 */
-	if (br_ifindex == 0) {
-		if (iface) {
-			if (!add && ifi->ifi_family == AF_BRIDGE) {
-				char ifmaster[16] = {0};
-
-				if_indextoname(iface->br_ifindex, ifmaster);
-				dbg("%s removed from bridge %s\n", ifname, ifmaster);
-
-				ret = i1905_remove_interface_object(priv, ifname);
-				i1905_teardown_interface(priv, ifname);
-				err("%s: %s cleanup %s\n", __func__, ifname,
-				    !ret ? "SUCCESS" : "FAILED");
-			}
-
-			return NL_OK;
-		}
-
-		dbg("%s: %d: %s\n", __func__, __LINE__, ifname);
-		if (!i1905_lookup_interface_in_config(priv, ifname)) {
-			dbg("%s not known from config. Skipping...\n", ifname);
-			return NL_OK;
-		}
-
-		dbg("%s: %s  TODO non-bridged interface!\n", __func__, ifname);
-		/* handle for non-bridged 1905 interface */
-		i1905_handle_iflink_change(priv, ifname, false, -1, !add);
-		return NL_OK;
-	}
-
-	if (!add) {
-		dbg("%s: %d: %s Unhandled DELLINK!\n", __func__, __LINE__, ifname);
-		return NL_OK;
-	}
-
-
-	/* for addif bridged interface that is not known to us yet, check if
-	 * ifname belongs to a 1905 bridge that is managed by us.
+	/* unplug: operstate = IF_OPER_DOWN && carrier = 0
+	 * plug: operstate = IF_OPER_UP && carrier = 1
+	 *
+	 * delif: operstate = IF_OPER_UP && carrier = 1 && nomaster
+	 * addif: operstate = IF_OPER_UP && carrier = 1 && master
+	 *
+	 * ifdown: operstate = IF_OPER_DOWN
+	 * ifup: operstate = IF_OPER_UP
 	 */
-	list_for_each_entry(f, &priv->cfg.iflist, list) {
-		if (f->is_bridge && if_isbridge(f->ifname) &&
-		    if_nametoindex(f->ifname) == br_ifindex) {
+	if (operstate_xchg == -1 || carrier_xchg == -1 || delif) {
+		err("%s: %s either went down, link-lost or removed from bridge.\n",
+		    __func__, ifname);
 
-			dbg("%s: Preparing  %s ...\n", __func__, ifname);
-			ret = i1905_handle_iflink_change(priv, ifname, true,
-							 br_ifindex, !add);
-
-			err("%s: %s setup %s\n", __func__, ifname,
-			    !ret ? "SUCCESS" : "FAILED");
-
-			return NL_OK;
+		if (delif) {
+			ret = i1905_remove_interface_object(priv, ifname);
+			i1905_teardown_interface(priv, ifname);
+			err("%s: %s cleanup %s\n", __func__, ifname, !ret ? "SUCCESS" : "FAILED");
 		}
+
+		neigh_set_unreachable(&priv->neigh_q, ifname);
+
+	} else if (operstate_xchg == 1 || carrier_xchg == 1 || addif) {
+		err("%s: %s is up or added to bridge\n", __func__, ifname);
+		/* for addif bridged interface that is not known to us yet,
+		 * check if ifname belongs to a 1905-bridge managed by us.
+		 */
+		list_for_each_entry(f, &priv->cfg.iflist, list) {
+			if (f->is_bridge && if_isbridge(f->ifname) &&
+			    if_nametoindex(f->ifname) == br_ifindex) {
+
+				dbg("%s: Preparing  %s ...\n", __func__, ifname);
+				ret = i1905_handle_iflink_change(priv, ifname);
+				err("%s: %s setup %s\n", __func__, ifname, !ret ? "SUCCESS" : "FAILED");
+				break;
+			}
+		}
+		neigh_probe_unreachable(&priv->neigh_q, ifname);
 	}
 
 	return NL_OK;
@@ -607,7 +621,6 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 		return -1;
 	}
 
-
 	num = nl_cache_nitems(cache);
 	nobj = nl_cache_get_first(cache);
 	neigh = (struct rtnl_neigh *)nobj;
@@ -619,8 +632,9 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 			struct ip_address ip = {0};
 			uint8_t hwaddr[6] = {0};
 			uint16_t state;
+			enum neigh_type type = NEIGH_TYPE_UNKNOWN;
 
-			nl_object_get((struct nl_object *) neigh);
+			nl_object_get((struct nl_object *)neigh);
 
 			state = rtnl_neigh_get_state(neigh);
 			lladdr = rtnl_neigh_get_lladdr(neigh);
@@ -642,12 +656,23 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 					memcpy(&ip.addr, nl_addr_get_binary_addr(ipaddr),
 					       nl_addr_get_len(ipaddr));
 				}
+
+				/* ignore states for ipv6 entries */
+				if (ip.family == AF_INET6) {
+					nl_object_put((struct nl_object *)neigh);
+					nobj = nl_cache_get_next(nobj);
+					neigh = (struct rtnl_neigh *)nobj;
+					continue;
+				}
 			}
 
+			if (i1905_neigh_is_wifi_type(priv, ifname, hwaddr))
+				type = NEIGH_TYPE_WIFI;
+
 			neigh_enqueue(&priv->neigh_q, hwaddr, state, ifname,
-				      NEIGH_TYPE_UNKNOWN, &ip,
-				      NEIGH_AGEOUT_DEFAULT, NULL);
-			nl_object_put((struct nl_object *) neigh);
+				      type, &ip, NEIGH_AGEOUT_DEFAULT, NULL);
+
+			nl_object_put((struct nl_object *)neigh);
 		}
 
 		nobj = nl_cache_get_next(nobj);
@@ -656,7 +681,6 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 
 	nl_cache_free(cache);
 	nl_socket_free(sk);
-
 
 	if (if_isbridge(ifname)) {
 		/* bridge port_nos on which the hosts are last seen */

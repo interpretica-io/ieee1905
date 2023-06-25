@@ -140,15 +140,15 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 			if (e->state != NEIGH_STATE_REACHABLE) {
 				if (!e->probing) {
 					dbg7("probing timer started for " MACFMT " probe count = %d \n",
-							MAC2STR(e->macaddr), e->probe_cnt);
+					     MAC2STR(e->macaddr), e->probe_cnt);
 					timer_init(&e->probing_timer, neigh_probing_timer_run);
 					timer_set(&e->probing_timer, 1000);
 					e->probe_cnt++;
 					if (e->probe_cnt > MAX_PROBE_COUNT)
 						e->probing = 1;
 
-					/* give 1+15s for probing the entry to complete */
-					e->ageing_time = 16000;
+					/* give few secs for updating the entry if arp resp received */
+					e->ageing_time = 1000 + NEIGH_AGEOUT_PROBE;
 					timeradd_msecs(&now, e->ageing_time, &e->ageing_tmo);
 
 					timersub(&e->ageing_tmo, &now, &new_next_tmo);
@@ -158,16 +158,12 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 					}
 
 				} else {
-					dbg7("probing done!, remove entry for " MACFMT "\n",
-							MAC2STR(e->macaddr));
-					dbg("Removing probe entry[%jd.%jd] \n", (uintmax_t)now.tv_sec,
-							(uintmax_t)now.tv_usec);
-					st->pending_cnt--;
-					hlist_del(&e->hlist, head);
-					/* fprintf(stderr, MACFMT " state = 0x%04x aged out!\n",
-					   MAC2STR(e->macaddr), e->state); */
+					dbg("[%jd.%jd]: No response from probed entry " MACFMT". Delete soon\n",
+					    (uintmax_t)now.tv_sec, (uintmax_t)now.tv_usec,
+					    MAC2STR(e->macaddr));
+
+					neigh_dequeue(priv, e->macaddr, NULL);
 					i1905_send_topology_notification(priv, e->ifname);
-					neigh_entry_delete(e);
 				}
 			}
 		} else {
@@ -271,9 +267,12 @@ struct neigh_entry *neigh_queue_print(void *nq)
 
 
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
+		if (hlist_empty(&q->table[idx]))
+			continue;
+
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
 			struct ip_address_entry *t;
-			char buf[512] = {0};
+			char buf[1024] = {0};
 
 			snprintf(buf, sizeof(buf) - 1,
 				"Entry: " MACFMT " wifi = %d | ifname = %s (port = %hu)   state = %02x ipaddrs: ",
@@ -284,14 +283,14 @@ struct neigh_entry *neigh_queue_print(void *nq)
 				e->state);
 
 			list_for_each_entry(t, &e->iplist, list) {
-				char ipbuf[46] = {0};
+				char ipbuf[64] = {0};
 
 				inet_ntop(t->ip.family, &t->ip.addr, ipbuf, sizeof(ipbuf));
 				snprintf(buf + strlen(buf), sizeof(buf) -1,
-					 "%s ", ipbuf);
+					 "%s, ", ipbuf);
 			}
 			snprintf(buf + strlen(buf), sizeof(buf) - 1, "%s", "\n");
-			dbg7("%s", buf);
+			dbg("%s", buf);
 		}
 	}
 
@@ -321,6 +320,9 @@ void neigh_queue_flush(void *nq)
 void neigh_queue_free(void *nq)
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;
+
+	if (!q)
+		return;
 
 	neigh_queue_flush(q);
 	timer_del(&q->ageing_timer);
@@ -408,9 +410,10 @@ bool is_neigh_1905(void *nq, uint8_t *macaddr)
 	return is1905;
 }
 
-int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname,
-		  enum neigh_type type, struct ip_address *ip, uint32_t timeout,
-		  void *cookie)
+struct neigh_entry *neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state,
+				  const char *ifname, enum neigh_type type,
+				  struct ip_address *ip, uint32_t timeout,
+				  void *cookie)
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
@@ -424,22 +427,30 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 		struct ip_address_entry *ipaddr;
 		bool ipknown = false;
 
-		dbg("[%jd.%jd] Neigh " MACFMT " changed. state 0x%04x -> 0x%04x\n",
-		    (uintmax_t)tsp.tv_sec, (uintmax_t)tsp.tv_usec, MAC2STR(macaddr), e->state, state);
+		dbg("[%jd.%jd] Neigh " MACFMT " changed. ifname = %s, IP-family = %s, state 0x%04x -> 0x%04x\n",
+		    (uintmax_t)tsp.tv_sec, (uintmax_t)tsp.tv_usec, MAC2STR(macaddr),
+		    ifname ? ifname : "NULL",
+		    ip ? ip->family == AF_INET ? "IP4" : "IP6" : "NULL",
+		    e->state, state);
 
-		e->state = state;
+
+		/* update neigh's state only for its ipv4 entry change */
+		if (ip && ip->family == AF_INET)
+			e->state = state;
+
 		if (type != NEIGH_TYPE_UNKNOWN)
 			e->type = type;
 
 		strncpy(e->ifname, ifname, 15);
 
-		if (e->state == NEIGH_STATE_REACHABLE) {
+		if ((!ip || (ip && ip->family == AF_INET)) && e->state == NEIGH_STATE_REACHABLE) {
 			if (timer_pending(&e->probing_timer)) {
 				/* stop probing timer as state becomes reachable */
 				timer_del(&e->probing_timer);
 			}
 			e->probing = 0;
 			e->probe_cnt = 0;
+			e->unreachable = 0;
 
 			/* reset ageing timer for entry */
 			e->ageing_time = timeout;
@@ -455,6 +466,11 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 
 			if (!ipknown) {
 				struct ip_address_entry *new;
+				char newip[64] = {0};
+
+				inet_ntop(ip->family, &ip->addr, newip, sizeof(newip));
+				dbg("%s: Adding new ipaddress %s to entry " MACFMT"\n",
+					__func__, newip, MAC2STR(e->macaddr));
 
 				new = calloc(1, sizeof(*new));
 				if (new) {
@@ -469,8 +485,12 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			q->next_tmo.tv_usec = e->ageing_tmo.tv_usec;
 			timer_set(&q->ageing_timer, e->ageing_time);
 		}
-		return 0;
+		return NULL;
 	}
+
+	/* skip creation of neigh entry for non-ipv4 entry change */
+	if (ip && ip->family != AF_INET)
+		return NULL;
 
 	e = neigh_entry_create(macaddr, state, ifname, type, timeout, cookie);
 	if (e) {
@@ -480,12 +500,18 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 
 
 		hlist_add_head(&e->hlist, &q->table[idx]);
-
 		q->pending_cnt++;
-		/* fprintf(stderr,
-			"    ENQ:        " MACFMT " state = 0x%04x  ifname = %s\n",
+		/* dbg("ENQ:   " MACFMT " state = 0x%04x  ifname = %s\n",
 			MAC2STR(macaddr), state, ifname); */
 
+		/* reduce timeout of non-reachable entry for quick probing */
+		if (state != NEIGH_STATE_REACHABLE) {
+			dbg("Adjust timeout of " MACFMT " to 2s\n", MAC2STR(macaddr));
+			    e->ageing_time = NEIGH_AGEOUT_QUICK;
+
+			timeradd_msecs(&tsp, NEIGH_AGEOUT_QUICK, &e->ageing_tmo);
+			e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
+		}
 
 		if (timer_pending(&q->ageing_timer)) {
 			if (timercmp(&q->next_tmo, &e->ageing_tmo, >)) {
@@ -508,6 +534,8 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			if (!ipknown) {
 				struct ip_address_entry *new;
 
+				dbg("Adding new ipaddress to entry " MACFMT"\n",
+				    MAC2STR(e->macaddr));
 				new = calloc(1, sizeof(*new));
 				if (new) {
 					memcpy(&new->ip, ip, sizeof(*ip));
@@ -516,40 +544,143 @@ int neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state, const char *ifname
 			}
 		}
 
-		return 1;	/* XXX: when an entry gets added */
+		return e;
 	}
 
-	return -1;
+	return NULL;
 }
 
-int neigh_dequeue(void *nq, uint8_t *macaddr, void **cookie)
+static int neigh_delete(struct i1905_private *priv, struct neigh_entry *e)
 {
-	struct neigh_queue *q = (struct neigh_queue *)nq;
-	struct neigh_entry *e = NULL;
+	struct neigh_entry *n = NULL;
+	struct hlist_node *tmp;
+	struct neigh_queue *q;
 	int idx;
 
 
-	e = neigh_lookup(nq, macaddr);
-	if (!e) {
-		//fprintf(stderr, "DEQ: Entry " MACFMT " not found!\n",
-		//	MAC2STR(macaddr));
+	if (!priv) {
+		dbg("%s: priv = NULL!\n", __func__);
 		return -1;
 	}
 
-	idx = neigh_hash(macaddr);
+	dbg("Deleting Neigh " MACFMT "\n", MAC2STR(e->macaddr));
+	q = &priv->neigh_q;
 
-	hlist_del(&e->hlist, &q->table[idx]);
+	idx = neigh_hash(e->macaddr);
+	hlist_for_each_entry_safe(n, tmp, &q->table[idx], hlist) {
+		if (hwaddr_equal(n->macaddr, e->macaddr)) {
+			hlist_del(&n->hlist, &q->table[idx]);
+			break;
+		}
+	}
+
 	q->pending_cnt--;
-	//fprintf(stderr, "DEQ: Entry " MACFMT "\n", MAC2STR(macaddr));
-
-
-	/* After returning cookie back to user, we can safely delete the e */
-	if (cookie && *cookie)
-		*cookie = e->cookie;
-
-	e->cookie = NULL;
+	dbg("DELETE: Neigh " MACFMT " (pending_cnt = %d)\n", MAC2STR(e->macaddr),
+	    q->pending_cnt);
 
 	neigh_entry_delete(e);
 
 	return 0;
+}
+
+int neigh_dequeue(void *priv, uint8_t *macaddr, void **cookie)
+{
+	struct i1905_private *p = (struct i1905_private *)priv;
+	struct neigh_entry *e = NULL;
+	struct neigh_queue *q;
+
+	if (!p)
+		return -1;
+
+	q = &p->neigh_q;
+	e = neigh_lookup(q, macaddr);
+	if (!e) {
+		dbg("unexpected neigh dequeue " MACFMT"\n", MAC2STR(macaddr));
+		return -1;
+	}
+
+	neigh_delete(p, e);
+	return 0;
+}
+
+void neigh_set_unreachable(void *nq, const char *ifname)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+	int idx = 0;
+
+	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
+		if (hlist_empty(&q->table[idx]))
+			continue;
+
+		hlist_for_each_entry(e, &q->table[idx], hlist) {
+			err("Entry: " MACFMT ", ifname = %s\n", MAC2STR(e->macaddr), e->ifname);
+			if (!strncmp(e->ifname, ifname, sizeof(e->ifname))) {
+				e->unreachable = 1;
+				err(MACFMT " marking it unreachable\n", MAC2STR(e->macaddr));
+			}
+		}
+	}
+}
+
+void neigh_mark_reachable(void *nq, uint8_t *macaddr, const char *ifname)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+	int idx = 0;
+
+	if (!macaddr || hwaddr_is_zero(macaddr) || !ifname)
+		return;
+
+	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
+		if (hlist_empty(&q->table[idx]))
+			continue;
+
+		hlist_for_each_entry(e, &q->table[idx], hlist) {
+			if (hwaddr_equal(e->macaddr, macaddr)) {
+				e->unreachable = 0;
+				err("Marking " MACFMT " reachable through %s\n",
+				    MAC2STR(e->macaddr), ifname);
+
+				memset(e->ifname, 0, sizeof(e->ifname));
+				strncpy(e->ifname, ifname, strlen(ifname));
+			}
+		}
+	}
+}
+
+void neigh_probe_unreachable(void *nq, const char *ifname)
+{
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+	int idx = 0;
+
+	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
+		if (hlist_empty(&q->table[idx]))
+			continue;
+
+		hlist_for_each_entry(e, &q->table[idx], hlist) {
+			if (e->unreachable) {
+				struct ip_address_entry *ipaddr;
+				char cmd[256] = {0};
+				char ipbuf[46] = {0};
+				int noipv4 = 1;
+
+				list_for_each_entry(ipaddr, &e->iplist, list) {
+					if (ipaddr->ip.family == AF_INET) {
+						noipv4 = 0;
+						break;
+					}
+				}
+
+				if (noipv4 || ipaddr->ip.addr.ip4.s_addr == INADDR_ANY)
+					continue;
+
+				inet_ntop(AF_INET, &ipaddr->ip.addr, ipbuf, sizeof(ipbuf));
+				dbg("arping %s ...\n", ipbuf);
+				snprintf(cmd, 255, "arping -I %s -c 1 -w 1 -f %s &", ifname, ipbuf);
+				runCmd(cmd); /* Flawfinder: ignore */
+			}
+		}
+	}
 }

@@ -724,6 +724,7 @@ int i1905_ubus_show_arptable(struct ubus_context *ctx, struct ubus_object *obj,
 
 			hwaddr_ntoa(e->macaddr, macstr);
 			blobmsg_add_string(&bb, "macaddr", macstr);
+			blobmsg_add_u8(&bb, "reachable", e->unreachable? false : true);
 			blobmsg_add_u8(&bb, "is1905", e->is1905 ? true : false);
 			blobmsg_add_u8(&bb, "is1905_slave", e->is1905_slave ? true : false);
 			blobmsg_add_u32(&bb, "state", e->state);
@@ -1663,10 +1664,9 @@ int i1905_remove_interface_objects(struct i1905_private *priv)
 		if (ifpriv->obj.id != OBJECT_INVALID) {
 			free_iface_methods(&ifpriv->obj);
 			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
-			if (ret) {
-				fprintf(stderr, "Failed to delete; err = %s\n",
-					ubus_strerror(ret));
-			}
+			if (ret)
+				err("Failed to delete; err = %s\n", ubus_strerror(ret));
+
 			ifpriv->obj.id = OBJECT_INVALID;
 			free((void *)ifpriv->obj.name);
 		}
@@ -1697,12 +1697,12 @@ int i1905_publish_interface_objects(struct i1905_private *p)
 
 		ret = ubus_add_object(p->ctx, &priv->obj);
 		if (ret) {
-			fprintf(stderr, "Failed to add '%s' err = %s\n",
-				objname, ubus_strerror(ret));
+			err("Failed to add '%s' err = %s\n", objname,
+			    ubus_strerror(ret));
 			goto out_rollback;
 		}
 
-		fprintf(stderr, "Added object '%s'\n", objname);
+		dbg("Added object '%s'\n", objname);
 	}
 
 	return ret;
@@ -1958,16 +1958,14 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 
 	ret = ubus_add_object(p->ctx, obj);
 	if (ret) {
-		fprintf(stderr, "Failed to add '%s' err = %s\n",
-			objname, ubus_strerror(ret));
+		err("Failed to add '%s' err = %s\n", objname, ubus_strerror(ret));
 		free(obj_methods);
 		free(obj_type);
 
 		return ret;
 	}
 
-	fprintf(stderr, "Added object '%s'\n", objname);
-
+	dbg("Added object '%s'\n", objname);
 	i1905_publish_interface_objects(p);
 	i1905_publish_extension_object(p, IEEE1905_OBJECT_EXT);
 	return 0;
