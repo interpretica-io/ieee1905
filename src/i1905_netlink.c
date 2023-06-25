@@ -239,7 +239,7 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 		return 0;
 
 	if (!add) {
-		dbg("%s: DEL-NEIGH\n", __func__);
+		dbg("%s: NOP\n", __func__);
 		return 0;
 	}
 
@@ -297,6 +297,7 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 	char state[128] = {0};
 
 
+	trace("%s: ------------->\n", __func__);
 	if (!nlmsg_valid_hdr(hdr, sizeof(*ndm)))
 		return NL_SKIP;
 
@@ -329,13 +330,32 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 	return NL_OK;
 }
 
+static int i1905_is_interface_ours(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_iface_config *f;
+	int br_ifindex = 0;
+
+	br_ifindex = if_isbridge_interface(ifname);
+	if (br_ifindex <= 0)
+		return 0;
+
+	list_for_each_entry(f, &priv->cfg.iflist, list) {
+		if (f->is_bridge && if_isbridge(f->ifname) &&
+		    if_nametoindex(f->ifname) == br_ifindex) {
+			dbg("%s belongs to %s managed by us\n", ifname, f->ifname);
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
 static int i1905_handle_nlevents_link(struct i1905_private *priv,
 				      struct nlmsghdr *hdr, bool add)
 {
 	struct ifinfomsg *ifi = nlmsg_data(hdr);
 	struct nlattr *nla[__IFLA_MAX];
 	struct i1905_interface *iface;
-	struct i1905_iface_config *f;
 	uint8_t macaddr[6] = {0};
 	char flagstr[256] = {0};
 	char ifname[16] = {0};
@@ -360,9 +380,20 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		return NL_SKIP;
 
 	nla_memcpy(ifname, nla[IFLA_IFNAME], 15);
+	dbg("%s: %s ifname = %s\n", __func__, add ? "NEWLINK" : "DELLINK", ifname);
+	if (!strncmp(ifname, "lo", 2))
+		return NL_SKIP;
+
 	iface = i1905_ifname_to_interface(priv, ifname);
-	if (!iface)
-		return NL_SKIP;	/* not interested */
+	if (!iface) {
+		if (!i1905_is_interface_ours(priv, ifname))
+			return NL_SKIP;	/* not interested */
+
+		if (add)
+			i1905_handle_iflink_change(priv, ifname);
+
+		return NL_OK;
+	}
 
 	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
 	iface->ifflags = ifi->ifi_flags;
@@ -410,8 +441,6 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	    add ? "NEWLINK" : "DELLINK", ifname, ifi->ifi_index,
 	    ifi->ifi_family, ifi->ifi_flags, flagstr, operstate, carrier, master);
 
-	dbg("%s: operstate = %d, carrier = %d, nomaster = %d\n", ifname, iface->operstate, iface->carrier, iface->nomaster);
-
 	if (if_isbridge(ifname)) {
 		//TODO
 		return NL_SKIP;
@@ -423,14 +452,6 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		iface->brport = if_brportnum(iface->ifname);
 		iface->br_ifindex = br_ifindex;
 	}
-
-#if 0
-	if (add && br_ifindex > 0 && iface && ifi->ifi_family == AF_BRIDGE) {
-		i1905_handle_iflink_change(priv, ifname);
-		trace("%s: %s <----------\n", __func__, ifname);
-		return NL_OK;
-	}
-#endif
 
 	/* unplug: operstate = IF_OPER_DOWN && carrier = 0
 	 * plug: operstate = IF_OPER_UP && carrier = 1
@@ -455,19 +476,8 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 
 	} else if (operstate_xchg == 1 || carrier_xchg == 1 || addif) {
 		err("%s: %s is up or added to bridge\n", __func__, ifname);
-		/* for addif bridged interface that is not known to us yet,
-		 * check if ifname belongs to a 1905-bridge managed by us.
-		 */
-		list_for_each_entry(f, &priv->cfg.iflist, list) {
-			if (f->is_bridge && if_isbridge(f->ifname) &&
-			    if_nametoindex(f->ifname) == br_ifindex) {
+		/* addif case is handled above */
 
-				dbg("%s: Preparing  %s ...\n", __func__, ifname);
-				ret = i1905_handle_iflink_change(priv, ifname);
-				err("%s: %s setup %s\n", __func__, ifname, !ret ? "SUCCESS" : "FAILED");
-				break;
-			}
-		}
 		neigh_probe_unreachable(&priv->neigh_q, ifname);
 	}
 

@@ -274,6 +274,17 @@ static void i1905_bypass_bridge_flow(uint8_t *macaddr)
 	system(cmd); /* Flawfinder: ignore */
 }
 
+static void i1905_print_interfaces(struct i1905_private *priv)
+{
+	struct i1905_interface *iface;
+
+	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		dbg("%16s: carrier = %d, ifflags = 0x%04x, operstate = %d, master = %d\n",
+		    iface->ifname, iface->carrier, iface->ifflags, iface->operstate,
+		    !iface->nomaster);
+	}
+}
+
 static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 						     const char *ifname,
 						     int sizeof_ifpriv)
@@ -1395,6 +1406,7 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	}
 
 	i1905_get_known_neighbors(priv, (char *)ifname);
+	i1905_print_interfaces(priv);
 
 	return iface;
 }
@@ -1486,6 +1498,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				iface->is_brif = true;
 				iface->brport = if_brportnum(ifnames[i]);
 				iface->br_ifindex = br_ifindex;
+				iface->nomaster = 0;
 				/* fprintf(stderr, "%s: aladdr = " MACFMT "\n",
 					__func__, MAC2STR(cfg->macaddr)); */
 
@@ -1568,10 +1581,10 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname)
 	int ret = 0;
 
 
+	trace("%s: --->\n", __func__);
 	if (!priv || !ifname)
 		return -1;
 
-	trace("%s: --->\n", __func__);
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		dbg("%s: num_interfaces = %d\n", __func__, priv->dm.self.num_interface);
@@ -1584,6 +1597,8 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname)
 
 		/* speedup discovery by neighbor nodes */
 		i1905_send_topology_discovery(iface);
+
+		neigh_probe_unreachable(&priv->neigh_q, ifname);
 		return ret;
 	}
 
@@ -1627,6 +1642,7 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname)
 
 		/* allow for quicker re-discovery by neighbors */
 		i1905_send_topology_discovery(iface);
+		neigh_probe_unreachable(&priv->neigh_q, ifname);
 	}
 
 	return ret;
@@ -1675,6 +1691,7 @@ static int i1905_init_al(struct i1905_private *p)
 	if (ret)
 		return -1;
 
+	i1905_print_interfaces(p);
 	i1905_periodic_refresh_self(&p->refreshtimer);
 	return 0;
 }
