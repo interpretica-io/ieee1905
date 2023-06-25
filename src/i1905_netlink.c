@@ -252,8 +252,11 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 		i1905_update_neigh_brport(priv, ifname);
 
 		brport = neigh_get_brport(&priv->neigh_q, macaddr);
-		if (brport != 0xffff)
+		if (brport != 0xffff) {
 			ifname = i1905_brport_to_ifname(priv, brport);
+			if (!ifname)
+				return 0;
+		}
 
 		/* do not enqueue wifi neigh types from here */
 		self = &priv->dm.self;
