@@ -233,6 +233,7 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 					 uint16_t state)
 {
 	struct neigh_entry *new = NULL;
+	enum neigh_type type = NEIGH_TYPE_UNKNOWN;
 
 
 	if (hwaddr_is_zero(macaddr))
@@ -262,20 +263,23 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 		self = &priv->dm.self;
 		list_for_each_entry(iface, &self->iflist, list) {
 			if (i1905_neigh_is_wifi_type(priv, iface->ifname, macaddr)) {
-				dbg("Skip enqueue WiFi neigh through neigh table change\n");
-				return 0;
+				type = NEIGH_TYPE_WIFI;
+				break;
 			}
 		}
 	} else {
-		if (i1905_neigh_is_wifi_type(priv, ifname, macaddr)) {
-			dbg("Skip enqueue WiFi neigh through neigh table change\n");
-			return 0;
-		}
+		if (i1905_neigh_is_wifi_type(priv, ifname, macaddr))
+			type = NEIGH_TYPE_WIFI;
+	}
+
+	if (type == NEIGH_TYPE_WIFI && !neigh_lookup(&priv->neigh_q, macaddr)) {
+		dbg("Do not create WiFi neigh " MACFMT " from RTM_NEWNEIGH event\n",
+		    MAC2STR(macaddr));
+		return 0;
 	}
 
 	new = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
 			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
-
 	if (new)
 		i1905_send_topology_notification(priv, ifname);
 
@@ -469,7 +473,6 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		if (delif) {
 			ret = i1905_remove_interface_object(priv, ifname);
 			i1905_teardown_interface(priv, ifname);
-			err("%s: %s cleanup %s\n", __func__, ifname, !ret ? "SUCCESS" : "FAILED");
 		}
 
 		neigh_set_unreachable(&priv->neigh_q, ifname);

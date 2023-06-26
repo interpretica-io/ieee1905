@@ -87,7 +87,7 @@ struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 static void neigh_entry_delete(struct neigh_entry *e)
 {
 	if (e) {
-		dbg("Removing entry " MACFMT"\n", MAC2STR(e->macaddr));
+		dbg("DELETE: neigh " MACFMT "\n", MAC2STR(e->macaddr));
 		timer_del(&e->probing_timer);
 
 		if (e->cookie)
@@ -162,7 +162,9 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 					    (uintmax_t)now.tv_sec, (uintmax_t)now.tv_usec,
 					    MAC2STR(e->macaddr));
 
-					neigh_dequeue(priv, e->macaddr, NULL);
+					st->pending_cnt--;
+					hlist_del(&e->hlist, head);
+					neigh_entry_delete(e);
 					i1905_send_topology_notification(priv, e->ifname);
 				}
 			}
@@ -222,10 +224,14 @@ struct neigh_entry *neigh_lookup(void *nq, uint8_t *macaddr)
 	struct neigh_entry *e = NULL;
 
 
+	//neigh_queue_print(q);
+
+	if (hlist_empty(&q->table[idx]))
+		return NULL;
+
 	hlist_for_each_entry(e, &q->table[idx], hlist) {
-		if (!memcmp(e->macaddr, macaddr, 6)) {
+		if (!memcmp(e->macaddr, macaddr, 6))
 			return e;
-		}
 	}
 
 	return NULL;
@@ -259,7 +265,7 @@ int i1905_get_non1905_for_interface(void *nq, struct i1905_interface *iface)
 }
 #endif
 
-struct neigh_entry *neigh_queue_print(void *nq)
+void neigh_queue_print(void *nq)
 {
 	struct neigh_queue *q = (struct neigh_queue *)nq;
 	struct neigh_entry *e = NULL;
@@ -293,8 +299,6 @@ struct neigh_entry *neigh_queue_print(void *nq)
 			dbg("%s", buf);
 		}
 	}
-
-	return NULL;
 }
 
 void neigh_queue_flush(void *nq)
@@ -492,6 +496,7 @@ struct neigh_entry *neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state,
 	if (ip && ip->family != AF_INET)
 		return NULL;
 
+	dbg("%s: ADD neigh " MACFMT "\n", __func__, MAC2STR(macaddr));
 	e = neigh_entry_create(macaddr, state, ifname, type, timeout, cookie);
 	if (e) {
 		int idx = neigh_hash(macaddr);
@@ -501,8 +506,9 @@ struct neigh_entry *neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state,
 
 		hlist_add_head(&e->hlist, &q->table[idx]);
 		q->pending_cnt++;
-		/* dbg("ENQ:   " MACFMT " state = 0x%04x  ifname = %s\n",
-			MAC2STR(macaddr), state, ifname); */
+		dbg("ENQ:   " MACFMT " at idx = %d, type = %s, state = 0x%04x  ifname = %s\n",
+			MAC2STR(macaddr), idx, type == NEIGH_TYPE_WIFI? "wifi": "unknown",
+			state, ifname);
 
 		/* reduce timeout of non-reachable entry for quick probing */
 		if (state != NEIGH_STATE_REACHABLE) {
@@ -550,57 +556,33 @@ struct neigh_entry *neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state,
 	return NULL;
 }
 
-static int neigh_delete(struct i1905_private *priv, struct neigh_entry *e)
+int neigh_dequeue(void *nq, uint8_t *macaddr, void **cookie)
 {
-	struct neigh_entry *n = NULL;
+	struct neigh_queue *q = (struct neigh_queue *)nq;
+	struct neigh_entry *e = NULL;
+	int idx = neigh_hash(macaddr);
 	struct hlist_node *tmp;
-	struct neigh_queue *q;
-	int idx;
 
-
-	if (!priv) {
-		dbg("%s: priv = NULL!\n", __func__);
+	if (!q)
 		return -1;
-	}
 
-	dbg("Deleting Neigh " MACFMT "\n", MAC2STR(e->macaddr));
-	q = &priv->neigh_q;
+	if (hlist_empty(&q->table[idx]))
+		return -1;
 
-	idx = neigh_hash(e->macaddr);
-	hlist_for_each_entry_safe(n, tmp, &q->table[idx], hlist) {
-		if (hwaddr_equal(n->macaddr, e->macaddr)) {
-			hlist_del(&n->hlist, &q->table[idx]);
-			break;
+	hlist_for_each_entry_safe(e, tmp, &q->table[idx], hlist) {
+		if (!memcmp(e->macaddr, macaddr, 6)) {
+			dbg("DEQ: Entry " MACFMT "\n", MAC2STR(macaddr));
+			hlist_del(&e->hlist, &q->table[idx]);
+			q->pending_cnt--;
+			if (cookie)
+				*cookie = e->cookie;
+			e->cookie = NULL;
+			neigh_entry_delete(e);
+			return 0;
 		}
 	}
 
-	q->pending_cnt--;
-	dbg("DELETE: Neigh " MACFMT " (pending_cnt = %d)\n", MAC2STR(e->macaddr),
-	    q->pending_cnt);
-
-	neigh_entry_delete(e);
-
-	return 0;
-}
-
-int neigh_dequeue(void *priv, uint8_t *macaddr, void **cookie)
-{
-	struct i1905_private *p = (struct i1905_private *)priv;
-	struct neigh_entry *e = NULL;
-	struct neigh_queue *q;
-
-	if (!p)
-		return -1;
-
-	q = &p->neigh_q;
-	e = neigh_lookup(q, macaddr);
-	if (!e) {
-		dbg("unexpected neigh dequeue " MACFMT"\n", MAC2STR(macaddr));
-		return -1;
-	}
-
-	neigh_delete(p, e);
-	return 0;
+	return -1;
 }
 
 void neigh_set_unreachable(void *nq, const char *ifname)

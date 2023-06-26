@@ -2108,6 +2108,7 @@ static void i1905_wifi_sta_event_handler(struct i1905_private *p,
 			return;
 
 		if (add) {
+			dbg("%s: STA Connected\n", __func__);
 			neigh_enqueue(&p->neigh_q, mac,
 				      NEIGH_STATE_REACHABLE,
 				      ifname,
@@ -2116,6 +2117,7 @@ static void i1905_wifi_sta_event_handler(struct i1905_private *p,
 				      NEIGH_AGEOUT_DEFAULT,
 				      NULL);
 		} else if (del) {
+			dbg("%s: STA Disconnected\n", __func__);
 			neigh_dequeue(&p->neigh_q, mac, NULL);
 		}
 

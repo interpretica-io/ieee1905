@@ -76,7 +76,7 @@ struct neigh_queue {
 extern int neigh_queue_init(void *q);
 extern void neigh_queue_free(void *q);
 extern void neigh_queue_flush(void *q);
-struct neigh_entry *neigh_queue_print(void *q);
+extern void neigh_queue_print(void *q);
 
 int neigh_set_type(void *q, uint8_t *macaddr, enum neigh_type type);
 uint16_t neigh_get_brport(void *q, uint8_t *macaddr);
