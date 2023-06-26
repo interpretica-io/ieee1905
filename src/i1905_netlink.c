@@ -371,7 +371,6 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	bool delif = false;
 	int carrier = -1;
 	int master = -1;
-	int ret;
 
 
 	trace("%s: ------------->\n", __func__);
@@ -471,7 +470,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		    __func__, ifname);
 
 		if (delif) {
-			ret = i1905_remove_interface_object(priv, ifname);
+			i1905_remove_interface_object(priv, ifname);
 			i1905_teardown_interface(priv, ifname);
 		}
 
