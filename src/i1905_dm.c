@@ -140,19 +140,10 @@ int i1905_dm_neighbor_get_non1905_neighbors(struct i1905_device *rdev, uint8_t *
 	return 0;
 }
 
-struct i1905_device *i1905_get_neigh_device(struct i1905_interface *iface,
-					    uint8_t *aladdr)
+void i1905_neighbor_reset_ageout(struct i1905_device *rdev)
 {
-	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
-	struct i1905_device *rdev = NULL;
-
-	list_for_each_entry(rdev, &self->topology.devlist, list) {
-		if (hwaddr_equal(rdev->aladdr, aladdr)) {
-			return rdev;
-		}
-	}
-
-	return NULL;
+	if (rdev)
+		timer_set(&rdev->agetimer, I1905_NEIGHBOR_AGEOUT);
 }
 
 struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
@@ -164,8 +155,6 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
 		if (hwaddr_equal(rdev->aladdr, aladdr)) {
-			/* reset ageout */
-			timer_set(&rdev->agetimer, I1905_NEIGHBOR_AGEOUT);
 			return rdev;
 		}
 	}
@@ -565,7 +554,7 @@ int i1905_dm_neighbor_update_non1905_neighbors(struct i1905_interface *iface,
 	struct i1905_device *rdev = NULL;
 
 
-	rdev = i1905_get_neigh_device(iface, aladdr);
+	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev)
 		return -1;
 
@@ -1270,6 +1259,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 	}
 
 	rdev->upstream = iface->upstream ? true : false;
+	i1905_neighbor_reset_ageout(rdev);
 
 	switch (t->type) {
 	case TLV_TYPE_DEVICE_INFORMATION_TYPE:
@@ -1349,6 +1339,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	}
 
 	rdev->tsp = time(NULL);
+	i1905_neighbor_reset_ageout(rdev);
 
 	if (hwaddr_equal(aladdr, macaddr)) {
 		/* check if _any_ link to this nbr exists or not */
@@ -1491,8 +1482,8 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 		    __func__, MAC2STR(aladdr));
 	}
 
-	//rdev->changed = true;
 	rdev->tsp = time(NULL);
+	i1905_neighbor_reset_ageout(rdev);
 
 	return 0;
 }
