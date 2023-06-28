@@ -425,6 +425,7 @@ int i1905_dm_refresh_self(struct i1905_private *p)
 	int ret;
 
 
+	i1905_print_interfaces(p);
 	list_for_each_entry_safe(iface, tmp, &p->dm.self.iflist, list) {
 		ifindex = if_nametoindex(iface->ifname);
 		if (!ifindex) {

@@ -274,14 +274,14 @@ static void i1905_bypass_bridge_flow(uint8_t *macaddr)
 	system(cmd); /* Flawfinder: ignore */
 }
 
-static void i1905_print_interfaces(struct i1905_private *priv)
+void i1905_print_interfaces(struct i1905_private *priv)
 {
 	struct i1905_interface *iface;
 
 	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-		dbg("%16s: carrier = %d, ifflags = 0x%04x, operstate = %d, master = %d\n",
+		dbg("%-16s: carrier = %d, ifflags = 0x%04x, operstate = %d, master = %d brif = %d\n",
 		    iface->ifname, iface->carrier, iface->ifflags, iface->operstate,
-		    !iface->nomaster);
+		    !iface->nomaster, iface->is_brif);
 	}
 }
 

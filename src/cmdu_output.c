@@ -357,55 +357,47 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		return NULL;
 	}
 
-	/* append bridge-caps */
-	do {
-		if (iface->is_brif) {
-			int bridx;
+	/* append bridge-caps if num-interfaces > 1 */
+	if (self->num_interface > 1) {
+		struct i1905_master_interface *mif;
 
+		dbg("%s: Adding br-tuples\n", __func__);
+		t = cmdu_reserve_tlv(resp, 128);
+		if (!t) {
+			cmdu_free(resp);
+			return NULL;
+		}
 
-			dbg7("%s: Adding br-tuples\n", __func__);
-			t = cmdu_reserve_tlv(resp, 128);
-			if (!t) {
+		list_for_each_entry(mif, &self->miflist, list) {
+			struct device_bridge_tuple *tuple;
+			char brifs[32][16] = {0};
+			int n = 32;
+
+			ret = br_get_iflist(mif->ifname, &n, brifs);
+			if (ret)
+				break;
+
+			t->type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES;
+			t->len = sizeof(*brcaps) + sizeof(*tuple);
+			brcaps = (struct tlv_device_bridge_caps *)t->data;
+			brcaps->num_tuples = 1;
+			tuple = brcaps->tuple;
+			tuple->num_macaddrs = n;
+			for (i = 0; i < n; i++) {
+				uint8_t macaddr[6] = {0};
+
+				if_gethwaddr(brifs[i], macaddr);
+				memcpy(tuple->addr[i].macaddr, macaddr, 6);
+				t->len += 6;
+			}
+			ret = cmdu_put_tlv(resp, t);
+			if (ret) {
+				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
 				return NULL;
 			}
-
-			bridx = if_isbridge_interface(iface->ifname);
-			if (bridx > 0) {
-				char brname[16] = {0};
-				char brifs[32][16] = {0};
-				int n = 32;
-				struct device_bridge_tuple *tuple;
-
-
-				if_indextoname(bridx, brname);
-				ret = br_get_iflist(brname, &n, brifs);
-				if (ret)
-					break;
-
-				t->type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES;
-				t->len = sizeof(*brcaps) + sizeof(*tuple);
-				brcaps = (struct tlv_device_bridge_caps *)t->data;
-				brcaps->num_tuples = 1;
-				tuple = brcaps->tuple;
-				tuple->num_macaddrs = n;
-				for (i = 0; i < n; i++) {
-					uint8_t macaddr[6] = {0};
-
-					if_gethwaddr(brifs[i], macaddr);
-					memcpy(tuple->addr[i].macaddr, macaddr, 6);
-					t->len += 6;
-				}
-				ret = cmdu_put_tlv(resp, t);
-				if (ret) {
-					fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
-					cmdu_free(resp);
-					return NULL;
-				}
-			}
 		}
-	} while (0);
-
+	}
 
 	/* append non-1905 neighbors */
 	list_for_each_entry(lif, &self->iflist, list) {
