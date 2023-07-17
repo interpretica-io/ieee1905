@@ -398,52 +398,73 @@ void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 	free(iface);
 }
 
-void i1905_dm_neighbor_free(struct i1905_device *dev)
+void i1905_dm_neighbor_free(struct i1905_device *rdev)
 {
 	struct i1905_interface *iface, *tmp;
 	struct i1905_private *priv;
 
-	if (!dev)
+	if (!rdev)
 		return;
 
-	priv = i1905_selfdevice_to_context(dev->dev);
-	i1905_extmodules_notify(priv, IEEE1905_NBR_REMOVED, dev->aladdr);
+	priv = i1905_selfdevice_to_context(rdev->dev);
+	i1905_extmodules_notify(priv, IEEE1905_NBR_REMOVED, rdev->aladdr);
 
-	list_flush(&dev->ipv4list, struct i1905_ipv4, list);
-	list_flush(&dev->ipv6list, struct i1905_ipv6, list);
-	list_flush(&dev->vendorlist, struct i1905_vendor_info, list);
-	//list_flush(&dev->l2_nbrlist, struct i1905_l2_neighbor, list);
-	list_flush(&dev->brlist, struct i1905_bridge_tuple, list);
+	list_flush(&rdev->ipv4list, struct i1905_ipv4, list);
+	list_flush(&rdev->ipv6list, struct i1905_ipv6, list);
+	list_flush(&rdev->vendorlist, struct i1905_vendor_info, list);
+	//list_flush(&rdev->l2_nbrlist, struct i1905_l2_neighbor, list);
+	list_flush(&rdev->brlist, struct i1905_bridge_tuple, list);
 
-	list_for_each_entry_safe(iface, tmp, &dev->iflist, list) {
+	list_for_each_entry_safe(iface, tmp, &rdev->iflist, list) {
 		list_del(&iface->list);
-		dev->num_interface--;
+		rdev->num_interface--;
 		i1905_dm_neighbor_interface_free(iface);
 	}
 
-	free(dev);
+	free(rdev);
 }
 
-static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
+void i1905_dm_neighbor_remove(struct i1905_device *rdev)
 {
-	struct i1905_device *rdev = container_of(t, struct i1905_device, agetimer);
-	struct i1905_selfdevice *dev = rdev->dev;
+	struct i1905_selfdevice *self = rdev->dev;
 	int i;
 
 	if (timer_pending(&rdev->immediate_nbr_agetimer))
 		timer_del(&rdev->immediate_nbr_agetimer);
 
+	if (timer_pending(&rdev->agetimer))
+		timer_del(&rdev->agetimer);
+
 	list_del(&rdev->list);
-	dev->topology.num_devices--;
+	self->topology.num_devices--;
 
 	/* clear netregistrar */
 	for (i = 0; i < IEEE80211_FREQUENCY_BAND_NUM; i++) {
-		if (hwaddr_equal(dev->netregistrar[i], rdev->aladdr))
-			memset(dev->netregistrar[i], 0, 6);
+		if (hwaddr_equal(self->netregistrar[i], rdev->aladdr))
+			memset(self->netregistrar[i], 0, 6);
 	}
 
 	dbg("free neighbor device " MACFMT "\n", MAC2STR(rdev->aladdr));
 	i1905_dm_neighbor_free(rdev);
+}
+
+static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
+{
+	struct i1905_device *rdev = container_of(t, struct i1905_device, agetimer);
+
+	i1905_dm_neighbor_remove(rdev);
+}
+
+void i1905_free_interface_neighbors(struct i1905_interface *iface)
+{
+	struct i1905_neighbor_interface *link;
+	struct i1905_device *rdev = NULL;
+
+	list_for_each_entry(link, &iface->nbriflist, list) {
+		rdev = i1905_dm_neighbor_lookup(iface, link->aladdr);
+		if (rdev)
+			i1905_dm_neighbor_remove(rdev);
+	}
 }
 
 static void i1905_dm_immediate_neighbor_agetimer_cb(atimer_t *t)
@@ -1538,14 +1559,7 @@ int i1905_dm_free(struct i1905_dm *dm)
 		return 0;
 
 	list_for_each_entry_safe(rdev, tmp, &self->topology.devlist, list) {
-		if (timer_pending(&rdev->agetimer))
-			timer_del(&rdev->agetimer);
-
-		if (timer_pending(&rdev->immediate_nbr_agetimer))
-			timer_del(&rdev->immediate_nbr_agetimer);
-
-		list_del(&rdev->list);
-		i1905_dm_neighbor_free(rdev);
+		i1905_dm_neighbor_remove(rdev);
 	}
 
 	return 0;

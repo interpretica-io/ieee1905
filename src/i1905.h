@@ -279,6 +279,8 @@ struct i1905_neighbor_interface *i1905_link_lookup(struct i1905_interface *iface
 
 void i1905_free_interface_links(struct i1905_interface *iface);
 
+void i1905_free_interface_neighbors(struct i1905_interface *iface);
+
 void i1905_remote_link_free_all_invalid(struct i1905_interface *iface, uint8_t *aladdr);
 
 void i1905_free_all_non1905_nbrs_of_neighbor(struct i1905_interface *iface, uint8_t *aladdr);

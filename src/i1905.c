@@ -478,7 +478,7 @@ static void i1905_free_interface(struct i1905_private *priv,
 	list_flush(&iface->vendorlist, struct i1905_vendor_info, list);
 	list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
 
-	//i1905_free_interface_neighbors
+	i1905_free_interface_neighbors(iface);
 	//i1905_free_interface_vendors
 	i1905_free_interface_links(iface);
 	free(iface);
