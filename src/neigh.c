@@ -158,14 +158,23 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 					}
 
 				} else {
+					uint8_t macaddr[6] = {0};
+
 					dbg("[%jd.%jd]: No response from probed entry " MACFMT". Delete soon\n",
 					    (uintmax_t)now.tv_sec, (uintmax_t)now.tv_usec,
 					    MAC2STR(e->macaddr));
 
+					memcpy(macaddr, e->macaddr, 6);
 					st->pending_cnt--;
 					hlist_del(&e->hlist, head);
 					neigh_entry_delete(e);
 					i1905_send_topology_notification(priv, e->ifname);
+					i1905_extmodules_notify(priv,
+								IEEE1905_TOPOLOGY_CHANGED,
+								e->ifname,
+								0,
+								0,
+								macaddr);
 				}
 			}
 		} else {

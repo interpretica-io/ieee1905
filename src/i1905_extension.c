@@ -315,6 +315,26 @@ int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...)
 				 timeout ? "timeout" : "invalid");
 		}
 		break;
+	case IEEE1905_TOPOLOGY_CHANGED:
+		{
+			uint8_t *ifname = (uint8_t *)va_arg(ap, void *);
+			bool newnbr = (bool)va_arg(ap, void *);
+			bool is1905 = (bool)va_arg(ap, void *);
+			uint8_t *macaddr = (uint8_t *)va_arg(ap, void *);
+
+			snprintf(evbuf, sizeof(evbuf) - 1,
+				 "ieee1905.topology '{\"ifname\":\"%s"
+				 "\", \"event\":\"%s"
+				 "\", \"data\": {"
+				 "\"is1905\": %s"
+				 ", \"macaddr\":\"" MACFMT
+				 "\"}}'",
+				 ifname,
+				 newnbr ? "new_neighbor" : "lost_neighbor",
+				 is1905 ? "true" : "false",
+				 MAC2STR(macaddr));
+		}
+		break;
 	default:
 		va_end(ap);
 		return 0;

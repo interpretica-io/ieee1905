@@ -280,8 +280,12 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 
 	new = neigh_enqueue(&priv->neigh_q, macaddr, state, ifname,
 			    NEIGH_TYPE_UNKNOWN, ip, NEIGH_AGEOUT_DEFAULT, NULL);
-	if (new)
+	if (new) {
 		i1905_send_topology_notification(priv, ifname);
+
+		i1905_extmodules_notify(priv, IEEE1905_TOPOLOGY_CHANGED,
+					ifname, 1, 0, macaddr);
+	}
 
 #if 1	//def NEIGH_DEBUG
 	neigh_queue_print(&priv->neigh_q);

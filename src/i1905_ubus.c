@@ -2116,9 +2116,15 @@ static void i1905_wifi_sta_event_handler(struct i1905_private *p,
 				      NULL,
 				      NEIGH_AGEOUT_DEFAULT,
 				      NULL);
+
+			i1905_extmodules_notify(p, IEEE1905_TOPOLOGY_CHANGED,
+						ifname, 1, 0, mac);
 		} else if (del) {
 			dbg("%s: STA Disconnected\n", __func__);
 			neigh_dequeue(&p->neigh_q, mac, NULL);
+
+			i1905_extmodules_notify(p, IEEE1905_TOPOLOGY_CHANGED,
+						ifname, 0, 0, mac);
 		}
 
 		i1905_send_topology_notification(p, ifname);

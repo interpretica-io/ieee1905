@@ -20,10 +20,11 @@
 
 #define OBJECT_INVALID	((uint32_t)-1)
 
-#define IEEE1905_NBR_REMOVED	0x1
-#define IEEE1905_NBR_ADDED	0x2
-#define IEEE1905_LINK_ADDED	0x4
-#define IEEE1905_LINK_REMOVED	0x8
+#define IEEE1905_NBR_REMOVED		0x1
+#define IEEE1905_NBR_ADDED		0x2
+#define IEEE1905_LINK_ADDED		0x4
+#define IEEE1905_LINK_REMOVED		0x8
+#define IEEE1905_TOPOLOGY_CHANGED	0x10
 
 struct i1905_private {
 	struct i1905_config cfg;
@@ -188,7 +189,18 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 
 int i1905_send_topology_discovery(struct i1905_interface *iface);
 
+#ifdef WIFI_EASYMESH
+static inline int i1905_send_topology_notification(struct i1905_private *priv,
+						   const char *ifname)
+{
+	/* EasyMesh Agent will generate the topology notification. Therefore
+	 * suppress the in-stack generated one.
+	 */
+	return 0;
+}
+#else
 int i1905_send_topology_notification(struct i1905_private *priv, const char *ifname);
+#endif
 
 int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest);
 

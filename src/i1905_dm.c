@@ -252,6 +252,22 @@ struct i1905_ipv6 *i1905_dm_ipv6_create(void)
 	return ip;
 }
 
+struct i1905_neighbor_interface *i1905_find_neighbor_link(struct i1905_selfdevice *self,
+							  uint8_t *aladdr)
+{
+	struct i1905_neighbor_interface *link;
+	struct i1905_interface *iface;
+
+	list_for_each_entry(iface, &self->iflist, list) {
+		list_for_each_entry(link, &iface->nbriflist, list) {
+			if (hwaddr_equal(link->aladdr, aladdr))
+				return link;
+		}
+	}
+
+	return NULL;
+}
+
 struct i1905_neighbor_interface *i1905_link_lookup(struct i1905_interface *iface,
 						   uint8_t *macaddr, uint8_t *aladdr)
 {
@@ -451,19 +467,43 @@ void i1905_dm_neighbor_remove(struct i1905_device *rdev)
 static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 {
 	struct i1905_device *rdev = container_of(t, struct i1905_device, agetimer);
+	struct i1905_selfdevice *self = rdev->dev;
+	struct i1905_neighbor_interface *link;
+	struct i1905_private *priv;
+	uint8_t aladdr[6] = {0};
 
+	priv = i1905_selfdevice_to_context(self);
+	memcpy(aladdr, rdev->aladdr, 6);
+	link = i1905_find_neighbor_link(self, aladdr);
 	i1905_dm_neighbor_remove(rdev);
+
+	if (link && link->iface) {
+		i1905_send_topology_notification(priv, link->iface->ifname);
+		i1905_extmodules_notify(priv, IEEE1905_TOPOLOGY_CHANGED,
+					link->iface->ifname, 0, 1, aladdr);
+	}
 }
 
 void i1905_free_interface_neighbors(struct i1905_interface *iface)
 {
+	struct i1905_selfdevice *self = iface->device;
 	struct i1905_neighbor_interface *link;
-	struct i1905_device *rdev = NULL;
+	struct i1905_private *priv;
 
+	priv = i1905_selfdevice_to_context(self);
 	list_for_each_entry(link, &iface->nbriflist, list) {
+		struct i1905_device *rdev = NULL;
+		uint8_t aladdr[6] = {0};
+
 		rdev = i1905_dm_neighbor_lookup(iface, link->aladdr);
-		if (rdev)
+		if (rdev) {
+			memcpy(aladdr, rdev->aladdr, 6);
 			i1905_dm_neighbor_remove(rdev);
+			i1905_send_topology_notification(priv, iface->ifname);
+
+			i1905_extmodules_notify(priv, IEEE1905_TOPOLOGY_CHANGED,
+						iface->ifname, 0, 1, aladdr);
+		}
 	}
 }
 
@@ -1456,11 +1496,15 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		i1905_send_topology_notification(priv, iface->ifname);
 		i1905_send_topology_discovery(iface);
 
-		if (newnbr)
+		if (newnbr) {
 			i1905_extmodules_notify(priv, IEEE1905_NBR_ADDED,
 						rdev->aladdr,
 						macaddr,
 						iface->macaddr);
+
+			i1905_extmodules_notify(priv, IEEE1905_TOPOLOGY_CHANGED,
+						iface->ifname, 1, 1, rdev->aladdr);
+		}
 	}
 
 	if (newlink) {

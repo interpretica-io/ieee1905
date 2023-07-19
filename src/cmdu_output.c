@@ -888,6 +888,7 @@ struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *ifac
 	return frm;
 }
 
+#ifndef WIFI_EASYMESH
 int i1905_send_topology_notification(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_selfdevice *self;
@@ -899,7 +900,6 @@ int i1905_send_topology_notification(struct i1905_private *priv, const char *ifn
 
 	if (!priv)
 		return -1;
-
 
 	fprintf(stderr, "%s: Send TOPOLOGY_NOTIFICATION to " MACFMT "\n", __func__,
 		MAC2STR(MCAST_1905));
@@ -931,6 +931,7 @@ int i1905_send_topology_notification(struct i1905_private *priv, const char *ifn
 
 	return 0;
 }
+#endif
 
 struct cmdu_buff *i1905_build_ap_autoconfig_search(struct i1905_interface *iface,
 						   uint8_t freqband)
