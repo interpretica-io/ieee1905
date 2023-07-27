@@ -18,9 +18,12 @@
 #include <arpa/inet.h>
 #include <sys/time.h>
 
+extern int uuid_strtob(char *uuidstr, uint8_t *uuid);
+extern int uuid_btostr(uint8_t *uuid, char *uuidstr);
 
 struct i1905_useropts {
 	const char *ubus_sockpath;
+	const char *cmdpath;
 	const char *pidfile;
 	const char *objname;
 	bool daemonize;
@@ -40,7 +43,7 @@ struct i1905_useropts {
 #define IEEE1905_OBJECT               "ieee1905"
 #define IEEE1905_OBJECT_EXT           IEEE1905_OBJECT".extension"
 #define IEEE1905_PIDFILE              "/var/run/"IEEE1905_OBJECT".pid"
-
+#define IEEE1905_CMDPATH              "/tmp/ieee1905.cmd"
 
 
 void do_daemonize(const char *pidfile);

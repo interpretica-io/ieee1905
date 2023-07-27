@@ -12,8 +12,6 @@
 
 #include <easy/easy.h>
 
-#include <libubus.h>
-
 #include "debug.h"
 #include "util.h"
 #include "timer.h"

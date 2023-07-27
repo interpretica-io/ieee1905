@@ -263,8 +263,10 @@ int wsc_put(uint8_t **p, size_t *remain, uint16_t attr, void *data, uint16_t len
 #define WPS_EMSK_LEN		32
 
 struct wsc_key {
+	uint8_t *pub;
+	size_t publen;
 	uint8_t *key;
-	uint32_t keylen;
+	size_t keylen;
 	uint8_t nonce[16];
 	uint8_t macaddr[6];
 };

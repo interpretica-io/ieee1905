@@ -31,7 +31,6 @@
 #include <libubox/uloop.h>
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
-#include <libubus.h>
 
 
 #include <easy/easy.h>
@@ -598,7 +597,7 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 			freq->band);
 	} else {
 		memcpy(self->netregistrar[freq->band], from, 6);
-		//TODO: ubus notify discovered registrar
+		//TODO: notify discovered registrar
 		fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
 			freq->band);
 

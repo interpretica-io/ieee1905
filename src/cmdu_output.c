@@ -32,7 +32,6 @@
 #include <libubox/uloop.h>
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
-#include <libubus.h>
 
 
 #include <easy/easy.h>
@@ -594,9 +593,8 @@ int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest)
 	if (!dest)
 		return -1;
 
-
-	trace("%s: Send LINK_METRIC_QUERY to " MACFMT "\n", __func__,
-	      MAC2STR(dest));
+	trace("%s: [%s] Send LINK_METRIC_QUERY to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(dest));
 
 	frm = i1905_build_link_metric_query(iface);
 	if (!frm)
@@ -832,8 +830,8 @@ int i1905_send_link_metric_response(struct i1905_interface *iface,
 	int ret;
 
 
-	trace("%s: Send LINK_METRIC_RESPONSE to " MACFMT "\n", __func__,
-	      MAC2STR(dest));
+	trace("%s: [%s] Send LINK_METRIC_RESPONSE to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(dest));
 
 	resp = i1905_build_link_metric_response(iface, neighbor, query_type);
 	if (!resp)
@@ -901,8 +899,7 @@ int i1905_send_topology_notification(struct i1905_private *priv, const char *ifn
 	if (!priv)
 		return -1;
 
-	fprintf(stderr, "%s: Send TOPOLOGY_NOTIFICATION to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	dbg("Send TOPOLOGY_NOTIFICATION to " MACFMT "\n", MAC2STR(MCAST_1905));
 
 	self = &priv->dm.self;
 
@@ -924,7 +921,7 @@ int i1905_send_topology_notification(struct i1905_private *priv, const char *ifn
 	ret = i1905_send_cmdu_relay_mcast(priv, ifname, MCAST_1905, self->aladdr,
 					  ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending TOPOLOGY_NOTIFICATION\n");
+		dbg("Error sending TOPOLOGY_NOTIFICATION\n");
 	}
 
 	cmdu_free(frm);
@@ -1250,8 +1247,8 @@ int i1905_send_ap_autoconfig_response(struct i1905_interface *iface,
 	int ret;
 
 
-	trace("%s: Send AP_AUTOCONFIG_RESPONSE to " MACFMT "\n", __func__,
-	      MAC2STR(dest));
+	trace("%s: [%s] Send AP_AUTOCONFIG_RESPONSE to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(dest));
 
 	resp = i1905_build_ap_autoconfig_response(iface, band);
 	if (!resp)
@@ -1311,8 +1308,8 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 
 	bufprintf(m1, m1_size, "WSC-M1");
 
-	fprintf(stderr, "%s: Send WSC_M1 to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: [%s] Send WSC M1 to " MACFMT "\n", __func__,
+	      out_iface->ifname, MAC2STR(dest));
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, &mid);
 	if (!frm) {
@@ -1377,8 +1374,8 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 		return ret;
 	}
 
-	fprintf(stderr, "%s: Send WSC_M2 to " MACFMT "\n", __func__,
-		MAC2STR(dest));
+	trace("%s: [%s] Send WSC M2 to " MACFMT "\n", __func__, iface->ifname,
+	      MAC2STR(dest));
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, &mid);
 	if (!frm) {
@@ -1430,8 +1427,8 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 		return -1;
 
 
-	trace("%s: Send HIGHER_LAYER_QUERY to " MACFMT "\n", __func__,
-	      MAC2STR(dest));
+	trace("%s: [%s] Send HIGHER_LAYER_QUERY to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(dest));
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_QUERY, &mid);
 	if (!frm) {
@@ -1766,8 +1763,8 @@ int i1905_send_higherlayer_response(struct i1905_interface *iface,
 	int ret = 0;
 
 
-	trace("%s: Send HIGHER_LAYER_RESPONSE to " MACFMT "\n", __func__,
-	      MAC2STR(dest));
+	trace("%s: [%s] Send HIGHER_LAYER_RESPONSE to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(dest));
 
 	resp = i1905_build_higher_layer_response(iface);
 	if (!resp)
@@ -1793,8 +1790,8 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_me
 
 
 
-	fprintf(stderr, "%s: Send PBC_EVENT_NOTIFICATION to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	trace("%s: Send PBC_EVENT_NOTIFICATION to " MACFMT "\n", __func__,
+	      MAC2STR(MCAST_1905));
 
 	if (!priv)
 		return -1;
@@ -1866,7 +1863,6 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_me
 
 		cmdu_put_eom(frm);
 
-		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
 		ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
@@ -1890,8 +1886,8 @@ int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macadd
 		return -1;
 
 
-	fprintf(stderr, "%s: Send PBC_JOIN_NOTIFICATION to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	trace("%s: Send PBC_JOIN_NOTIFICATION to " MACFMT "\n", __func__,
+	      MAC2STR(MCAST_1905));
 
 	self = &priv->dm.self;
 	list_for_each_entry(ifs, &self->iflist, list) {
@@ -1974,9 +1970,6 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 	size_t datalen = 0;
 
 
-
-	fprintf(stderr, "%s: Build VENDOR_SPECIFIC\n", __func__);
-
 	if (argc > 2) {
 		fprintf(stderr, "%s: -EINVAL\n", __func__);
 		return NULL;
@@ -2034,8 +2027,8 @@ int i1905_send_vendor_specific(struct i1905_interface *iface, int argc, char *ar
 	int ret = 0;
 
 
-	fprintf(stderr, "%s: Send VENDOR_SPECIFIC to " MACFMT "\n", __func__,
-		MAC2STR(MCAST_1905));
+	trace("%s: [%s] Send VENDOR_SPECIFIC to " MACFMT "\n", __func__,
+	      iface->ifname, MAC2STR(MCAST_1905));
 
 	frm = i1905_build_vendor_specific(iface, argc, argv);
 	if (!frm)

@@ -1,0 +1,616 @@
+/*
+ * i1905_cmdresp.c - implements IEEE-1905 APIs.
+ *
+ * Copyright (C) 2023 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <net/if_arp.h>
+#include <net/if.h>
+#include <arpa/inet.h>
+
+#include <json-c/json.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+#include <libubox/utils.h>
+
+#include <easy/easy.h>
+
+#include "debug.h"
+#include "util.h"
+#include "timer.h"
+#include "config.h"
+#include "cmdu.h"
+#include "cmdu_ackq.h"
+#include "cmdufrag.h"
+#include "i1905_dm.h"
+#include "i1905.h"
+#include "neigh.h"
+#include "i1905_extension.h"
+
+#include "1905_tlvs.h"
+#include "i1905_wifi.h"
+
+
+static const char *media_type2str(enum i1905_mediatype m)
+{
+#define C2S(x)	case I1905_ ## x: return "IEEE " #x;
+
+	switch (m) {
+	C2S(802_3U_FAST_ETHERNET)
+	C2S(802_3AB_GIGABIT_ETHERNET)
+	C2S(802_11B_2_4_GHZ)
+	C2S(802_11G_2_4_GHZ)
+	C2S(802_11A_5_GHZ)
+	C2S(802_11N_2_4_GHZ)
+	C2S(802_11N_5_GHZ)
+	C2S(802_11AC_5_GHZ)
+	C2S(802_11AD_60_GHZ)
+	C2S(802_11AF_GHZ)
+#ifdef WIFI_EASYMESH
+	C2S(802_11AX)
+	C2S(802_11BE)
+#endif
+	C2S(1901_WAVELET)
+	C2S(1901_FFT)
+	C2S(MOCA_V1_1)
+	case I1905_MEDIA_UNKNOWN:
+		break;
+	}
+
+	return "Unknown";
+
+#undef C2S
+}
+
+static const char *ipv4_type2str(enum ip4addr_type t)
+{
+#define C2S(x)	case IP4_TYPE_ ## x: return #x;
+
+	switch (t) {
+	C2S(DHCP)
+	C2S(STATIC)
+	C2S(AUTOIP)
+	case IP4_TYPE_UNKNOWN:
+		break;
+	}
+
+	return "Unknown";
+
+#undef C2S
+}
+
+static const char *ipv6_type2str(enum ip6addr_type t)
+{
+#define C2S(x)	case IP6_TYPE_ ## x: return #x;
+
+	switch (t) {
+	C2S(LINKLOCAL)
+	C2S(DHCP)
+	C2S(STATIC)
+	C2S(SLAAC)
+	case IP6_TYPE_UNKNOWN:
+		break;
+	}
+
+	return "Unknown";
+
+#undef C2S
+}
+
+static const char *role_type2str(uint8_t r)
+{
+	if (r == IEEE80211_ROLE_AP)
+		return "ap";
+	else if (r == IEEE80211_ROLE_STA)
+		return "sta";
+	else if (r == IEEE80211_ROLE_P2P_CLIENT)
+		return "p2p_client";
+	else if (r == IEEE80211_ROLE_P2P_GO)
+		return "p2p_go";
+	else if (r == IEEE80211_ROLE_AD_PCP)
+		return "pcp";
+
+	return "Unknown";
+}
+
+int i1905_dump_neighbors(struct i1905_private *priv, void *info)
+{
+	struct blob_buf *bb = (struct blob_buf *)info;
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_device *nbr;
+	void *a, *aa;
+
+
+	a = blobmsg_open_array(bb, "neighbors");
+	list_for_each_entry(nbr, &self->topology.devlist, list) {
+		char nbr_almacstr[18] = {0};
+
+		aa = blobmsg_open_table(bb, "");
+		hwaddr_ntoa(nbr->aladdr, nbr_almacstr);
+		blobmsg_add_string(bb, "ieee1905id", nbr_almacstr);
+		blobmsg_add_u8(bb, "immediate", nbr->is_immediate_neighbor ? true : false);
+		blobmsg_add_u32(bb, "ageout", timer_remaining_ms(&nbr->agetimer));
+		blobmsg_add_u32(bb, "ageout_immediate", timer_remaining_ms(&nbr->immediate_nbr_agetimer));
+		blobmsg_close_table(bb, aa);
+	}
+	blobmsg_close_array(bb, a);
+
+	return 0;
+}
+
+int i1905_dump_links(struct i1905_private *priv, void *info)
+{
+	struct blob_buf *bb = (struct blob_buf *)info;
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_neighbor_interface *link = NULL;
+	struct i1905_interface *iface;
+	void *a, *aa;
+	void *t, *tt;
+
+
+	a = blobmsg_open_array(bb, "interfaces");
+	list_for_each_entry(iface, &self->iflist, list) {
+		char ifstr[18] = {0};
+		char alstr[18] = {0};
+
+		t = blobmsg_open_table(bb, "");
+		hwaddr_ntoa(iface->aladdr, alstr);
+		hwaddr_ntoa(iface->macaddr, ifstr);
+		blobmsg_add_string(bb, "ifname", iface->ifname);
+		blobmsg_add_u8(bb, "upstream", iface->upstream ? true : false);
+		blobmsg_add_string(bb, "ieee1905id", alstr);
+		blobmsg_add_string(bb, "macaddress", ifstr);
+
+		aa = blobmsg_open_array(bb, "links");
+		list_for_each_entry(link, &iface->nbriflist, list) {
+			char nalstr[18] = {0};
+			char nifstr[18] = {0};
+
+			tt = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(link->aladdr, nalstr);
+			hwaddr_ntoa(link->macaddr, nifstr);
+			blobmsg_add_string(bb, "nbr_ieee1905id", nalstr);
+			blobmsg_add_string(bb, "nbr_macaddress", nifstr);
+			blobmsg_add_u8(bb, "direct", link->direct ? true : false);
+			blobmsg_add_u32(bb, "ageout", timer_remaining_ms(&link->staletimer));
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aa);
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, a);
+
+	return 0;
+}
+
+int i1905_dump_non1905neighbors(struct i1905_private *priv, void *info)
+{
+	struct blob_buf *bb = (struct blob_buf *)info;
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_interface *lif;
+	void *a, *aa, *aaa;
+
+
+	a = blobmsg_open_array(bb, "non1905_neighbors");
+	list_for_each_entry(lif, &self->iflist, list) {
+		struct i1905_non1905_neighbor *nnbr;
+		char xnbr[18] = {0};
+
+		if (lif->invalid)
+			continue;
+
+		aa = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "ifname", lif->ifname);
+		blobmsg_add_u8(bb, "upstream", lif->upstream ? true : false);
+
+		aaa = blobmsg_open_array(bb, lif->ifname);
+		list_for_each_entry(nnbr, &lif->non1905_nbrlist, list) {
+			hwaddr_ntoa(nnbr->macaddr, xnbr);
+			blobmsg_add_string(bb, "", xnbr);
+		}
+		blobmsg_close_array(bb, aaa);
+		blobmsg_close_table(bb, aa);
+	}
+	blobmsg_close_array(bb, a);
+
+	return 0;
+}
+
+
+int i1905_dump_info(struct i1905_private *priv, void *info)
+{
+	struct blob_buf *bb = (struct blob_buf *)info;
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_config *cfg = &priv->cfg;
+	int num_immediate_neighbors = 0;
+	struct i1905_interface *iface;
+	struct i1905_vendor_info *ven;
+	struct i1905_bridge_tuple *br;
+	struct i1905_interface *rif;
+	struct i1905_device *nbr;
+	void *a, *aa, *aaa, *aaaa;
+	char almacstr[18] = {0};
+
+
+	blobmsg_add_string(bb, "version", self->version == I1905_VERSION_DOT_1 ?
+			   "1905.1" : "1905.1a");
+
+	hwaddr_ntoa(self->aladdr, almacstr);
+	blobmsg_add_string(bb, "ieee1905id", almacstr);
+	blobmsg_add_string(bb, "status", "enabled");
+
+	if (cfg->registrar) {
+		blobmsg_add_u8(bb, "registrar", true);
+		a = blobmsg_open_array(bb, "registrar_band");
+		if (!!(cfg->registrar & I1905_REGISTRAR_5G))
+			blobmsg_add_string(bb, "", "802.11 5 GHz");
+
+		if (!!(cfg->registrar & I1905_REGISTRAR_2G))
+			blobmsg_add_string(bb, "", "802.11 2.4 GHz");
+
+		if (!!(cfg->registrar & I1905_REGISTRAR_60G))
+			blobmsg_add_string(bb, "", "802.11 60 GHz");
+
+		blobmsg_close_array(bb, a);
+	} else {
+		blobmsg_add_u8(bb, "registrar", false);
+	}
+
+	/* skip 'lo' as valid interface */
+	blobmsg_add_u32(bb, "num_interfaces", self->num_interface - 1);
+
+	aa = blobmsg_open_array(bb, "interface");
+	list_for_each_entry(iface, &self->iflist, list) {
+		char ifmacstr[18] = {0};
+		struct i1905_vendor_info *v;
+		struct i1905_neighbor_interface *link;
+		char ouistring[7] = {0};
+		char parent[16] = {0};
+
+		if (iface->invalid || iface->lo)
+			continue;
+
+		aaa = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "ifname", iface->ifname);
+		if (!platform_wifi_get_4addr_parent(iface->ifname, parent))
+			blobmsg_add_string(bb, "parent_ifname", parent);
+		else
+			blobmsg_add_string(bb, "parent_ifname", "");
+
+		hwaddr_ntoa(iface->macaddr, ifmacstr);
+		blobmsg_add_string(bb, "macaddress", ifmacstr);
+		/* blobmsg_add_u32(bb, "ifindex", iface->ifindex); */
+		blobmsg_add_string(bb, "status", !!(iface->ifstatus & IFF_UP) ?
+				   "up" : "down");
+
+		blobmsg_add_string(bb, "media", media_type2str(iface->media));
+		blobmsg_add_u32(bb, "band", iface->band);
+
+		sprintf(ouistring, "%02x%02x%02x", iface->genphy.oui[0],
+			iface->genphy.oui[1], iface->genphy.oui[2]);
+		blobmsg_add_string(bb, "genphy_oui", ouistring);
+		if (iface->genphy.variant) {
+			char varstr[3] = {0};
+
+			sprintf(varstr, "%02x", iface->genphy.variant);
+			blobmsg_add_string(bb, "genphy_variant", varstr);
+		} else {
+			blobmsg_add_string(bb, "genphy_variant", "");
+		}
+
+		blobmsg_add_string(bb, "genphy_url", iface->genphy.url ?
+				   iface->genphy.url : "");
+
+		blobmsg_add_string(bb, "power", !!(iface->ifstatus & IFF_UP) ?
+				   "on" : "off");	//FIXME
+
+		blobmsg_add_u32(bb, "num_vendor_properties", iface->num_vendor);
+		a = blobmsg_open_array(bb, "properties");
+		list_for_each_entry(v, &iface->vendorlist, list) {
+			blobmsg_add_string(bb, "oui", "");
+			blobmsg_add_string(bb, "data", "");
+		}
+		blobmsg_close_array(bb, a);
+
+		blobmsg_add_u32(bb, "num_links", iface->num_links);
+
+		a = blobmsg_open_array(bb, "links");
+		list_for_each_entry(link, &iface->nbriflist, list) {
+			char peer_macstr[18] = {0};
+			char peer_almacstr[18] = {0};
+			struct i1905_device *rdev;
+			void *t, *tt;
+
+			t = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(link->macaddr, peer_macstr);
+			blobmsg_add_string(bb, "macaddress", peer_macstr);
+			hwaddr_ntoa(link->aladdr, peer_almacstr);
+			blobmsg_add_string(bb, "ieee1905id", peer_almacstr);
+			blobmsg_add_u8(bb, "direct", link->direct ? true : false);
+
+			blobmsg_add_string(bb, "media", media_type2str(link->media));
+
+			rdev = i1905_dm_neighbor_lookup(iface, link->aladdr);
+			if (rdev && rdev->version == I1905_VERSION_DOT_1A) {
+				blobmsg_add_string(bb, "genphy_oui", "");
+				blobmsg_add_string(bb, "genphy_variant", "");
+				blobmsg_add_string(bb, "genphy_url", "");
+			}
+
+			tt = blobmsg_open_table(bb, "metric");
+			blobmsg_add_u8(bb, "has_bridge",
+				       link->metric.br_present ? true : false);
+
+			blobmsg_add_u32(bb, "tx_errors", link->metric.tx_errors);
+			blobmsg_add_u32(bb, "rx_errors", link->metric.rx_errors);
+			blobmsg_add_u32(bb, "tx_packets", link->metric.tx_packets);
+			blobmsg_add_u32(bb, "rx_packets", link->metric.rx_packets);
+
+			blobmsg_add_u32(bb, "max_macrate", link->metric.max_rate);
+			blobmsg_add_u32(bb, "max_phyrate", link->metric.max_phyrate);
+			blobmsg_add_u32(bb, "rssi", link->metric.rssi);
+			blobmsg_close_table(bb, tt);
+
+
+			blobmsg_close_table(bb, t);
+		}
+		blobmsg_close_array(bb, a);
+		blobmsg_close_table(bb, aaa);
+	}
+	blobmsg_close_array(bb, aa);
+
+
+	a = blobmsg_open_table(bb, "topology");
+	blobmsg_add_u8(bb, "enabled", self->topology.enable ? true : false);
+	blobmsg_add_string(bb, "status", "available");
+	blobmsg_add_u32(bb, "max_changelog", 100);
+	blobmsg_add_u32(bb, "num_changelog", 0);
+	blobmsg_add_string(bb, "last_change", "");
+	//TODO: changelog table
+
+	/* skip showing non-immediate 1905 neighbors from topology */
+	list_for_each_entry(nbr, &self->topology.devlist, list) {
+		if (nbr->is_immediate_neighbor)
+			num_immediate_neighbors++;
+	}
+
+	blobmsg_add_u32(bb, "num_device", num_immediate_neighbors);
+	aa = blobmsg_open_array(bb, "device");
+	list_for_each_entry(nbr, &self->topology.devlist, list) {
+		struct i1905_net_non1905_neighbor *non;
+		char nbr_almacstr[18] = {0};
+		struct i1905_ipv4 *ipv4;
+		struct i1905_ipv6 *ipv6;
+		void *t, *tt;
+
+
+		if (!nbr->is_immediate_neighbor)
+			continue;
+
+		t = blobmsg_open_table(bb, "");
+		hwaddr_ntoa(nbr->aladdr, nbr_almacstr);
+		blobmsg_add_string(bb, "ieee1905id", nbr_almacstr);
+		blobmsg_add_string(bb, "version", nbr->version == I1905_VERSION_DOT_1 ?
+				   "1905.1" : "1905.1a");
+
+
+		blobmsg_add_string(bb, "name", nbr->name);
+		blobmsg_add_string(bb, "manufacturer", nbr->manufacturer);
+		blobmsg_add_string(bb, "model", nbr->model);
+		blobmsg_add_string(bb, "url", nbr->url ? nbr->url : "");
+
+		blobmsg_add_u32(bb, "num_vendor_properties", nbr->num_vendor);
+		blobmsg_add_u32(bb, "num_ipv4", nbr->num_ipv4);
+		blobmsg_add_u32(bb, "num_ipv6", nbr->num_ipv6);
+		blobmsg_add_u32(bb, "num_interface", nbr->num_interface);
+		blobmsg_add_u32(bb, "num_neighbor_non1905", nbr->num_neighbor_non1905);
+		blobmsg_add_u32(bb, "num_neighbor_1905", nbr->num_neighbor_1905);
+		blobmsg_add_u32(bb, "num_neighbor_l2", nbr->num_neighbor_l2);
+		blobmsg_add_u32(bb, "num_bridge_tuple", nbr->num_brtuple);
+
+		aaa = blobmsg_open_array(bb, "ipv4_address");
+		list_for_each_entry(ipv4, &nbr->ipv4list, list) {
+			char ipv4_ifmacstr[18] = {0};
+			char ipbuf[256] = {0};
+			char dhcpsbuf[256] = {0};
+
+			tt = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(ipv4->macaddr, ipv4_ifmacstr);
+			inet_ntop(AF_INET, &ipv4->addr, ipbuf, sizeof(ipbuf));
+			inet_ntop(AF_INET, &ipv4->dhcpserver, dhcpsbuf, sizeof(dhcpsbuf));
+			blobmsg_add_string(bb, "macaddress", ipv4_ifmacstr);
+			blobmsg_add_string(bb, "ip", ipbuf);
+			blobmsg_add_string(bb, "type", ipv4_type2str(ipv4->type));
+			blobmsg_add_string(bb, "dhcpserver", dhcpsbuf);
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aaa);
+
+		aaa = blobmsg_open_array(bb, "ipv6_address");
+		list_for_each_entry(ipv6, &nbr->ipv6list, list) {
+			char ipv6_ifmacstr[18] = {0};
+			char ipbuf[256] = {0};
+			char dhcpsbuf[256] = {0};
+
+			tt = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(ipv6->macaddr, ipv6_ifmacstr);
+			inet_ntop(AF_INET6, &ipv6->addr, ipbuf, sizeof(ipbuf));
+			inet_ntop(AF_INET6, &ipv6->origin, dhcpsbuf, sizeof(dhcpsbuf));
+			blobmsg_add_string(bb, "macaddress", ipv6_ifmacstr);
+			blobmsg_add_string(bb, "ip", ipbuf);
+			blobmsg_add_string(bb, "type", ipv6_type2str(ipv6->type));
+			blobmsg_add_string(bb, "dhcpserver", dhcpsbuf);
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aaa);
+
+		aaa = blobmsg_open_array(bb, "vendor_properties");
+		list_for_each_entry(ven, &nbr->vendorlist, list) {
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "oui", "");
+			blobmsg_add_string(bb, "data", "");
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aaa);
+
+
+		aaa = blobmsg_open_array(bb, "interface");
+		list_for_each_entry(rif, &nbr->iflist, list) {
+			char rifmacstr[18] = {0};
+
+			tt = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(rif->macaddr, rifmacstr);
+			blobmsg_add_string(bb, "macaddress", rifmacstr);
+			dbg("%s: rif = %s\n", __func__, rifmacstr);
+			blobmsg_add_string(bb, "media", media_type2str(rif->media));
+			blobmsg_add_string(bb, "power", "on");	//TODO
+			if (nbr->version == I1905_VERSION_DOT_1A) {
+				blobmsg_add_string(bb, "genphy_oui", "");
+				blobmsg_add_string(bb, "genphy_variant", "");
+				blobmsg_add_string(bb, "genphy_url", "");
+			}
+
+			if (IS_MEDIA_WIFI(rif->media)) {
+				struct ieee80211_info *winfo;
+				char rif_bssidstr[18] = {0};
+
+				winfo = (struct ieee80211_info *)rif->mediainfo;
+				if (winfo) {
+					hwaddr_ntoa(winfo->bssid, rif_bssidstr);
+					blobmsg_add_string(bb, "bssid", rif_bssidstr);
+					blobmsg_add_string(bb, "role", role_type2str(winfo->role));
+					blobmsg_add_u32(bb, "bandwidth", winfo->ap_bandwidth);
+					blobmsg_add_u32(bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
+					blobmsg_add_u32(bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
+				} else {
+					dbg("%s: WiFi rif missing mediainfo!\n", __func__);
+				}
+			}
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aaa);
+
+
+		aaa = blobmsg_open_array(bb, "non1905_neighbors");
+		list_for_each_entry(rif, &nbr->iflist, list) {
+			char rif_macstr[18] = {0};
+
+			aaaa = blobmsg_open_table(bb, "");
+			hwaddr_ntoa(rif->macaddr, rif_macstr);
+			blobmsg_add_string(bb, "interface_macaddress", rif_macstr);
+
+			tt = blobmsg_open_array(bb, "neighbors");
+			list_for_each_entry(non, &rif->non1905_nbrlist, list) {
+				char non_macstr[18] = {0};
+
+				hwaddr_ntoa(non->macaddr, non_macstr);
+				blobmsg_add_string(bb, "macaddress", non_macstr);
+			}
+			blobmsg_close_array(bb, tt);
+			blobmsg_close_table(bb, aaaa);
+		}
+		blobmsg_close_array(bb, aaa);
+
+		/*
+		aaa = blobmsg_open_array(bb, "l2_neighbors");
+		list_for_each_entry(l2, &nbr->l2_nbrlist, list) {
+
+			tt = blobmsg_open_table(bb, "");
+			blobmsg_add_string(bb, "macaddress", "TODO");
+			blobmsg_add_string(bb, "behind_macs", "TODO");
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aaa);
+		*/
+
+
+		aaa = blobmsg_open_array(bb, "ieee1905_neighbors");
+		list_for_each_entry(rif, &nbr->iflist, list) {
+			struct i1905_neighbor_interface *nnlink = NULL;
+
+			list_for_each_entry(nnlink, &rif->nbriflist, list) {
+				char macstr[18] = {0};
+				char alstr[18] = {0};
+				char mmacstr[18] = {0};
+				void *ttt;
+
+
+				tt = blobmsg_open_table(bb, "");
+				hwaddr_ntoa(rif->macaddr, macstr);
+				hwaddr_ntoa(nnlink->aladdr, alstr);
+				blobmsg_add_string(bb, "macaddress", macstr);
+				blobmsg_add_string(bb, "neighbor_device_id", alstr);
+				blobmsg_add_u32(bb, "num_metrics", 1);	/* always latest one */
+
+				aaaa = blobmsg_open_array(bb, "metric");
+				ttt = blobmsg_open_table(bb, "");
+				hwaddr_ntoa(nnlink->macaddr, mmacstr);
+				blobmsg_add_string(bb, "neighbor_macaddress", mmacstr);
+				blobmsg_add_u8(bb, "has_bridge", nnlink->has_bridge ? true : false);
+				blobmsg_add_u32(bb, "tx_errors", nnlink->metric.tx_errors);
+				blobmsg_add_u32(bb, "rx_errors", nnlink->metric.rx_errors);
+				blobmsg_add_u32(bb, "tx_packets", nnlink->metric.tx_packets);
+				blobmsg_add_u32(bb, "rx_packets", nnlink->metric.rx_packets);
+				blobmsg_add_u32(bb, "max_macrate", nnlink->metric.max_rate);
+				blobmsg_add_u32(bb, "max_phyrate", nnlink->metric.max_phyrate);
+				blobmsg_add_u32(bb, "link_available", nnlink->metric.available);
+				blobmsg_add_u32(bb, "rssi", nnlink->metric.rssi);
+				blobmsg_close_table(bb, ttt);
+				blobmsg_close_array(bb, aaaa);
+				blobmsg_close_table(bb, tt);
+			}
+		}
+		blobmsg_close_array(bb, aaa);
+
+		aaa = blobmsg_open_array(bb, "bridge_tuples");
+		list_for_each_entry(br, &nbr->brlist, list) {
+			int i;
+
+			tt = blobmsg_open_table(bb, "");
+			aaaa = blobmsg_open_array(bb, "tuple");
+			for (i = 0; i < br->num_macs; i++) {
+				char macstr[18] = {0};
+
+				hwaddr_ntoa(&br->macaddrs[i*6], macstr);
+				blobmsg_add_string(bb, "", macstr);
+			}
+			blobmsg_close_array(bb, aaaa);
+			blobmsg_close_table(bb, tt);
+		}
+		blobmsg_close_array(bb, aaa);
+
+		blobmsg_close_table(bb, t);
+	}
+	blobmsg_close_array(bb, aa);
+	blobmsg_close_table(bb, a);
+
+
+	a = blobmsg_open_table(bb, "network_registrars");
+	{
+		char macstr[18] = {0};
+
+		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_2_4_GHZ], macstr);
+		blobmsg_add_string(bb, "registrar_2", macstr);
+
+		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_5_GHZ], macstr);
+		blobmsg_add_string(bb, "registrar_5", macstr);
+
+		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_60_GHZ], macstr);
+		blobmsg_add_string(bb, "registrar_60", macstr);
+	}
+	blobmsg_close_table(bb, a);
+
+	return 0;
+}
+

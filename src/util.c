@@ -39,6 +39,74 @@
 #include "util.h"
 
 
+#ifndef uuid_strtob
+int uuid_strtob(char *uuidstr, uint8_t *uuid)
+{
+	uint8_t elen[] = {8, 4, 4, 4, 12};
+	char *ptr, *pos, *end;
+	uint8_t *ret;
+	int idx = 0;
+	int i = 0;
+
+
+	if (!uuidstr || !uuid)
+		return -1;
+
+	ptr = uuidstr;
+	end = uuidstr + strlen(uuidstr);
+
+	while (ptr < end) {
+		char tmp[32] = {0};
+
+		pos = ptr;
+		ptr = strchr(pos, '-');
+		if (!ptr) {
+			if (i == 4) {
+				ptr = end;
+				if (ptr - pos != elen[i])
+					return -1;
+
+				strncpy(tmp, pos, elen[i]);
+				ret = strtob(tmp, elen[i] / 2, &uuid[idx]);
+				return !ret ? -1 : 0;
+			}
+
+			return -1;
+		}
+
+		if (ptr - pos != elen[i])
+			return -1;
+
+		strncpy(tmp, pos, elen[i]);
+		ret = strtob(tmp, elen[i] / 2, &uuid[idx]);
+		if (!ret)
+			return -1;
+
+		ptr++;
+		idx += elen[i] / 2;
+		i++;
+	}
+
+	return 0;
+}
+
+int uuid_btostr(uint8_t *uuid, char *uuidstr)
+{
+	if (!uuidstr || !uuid)
+		return -1;
+
+	sprintf(uuidstr,
+		"%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+		uuid[0], uuid[1], uuid[2], uuid[3],
+		uuid[4], uuid[5], uuid[6], uuid[7],
+		uuid[8], uuid[9], uuid[10], uuid[11],
+		uuid[12], uuid[13], uuid[14], uuid[15]);
+
+	return 0;
+}
+
+#endif
+
 void do_daemonize(const char *pidfile)
 {
 	int f;

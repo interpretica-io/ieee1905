@@ -17,8 +17,11 @@
 #include "neigh.h"
 #include "i1905_wsc.h"
 
+#ifdef HAS_UBUS
+#include <libubus.h>
+#endif
 
-#define OBJECT_INVALID	((uint32_t)-1)
+#define OBJECT_INVALID ((uint32_t)-1)
 
 #define IEEE1905_NBR_REMOVED		0x1
 #define IEEE1905_NBR_ADDED		0x2
@@ -44,10 +47,15 @@ struct i1905_private {
 	bool paused;
 	int start_apconfig;
 
+	int cmdsock;
+	struct uloop_fd cmdloop;
+
+#ifdef HAS_UBUS
 	struct ubus_context *ctx;
 	struct ubus_object obj;
 	struct ubus_event_handler evh;
 	struct ubus_object objext;
+#endif
 };
 
 
@@ -74,8 +82,10 @@ struct i1905_interface_private {
 	struct i1905_interface_private_wsc *wsc;
 
 	void *iface;	/* points to i1905_interface */
+#ifdef HAS_UBUS
 	struct ubus_object obj;
 	struct ubus_object_type obj_type;
+#endif
 };
 
 static inline void *i1905_interface_priv(struct i1905_interface_private *p)
@@ -97,10 +107,11 @@ void i1905_run(void *priv);
 int i1905_start();
 int i1905_stop(struct i1905_private *p);
 
+int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u);
+void i1905_stop_cmdserver(struct i1905_private *priv);
+
 int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname);
 
-int i1905_register_misc_events(struct i1905_private *priv);
-int i1905_unregister_misc_events(struct i1905_private *priv);
 
 int i1905_register_nlevents(struct i1905_private *priv);
 void i1905_unregister_nlevents(struct i1905_private *priv);
@@ -240,23 +251,95 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv,
 
 int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macaddr,
 				     uint8_t *new_macaddr);
-
+#ifdef EXTENSION_ALLOWED
 int extmodule_maybe_process_cmdu(struct list_head *extensions,
 				 struct cmdu_buff *rxf);
 
-int i1905_publish_object(struct i1905_private *p, const char *objname);
-int i1905_remove_object(struct i1905_private *p);
-int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname);
-int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname);
-
 struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 					     const char *name);
+
 int i1905_unload_extmodule(struct i1905_extmodule *mod);
 
 int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...);
 
 int extmodules_load(int argc, char *argv[], struct list_head *extensions);
 int extmodules_unload(struct list_head *extensions);
+
+#else
+static inline int extmodule_maybe_process_cmdu(struct list_head *extensions,
+					       struct cmdu_buff *rxf)
+{
+	return -2;
+}
+
+static inline struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
+							   const char *name)
+{
+	return NULL;
+}
+
+static inline int i1905_unload_extmodule(struct i1905_extmodule *mod)
+{
+	return 0;
+}
+
+static inline int extmodules_load(int argc, char *argv[], struct list_head *extensions)
+{
+	return 0;
+}
+
+static inline int extmodules_unload(struct list_head *extensions)
+{
+	return 0;
+}
+
+static inline int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...)
+{
+	return 0;
+}
+#endif
+
+#ifdef HAS_UBUS
+int i1905_publish_object(struct i1905_private *p, const char *objname);
+int i1905_remove_object(struct i1905_private *p);
+int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname);
+int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname);
+
+int i1905_register_misc_events(struct i1905_private *priv);
+int i1905_unregister_misc_events(struct i1905_private *priv);
+
+#else
+/* TODO: socket based cli */
+static inline int i1905_publish_object(struct i1905_private *p, const char *objname)
+{
+	return 0;
+}
+
+static inline int i1905_remove_object(struct i1905_private *p)
+{
+	return 0;
+}
+
+static inline int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname)
+{
+	return 0;
+}
+
+static inline int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname)
+{
+	return 0;
+}
+
+static inline int i1905_register_misc_events(struct i1905_private *priv)
+{
+	return 0;
+}
+
+static inline int i1905_unregister_misc_events(struct i1905_private *priv)
+{
+	return 0;
+}
+#endif
 
 struct i1905_dm *i1905_dm_get();
 int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg);
@@ -303,5 +386,11 @@ int i1905_dm_neighbor_update_non1905_neighbors(struct i1905_interface *iface,
 int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
 int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv);
+
+
+int i1905_dump_info(struct i1905_private *priv, void *info);
+int i1905_dump_neighbors(struct i1905_private *priv, void *info);
+int i1905_dump_links(struct i1905_private *priv, void *info);
+int i1905_dump_non1905neighbors(struct i1905_private *priv, void *info);
 
 #endif /* I1905_H */

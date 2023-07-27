@@ -47,6 +47,7 @@ int main(int argc, char **argv)
 		.ubus_sockpath = NULL,
 		.pidfile = IEEE1905_PIDFILE,
 		.objname = IEEE1905_OBJECT,
+		.cmdpath = IEEE1905_CMDPATH,
 		.daemonize = false,
 		.conffile = IEEE1905_CONFFILE,
 		.confpath = IEEE1905_CONFFILE_PATH,

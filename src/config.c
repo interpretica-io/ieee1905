@@ -22,12 +22,12 @@
 #include <libubox/uloop.h>
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
-#include <libubus.h>
 #include <uci.h>
 #include <uci_blob.h>
 
 #include <easy/easy.h>
 
+#include "debug.h"
 #include "bufutil.h"
 #include "util.h"
 #include "config.h"
@@ -206,8 +206,8 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		cfg->macaddr[0] |= 0x02;
 		cfg->update_config = true;
 
-		fprintf(stderr, "%s: random al-addr = " MACFMT "\n",
-			__func__, MAC2STR(cfg->macaddr));
+		dbg("%s: random aladdr = " MACFMT "\n", __func__,
+		    MAC2STR(cfg->macaddr));
 	}
 
 	if (tb[I1905_PRIMARY_VLANID]) {
@@ -586,7 +586,7 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 
 	n = calloc(1, sizeof(*n));
 	if (n) {
-		fprintf(stderr, "%s: name = %s\n", __func__, name);
+		dbg("%s: name = %s\n", __func__, name);
 		strncpy(n->ifname, name, 15);
 	}
 
@@ -707,10 +707,11 @@ void i1905_config_free(struct i1905_config *cfg)
 	list_flush(&cfg->reglist, struct i1905_apconfig, list);
 }
 
-int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
+int i1905_reconfig(struct i1905_config *cfg, struct i1905_useropts *u)
 {
 	struct uci_context *ctx;
 	struct uci_package *pkg;
+	uint8_t aladdr[6] = {0};
 	struct uci_element *e;
 	int ret = 0;
 
@@ -719,12 +720,12 @@ int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
 	if (!ctx)
 		return -1;
 
-	if (path) {
-		uci_set_confdir(ctx, path);
-		fprintf(stderr, "config path: %s  file: %s\n", path, file);
+	if (u->confpath) {
+		uci_set_confdir(ctx, u->confpath);
+		dbg("%s: config path set to '%s'\n", __func__, u->confpath);
 	}
 
-	if (uci_load(ctx, file, &pkg)) {
+	if (uci_load(ctx, u->conffile, &pkg)) {
 		uci_free_context(ctx);
 		return -1;
 	}
@@ -742,17 +743,22 @@ int i1905_reconfig(struct i1905_config *cfg, const char *path, const char *file)
 
 	if (cfg->update_config) {
 		struct uci_section *s;
-		char aladdr[18] = {0};
+		char alstr[18] = {0};
 
 		s = uci_lookup_section(ctx, pkg, "ieee1905");
 		if (s) {
-			hwaddr_ntoa(cfg->macaddr, aladdr);
-			uci_add_option(ctx, pkg, s, "macaddress", aladdr, false);
+			hwaddr_ntoa(cfg->macaddr, alstr);
+			uci_add_option(ctx, pkg, s, "macaddress", alstr, false);
 			uci_commit(ctx, &pkg, false);
 		}
 	}
 
 	uci_free_context(ctx);
+
+	/* override config's aladdr if user provided one */
+	if (u->alid && hwaddr_aton(u->alid, aladdr))
+		memcpy(cfg->macaddr, aladdr, 6);
+
 	return ret;
 }
 
@@ -780,8 +786,11 @@ int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
 	return 0;
 }
 
-int i1905_config_defaults(struct i1905_config *cfg)
+int i1905_config_defaults(struct i1905_config *cfg, struct i1905_useropts *u)
 {
+	uint8_t aladdr[6] = {0};
+
+	cfg->enabled = true;
 	cfg->registrar = 0;
 	cfg->primary_vid = 0;
 
@@ -789,6 +798,9 @@ int i1905_config_defaults(struct i1905_config *cfg)
 	INIT_LIST_HEAD(&cfg->extlist);
 	INIT_LIST_HEAD(&cfg->reglist);
 	cfg->url = NULL;
+
+	if (u->alid && hwaddr_aton(u->alid, aladdr))
+		memcpy(cfg->macaddr, aladdr, 6);
 
 	strcpy(cfg->manufacturer, WPS_DEFAULT_MANUFACTURER);
 	strcpy(cfg->model_name, WPS_DEFAULT_MODEL_NAME);

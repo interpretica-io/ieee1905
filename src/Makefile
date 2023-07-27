@@ -9,7 +9,7 @@ ifeq ($(CC),clang)
 endif
 
 header-files=cmdu.h cmdu_ackq.h 1905_tlvs.h i1905_wsc.h bufutil.h \
-	timer_impl.h i1905_extension.h
+	timer_impl.h
 
 lib-files=libmidgen.so libieee1905.so
 bin-files=ieee1905d
@@ -22,16 +22,25 @@ OBJS =  cmdu_input.o  \
 	i1905.o \
 	i1905_dm.o \
 	i1905_al.o \
-	i1905_extension.o \
-	i1905_ubus.o \
 	i1905_netlink.o \
 	debug.o \
 	cmdufrag.o \
 	neigh.o \
+	i1905_cmd.o \
+	i1905_cmdresp.o \
 	main.o
+
+ifneq (,$(findstring EXTENSION_ALLOWED,$(CFLAGS)))
+OBJS += i1905_extension.o
+header-files += i1905_extension.h
+endif
 
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
 OBJS += i1905_wifi.o
+endif
+
+ifneq (,$(findstring HAS_UBUS,$(CFLAGS)))
+OBJS += i1905_ubus.o
 endif
 
 LIBOBJS = timer.o \
@@ -79,9 +88,11 @@ ieee1905d: $(OBJS)
 
 
 extmods:
+ifneq (,$(findstring EXTENSION_ALLOWED,$(CFLAGS)))
 	@echo "$(extmod_subdirs)"
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i all; done
 	$(MAKE) -C extensions/topology all
+endif
 
 tests: fuzz
 	#$(MAKE) -C tests all
@@ -110,7 +121,9 @@ docs:
 -include Makefile.inc
 
 install: install-headers install-libs install-bins
+ifneq (,$(findstring EXTENSION_ALLOWED,$(CFLAGS)))
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i install; done
+endif
 
 clean:
 	rm -f *.o *.so $(EXECS)

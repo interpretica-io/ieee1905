@@ -21,28 +21,20 @@
 #define SHA256_MAC_LEN	32
 #define AES_BLOCK_SIZE	16
 
-int PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, uint16_t *priv_len,
-				      uint8_t **pub, uint16_t *pub_len);
+int PLATFORM_GENERATE_DH_KEY_PAIR(uint8_t **priv, size_t *privlen,
+				  uint8_t **pub, size_t *publen);
 
-int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shared_secret,
-					uint16_t *shared_secret_len,
-					uint8_t *remote_pub,
-					uint16_t remote_pub_len,
-					uint8_t *local_priv,
-					uint8_t local_priv_len);
+int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shkey, size_t *shkeylen,
+				      uint8_t *peer_pub, size_t peer_publen,
+				      uint8_t *local_priv, size_t local_privlen,
+				      uint8_t *local_pub, size_t local_publen);
 
+int PLATFORM_SHA256(int num, const uint8_t *addr[], const size_t *len,
+		    uint8_t *digest);
 
-int PLATFORM_SHA256(size_t num_elem, const uint8_t *addr[], const size_t *len,
-		    uint8_t *mac);
+int PLATFORM_HMAC_SHA256(const uint8_t *key, size_t keylen, int num,
+			 const uint8_t *addr[], const size_t *len, uint8_t *hmac);
 
-
-
-int PLATFORM_HMAC_SHA256(const uint8_t *key, size_t key_len, size_t num_elem,
-			 const uint8_t *addr[], const size_t *len, uint8_t *mac);
-
-
-int SHA256_PRF(const uint8_t *key, size_t key_len, const char *label,
-	       const uint8_t *data, size_t data_len, uint8_t *buf, size_t buf_len);
 
 int PLATFORM_AES_ENCRYPT(uint8_t *key, uint8_t *iv, uint8_t *data, uint32_t data_len);
 int PLATFORM_AES_DECRYPT(uint8_t *key, uint8_t *iv, uint8_t *data, uint32_t data_len);
@@ -54,6 +46,9 @@ int AES_WRAP_128(uint8_t *key, uint8_t *plain, size_t plen,
 int AES_UNWRAP_128(uint8_t *key, uint8_t *cipher, size_t clen,
 		   uint8_t *plain, size_t *plen);
 
+
+int SHA256_PRF(const uint8_t *key, size_t key_len, const char *label,
+	       const uint8_t *data, size_t data_len, uint8_t *buf, size_t buf_len);
 
 int omac1_aes_vector(const uint8_t *key, size_t key_len, size_t num_elem,
 		     const uint8_t *addr[], const size_t *len, uint8_t *mac);

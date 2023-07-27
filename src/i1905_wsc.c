@@ -157,7 +157,7 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 		 uint16_t *m1_size, void **key)
 {
 	uint8_t oui[4] = { 0x00, 0x50, 0xf2, 0x00 };
-	struct wsc_key *private_key;
+	struct wsc_key *wkey;
 	uint8_t nonce_e[16];
 	uint8_t *buf;
 	uint8_t *p;
@@ -170,59 +170,38 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 				       WFA_VENDOR_ID_3, WFA_ELEM_VERSION2,
 				       0x1, WPS_VERSION };
 
-	uint8_t *priv, *pub;
-	uint16_t priv_len = 0, pub_len = 0;
-
-
 
 	buf = calloc(1000, sizeof(uint8_t));
 	if (!buf)
 		return -ENOMEM;
 
+	wkey = calloc(1, sizeof(*wkey));
+	if (!wkey) {
+		free(buf);
+		fprintf(stderr, "-ENOMEM\n");
+		return -ENOMEM;
+	}
 
 	/* generate keys */
-	PLATFORM_GENERATE_DH_KEY_PAIR(&priv, &priv_len, &pub, &pub_len);
-	fprintf(stderr, "privlen = %d  publen = %d\n", priv_len, pub_len);
-
-	private_key = calloc(1, sizeof(*private_key));
-	if (!private_key) {
+	if (PLATFORM_GENERATE_DH_KEY_PAIR(&wkey->key, &wkey->keylen, &wkey->pub, &wkey->publen) != 0) {
+		free(wkey);
 		free(buf);
-		free(priv);
-		free(pub);
-		fprintf(stderr, "-ENOMEM\n");
-		return -ENOMEM;
+		return -1;
 	}
 
-	private_key->key = calloc(priv_len, sizeof(uint8_t));
-	if (!private_key->key) {
-		free(private_key);
-		free(buf);
-		free(priv);
-		free(pub);
-		fprintf(stderr, "-ENOMEM\n");
-		return -ENOMEM;
-	}
-	private_key->keylen = priv_len;
-	if (priv_len > 0)
-		memcpy(private_key->key, priv, priv_len);
-
-	memcpy(private_key->macaddr, in->macaddr, 6);
-
+	memcpy(wkey->macaddr, in->macaddr, 6);
 	get_random_bytes(16, nonce_e);
-	memcpy(private_key->nonce, nonce_e, 16);
-
-
+	memcpy(wkey->nonce, nonce_e, 16);
 
 	p = buf;
 	rem = 1000;
-
 
 	if (wsc_put_u8(&p, &rem, ATTR_VERSION, 0x10) ||
 	    wsc_put_u8(&p, &rem, ATTR_MSG_TYPE, WPS_M1) ||
 	    wsc_put(&p, &rem, ATTR_UUID_E, in->uuid, 16) ||
 	    wsc_put(&p, &rem, ATTR_MAC_ADDR, in->macaddr, 6) ||
 	    wsc_put(&p, &rem, ATTR_ENROLLEE_NONCE, nonce_e, 16) ||
-	    wsc_put(&p, &rem, ATTR_PUBLIC_KEY, pub, pub_len) ||
+	    wsc_put(&p, &rem, ATTR_PUBLIC_KEY, wkey->pub, wkey->publen) ||
 	    wsc_put_u16(&p, &rem, ATTR_AUTH_TYPE_FLAGS, in->auth_type) ||
 	    wsc_put_u16(&p, &rem, ATTR_ENCR_TYPE_FLAGS, in->enc_type) ||
 	    wsc_put_u8(&p, &rem, ATTR_CONN_TYPE_FLAGS, WPS_CONN_ESS) ||
@@ -240,34 +219,17 @@ int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 	    wsc_put_u16(&p, &rem, ATTR_CONFIG_ERROR, WPS_CFG_NO_ERROR) ||
 	    wsc_put_u32(&p, &rem, ATTR_OS_VERSION, 0x80000000 | in->os_version) ||
 	    wsc_put(&p, &rem, ATTR_VENDOR_EXTENSION, ver2_vendor_ext, 6)) {
-		free(private_key->key);
-		free(private_key);
+		free(wkey->key);
+		free(wkey->pub);
+		free(wkey);
 		free(buf);
-		free(priv);
-		free(pub);
 		fprintf(stderr, "Error adding wsc attributes\n");
 		return -1;
 	}
 
-#if 0
-	if (wsc->last_msg)
-		free(wsc->last_msg);
-
-	if (wsc->key)
-		free(wsc->key);
-
-	wsc->last_msg = buf;
-	wsc->last_msglen = labs(p - buf);
-	wsc->key = private_key;
-#endif
-
 	*m1 = buf;
 	*m1_size = labs(p - buf);
-	*key = private_key;
-
-	free(pub);
-	free(priv);
-
+	*key = wkey;
 	return 0;
 }
 
@@ -313,14 +275,6 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		 struct wsc_vendor_ie *ven_ies, uint8_t num_ven_ies,
 		 uint8_t **m2, uint16_t *m2_size)
 {
-#if 0
-	uint8_t oui[4] = { 0x00, 0x50, 0xf2, 0x00 };
-
-	uint8_t pdev_type[8] = { 0, WPS_DEV_NETWORK_INFRA,
-				 oui[0], oui[1], oui[2], oui[3],
-				 0, WPS_DEV_NETWORK_INFRA_ROUTER};
-#endif
-
 	uint8_t ver2_vendor_ext[6] = { 0x00, 0x37, 0x2a,
 				       WFA_ELEM_VERSION2, 0x1, WPS_VERSION };
 
@@ -338,10 +292,10 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	uint8_t *m1_nonce = NULL;
 	uint8_t m1_rf_band = 0;
 
-	uint16_t local_privkey_len;
+	size_t local_privkey_len;
 	uint8_t *local_privkey;
-	uint16_t priv_len = 0;
-	uint16_t pub_len = 0;
+	size_t priv_len = 0;
+	size_t pub_len = 0;
 	uint8_t nonce_r[16];
 	uint8_t *priv;
 	uint8_t *pub;
@@ -418,7 +372,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 	if (ret)
 		return -1;
 
-	fprintf(stderr, "plen|%d|, publen|%d|\n", priv_len, pub_len);
+	fprintf(stderr, "privlen = %zu, publen = %zu\n", priv_len, pub_len);
 	local_privkey = priv;
 	local_privkey_len = priv_len;
 
@@ -426,7 +380,7 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 		uint8_t keys[WPS_AUTHKEY_LEN + WPS_KEYWRAPKEY_LEN + WPS_EMSK_LEN];
 		uint8_t dhkey[SHA256_MAC_LEN];
 		uint8_t kdk[SHA256_MAC_LEN];
-		uint16_t shared_secret_len;
+		size_t shared_secret_len;
 		uint8_t *shared_secret;
 		const uint8_t *addr[3];
 		size_t len[3];
@@ -442,7 +396,8 @@ int wsc_build_m2(uint8_t *m1, uint16_t m1_size, struct wps_credential *cred,
 							m1_pubkey,
 							m1_pubkey_len,
 							local_privkey,
-							local_privkey_len);
+							local_privkey_len,
+							pub, pub_len);
 
 		if (ret)
 			goto out;
@@ -748,8 +703,6 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	char device_name[33] = {0};
 	char model_name[33] = {0};
 
-	uint8_t *m1_privkey;
-	uint16_t m1_privkey_len;
 	uint8_t *m1_macaddr;
 	uint8_t *m1_nonce;
 
@@ -774,10 +727,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	}
 
 
-	//k = (struct wsc_key *)wsc->key;
 	k = (struct wsc_key *)key;
-	m1_privkey = k->key;
-	m1_privkey_len = k->keylen;
 	m1_macaddr = k->macaddr;
 	m1_nonce = k->nonce;
 
@@ -901,7 +851,7 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 	/* derive keys - authkey, keywrapkey and emsk */
 	{
 		uint8_t *shared_secret;
-		uint16_t shared_secret_len;
+		size_t shared_secret_len;
 		const uint8_t *addr[3];
 		size_t len[3];
 		uint8_t dhkey[SHA256_MAC_LEN];
@@ -913,8 +863,8 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 							&shared_secret_len,
 							m2_pubkey,
 							m2_pubkey_len,
-							m1_privkey,
-							m1_privkey_len);
+							k->key, k->keylen,
+							k->pub, k->publen);
 		if (ret)
 			return -1;
 

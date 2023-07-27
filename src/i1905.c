@@ -33,7 +33,6 @@
 #include <libubox/uloop.h>
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
-#include <libubus.h>
 
 #include <easy/easy.h>
 
@@ -80,6 +79,7 @@ int if_getmediatype(const char *ifname, enum if_mediatype *mtype)
 	return 0;
 }
 
+#ifdef EXTENSION_ALLOWED
 static struct i1905_extmodule *i1905_lookup_extension(struct i1905_private *p,
 						      const char *name)
 {
@@ -192,16 +192,17 @@ int i1905_extension_stop(struct i1905_private *p, char *name)
 
 	return 0;
 }
+#endif /* EXTENSION_ALLOWED */
 
 int i1905_start(struct i1905_private *p)
 {
-	fprintf(stderr, "TODO\n");
+	dbg("%s: -TODO-\n", __func__);
 	return 0;
 }
 
 int i1905_stop(struct i1905_private *p)
 {
-	fprintf(stderr, "TODO\n");
+	dbg("%s: -TODO-\n", __func__);
 	return 0;
 }
 
@@ -946,7 +947,7 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 
 	sk = socket(AF_PACKET, SOCK_RAW, htons(ETHERTYPE_1905));
 	if (sk < 0) {
-		fprintf(stderr, "packet socket err\n");
+		warn("%s: socket() %s\n", __func__, strerror(errno));
 		return -1;
 	}
 
@@ -956,7 +957,7 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 	}
 
 	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
-		fprintf(stderr, "reuseaddr err\n");
+		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
 		close(sk);
 		return -1;
 	}
@@ -967,7 +968,7 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 	sa.sll_halen = ETH_ALEN;
 	sa.sll_ifindex = ifindex;
 	if ((bind(sk, (struct sockaddr *)&sa, sizeof(struct sockaddr_ll))) != 0) {
-		fprintf(stderr, "bind() error\n");
+		warn("%s: bind() %s\n", __func__, strerror(errno));
 		close(sk);
 		return -1;
 	}
@@ -979,8 +980,7 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 	mr.mr_alen = 6;
 	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x13", 6);
 	if (setsockopt(sk, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr)) < 0) {
-		fprintf(stderr, "%s: setsockopt error (%s)\n", __func__,
-			strerror(errno));
+		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
 		close(sk);
 		return -1;
 	}
@@ -992,6 +992,7 @@ static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 	if (ret) {
 		close(sk);
 		priv->sock_1905 = -1;
+		warn("%s: uloop_fd_add() %s\n", __func__, strerror(errno));
 		return -1;
 	}
 
@@ -1034,7 +1035,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		ifpriv->rxlldp = cmdu_alloc_default();
 		rxf = ifpriv->rxlldp;
 		if (!rxf) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			dbg("%s: -ENOMEM\n", __func__);
 			return;
 		}
 
@@ -1091,7 +1092,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 
 	sk = socket(AF_PACKET, SOCK_RAW, htons(ETHERTYPE_LLDP));
 	if (sk < 0) {
-		fprintf(stderr, "socket err\n");
+		warn("%s: socket() %s\n", __func__, strerror(errno));
 		return -1;
 	}
 
@@ -1101,7 +1102,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	}
 
 	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
-		fprintf(stderr, "reuseaddr err\n");
+		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
 		close(sk);
 		return -1;
 	}
@@ -1112,7 +1113,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	sa.sll_halen = ETH_ALEN;
 	sa.sll_ifindex = ifindex;
 	if ((bind(sk, (struct sockaddr *)&sa, sizeof(struct sockaddr_ll))) != 0) {
-		fprintf(stderr, "bind() error\n");
+		warn("%s: bind() %s\n", __func__, strerror(errno));
 		close(sk);
 		return -1;
 	}
@@ -1124,8 +1125,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	mr.mr_alen = ETH_ALEN;
 	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x0E", ETH_ALEN);
 	if (setsockopt(sk, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr)) < 0) {
-		fprintf(stderr, "%s: setsockopt error (%s)\n", __func__,
-			strerror(errno));
+		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
 		close(sk);
 		return -1;
 	}
@@ -1137,6 +1137,7 @@ static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
 	if (ret) {
 		close(sk);
 		priv->sock_lldp = -1;
+		warn("%s: uloop_fd_add() %s\n", __func__, strerror(errno));
 		return -1;
 	}
 
@@ -1191,7 +1192,7 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 
 	wsc = calloc(1, sizeof(*wsc));
 	if (!wsc) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		warn("%s: calloc() %s\n", __func__, strerror(errno));
 		return -ENOMEM;
 	}
 
@@ -1384,7 +1385,7 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 
 	ret = i1905_init_interface(priv, iface, i1905_setup_interface_priv);
 	if (ret) {
-		fprintf(stderr, "ERROR init interface %s\n", ifname);
+		warn("%s: Error init interface %s\n", __func__, ifname);
 		//TODO: free
 		return NULL;
 	}
@@ -1499,9 +1500,6 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				iface->brport = if_brportnum(ifnames[i]);
 				iface->br_ifindex = br_ifindex;
 				iface->nomaster = 0;
-				/* fprintf(stderr, "%s: aladdr = " MACFMT "\n",
-					__func__, MAC2STR(cfg->macaddr)); */
-
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
 
@@ -1896,7 +1894,7 @@ int i1905_apconfig_request(void *priv, uint8_t band)
 	if (!forall_radios) {
 #if 0
 		if (i1905_has_registrar(p, freqband) && p->start_apconfig == 1) {
-			fprintf(stderr, "Self is registrar on band %d\n", band);
+			dbg("Self is registrar on band %d\n", band);
 			p->start_apconfig = 0;
 			return -EINVAL;
 		}
@@ -1980,20 +1978,20 @@ int i1905_init(void **priv, void *opts)
 	snprintf(p->al_ifname, 16, "%s", "i1905");	//TODO:
 
 	uloop_init();
+#ifdef HAS_UBUS
 	p->ctx = ubus_connect(uopts->ubus_sockpath);
 	if (!p->ctx) {
 		err("Failed to connect to ubus\n");
 		goto out_err;
 	}
 	ubus_add_uloop(p->ctx);
+#endif
 
 	/* read from config */
-	i1905_config_defaults(&p->cfg);
-	ret = i1905_reconfig(&p->cfg, uopts->confpath, uopts->conffile);
-	if (ret) {
-		err("Invalid config\n");
-		goto out_err;
-	}
+	i1905_config_defaults(&p->cfg, uopts);
+	ret = i1905_reconfig(&p->cfg, uopts);
+	if (ret)
+		warn("Invalid config. Proceeding with defaults..\n");
 
 	i1905_dump_config(&p->cfg);
 
@@ -2023,8 +2021,13 @@ int i1905_init(void **priv, void *opts)
 	if (ret)
 		goto out_err;
 
-	i1905_load_extensions(p);
+	ret = i1905_start_cmdserver(p, uopts);
+	if (ret)
+		warn("Failed to start cmdserver.. cli will not be available\n");
 
+#ifdef EXTENSION_ALLOWED
+	i1905_load_extensions(p);
+#endif
 
 	timer_init(&p->hbtimer, heartbeat_timer_cb);
 	timer_init(&p->topotimer, topology_timer_cb);
@@ -2032,7 +2035,6 @@ int i1905_init(void **priv, void *opts)
 
 	timer_set(&p->hbtimer, 1000);
 	timer_set(&p->topotimer, 1500);
-
 
 	*priv = p;
 	return 0;
@@ -2063,18 +2065,23 @@ int i1905_exit(void *handle)
 	timer_del(&priv->hbtimer);
 	timer_del(&priv->refreshtimer);
 
+	i1905_stop_cmdserver(priv);
 	i1905_unregister_misc_events(priv);
 	i1905_unregister_nlevents(priv);
 
 	i1905_remove_object(priv);
 
+#ifdef EXTENSION_ALLOWED
 	i1905_unload_extensions(priv);
+#endif
 
 	i1905_exit_al(priv);
 
 	i1905_config_free(&priv->cfg);
 
+#ifdef HAS_UBUS
 	ubus_free(priv->ctx);
+#endif
 
 	uloop_done();
 
