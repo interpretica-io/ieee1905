@@ -95,12 +95,6 @@ static inline void *i1905_interface_priv(struct i1905_interface_private *p)
 
 struct i1905_private *i1905_selfdevice_to_context(struct i1905_selfdevice *dev);
 
-int i1905_extension_register(struct i1905_private *p, char *name);
-int i1905_extension_unregister(struct i1905_private *p, char *name);
-int i1905_extension_start(struct i1905_private *p, char *name);
-int i1905_extension_stop(struct i1905_private *p, char *name);
-
-
 int i1905_init(void **priv, void *user_opts);
 int i1905_exit(void *priv);
 void i1905_run(void *priv);
@@ -265,6 +259,11 @@ int i1905_extmodules_notify(struct i1905_private *priv, uint32_t event, ...);
 int extmodules_load(int argc, char *argv[], struct list_head *extensions);
 int extmodules_unload(struct list_head *extensions);
 
+int i1905_extension_register(struct i1905_private *p, char *name);
+int i1905_extension_unregister(struct i1905_private *p, char *name);
+int i1905_extension_start(struct i1905_private *p, char *name);
+int i1905_extension_stop(struct i1905_private *p, char *name);
+
 #else
 static inline int extmodule_maybe_process_cmdu(struct list_head *extensions,
 					       struct cmdu_buff *rxf)
@@ -297,7 +296,27 @@ static inline int i1905_extmodules_notify(struct i1905_private *priv, uint32_t e
 {
 	return 0;
 }
-#endif
+
+static inline int i1905_extension_register(struct i1905_private *p, char *name)
+{
+	return 0;
+}
+
+static inline int i1905_extension_unregister(struct i1905_private *p, char *name)
+{
+	return 0;
+}
+
+static inline int i1905_extension_start(struct i1905_private *p, char *name)
+{
+	return 0;
+}
+
+static inline int i1905_extension_stop(struct i1905_private *p, char *name)
+{
+	return 0;
+}
+#endif /* EXTENSION_ALLOWED */
 
 #ifdef HAS_UBUS
 int i1905_publish_object(struct i1905_private *p, const char *objname);
@@ -388,9 +407,10 @@ int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv);
 
 
-int i1905_dump_info(struct i1905_private *priv, void *info);
-int i1905_dump_neighbors(struct i1905_private *priv, void *info);
-int i1905_dump_links(struct i1905_private *priv, void *info);
-int i1905_dump_non1905neighbors(struct i1905_private *priv, void *info);
+int i1905_dump_info(struct i1905_private *priv, void *out);
+int i1905_dump_neighbors(struct i1905_private *priv, void *out);
+int i1905_dump_links(struct i1905_private *priv, void *out);
+int i1905_dump_non1905neighbors(struct i1905_private *priv, void *out);
+int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out);
 
 #endif /* I1905_H */

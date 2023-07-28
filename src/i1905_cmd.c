@@ -98,6 +98,42 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		dprintf(cli, "%s\n", jresp);
 		blob_buf_free(&bb);
 		free(jresp);
+	} else if (!strcmp(cmdname, "cmdu")) {
+		struct blob_buf bo = {0};
+		struct blob_buf bi = {0};
+		char *jresp;
+
+
+		blob_buf_init(&bo, 0);
+		blob_buf_init(&bi, 0);
+		if (!blobmsg_add_json_from_string(&bi, args)) {
+			dbg("%s: blobmsg from json-string error\n", __func__);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		/*
+		struct blob_buf bp = {0};
+		struct blob_attr *attr;
+		size_t rem;
+
+		blob_buf_init(&bp, 0);
+		blobmsg_for_each_attr(attr, bi.head, rem) {
+			blobmsg_add_blob(&bp, attr);
+		}
+		*/
+
+		i1905_do_cmdu_tx(priv, bi.head, &bo);
+
+		jresp = blobmsg_format_json(bo.head, true);
+		if (!jresp) {
+			blob_buf_free(&bo);
+			return -1;
+		}
+
+		dprintf(cli, "%s\n", jresp);
+		blob_buf_free(&bo);
+		free(jresp);
 	} else {
 		dprintf(cli, "Unknown command: %s\n", cmdname);
 	}
@@ -110,6 +146,7 @@ static void i1905_process_cmdline(struct i1905_private *priv, int cli, char *buf
 	char *cmdline, *cmdname, *args;
 	char *line, *ptr, *saveptr;
 	struct json_object *jmsg;
+	int i = 0;
 
 
 	ptr = buffer;
@@ -131,16 +168,19 @@ static void i1905_process_cmdline(struct i1905_private *priv, int cli, char *buf
 	dbg("%s: cli command: %s\n", __func__, cmdname);
 	dbg("%s:        args: %s\n", __func__, args);
 
-	/* json validate the passed args */
-	jmsg = json_tokener_parse(args);
-	if (!jmsg) {
-		printf("Invalid json cmdline\n");
-		goto out;
-	}
+	while (i <= strlen(args) && args[i++] == ' ');
+	if (i <= strlen(args)) {
+		/* json validate the passed args */
+		jmsg = json_tokener_parse(args);
+		if (!jmsg) {
+			dbg("%s: Invalid json cmdline\n", __func__);
+			goto out;
+		}
 
-	if (!json_object_is_type(jmsg, json_type_object)) {
-		json_object_put(jmsg);
-		goto out;
+		if (!json_object_is_type(jmsg, json_type_object)) {
+			json_object_put(jmsg);
+			goto out;
+		}
 	}
 
 	i1905_handle_command(priv, cli, cmdname, args);

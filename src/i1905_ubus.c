@@ -478,186 +478,24 @@ int i1905_ubus_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		       struct blob_attr *msg)
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
-	struct blob_attr *tb[NUM_CMDU_TX_POLICY];
-	struct i1905_interface_private *ifpriv;
-	struct i1905_interface *iface = NULL;
-	char dst_macstr[18] = {0};
-	char src_macstr[18] = {0};
-	char outifname[16] = {0};
-	struct blob_buf bb = {};
-	uint8_t dst[6] = {0};
-	uint8_t src[6] = {0};
-	uint8_t *data = NULL;
-	uint16_t type = 0;
-	uint16_t mid = 0;
-	uint16_t vid = 0;
-	int data_len = 0;
-	int ret = 0;
+	struct blob_buf bb;
+	int ret;
 
-
-
-	blobmsg_parse(cmdu_tx_policy, NUM_CMDU_TX_POLICY, tb,
-		      blob_data(msg), blob_len(msg));
-
-	/* cmdu type and destination macaddress are mandatory */
-	if (!tb[CMDU_TX_DST] || !tb[CMDU_TX_TYPE])
-		return UBUS_STATUS_INVALID_ARGUMENT;
-
-
-	if (tb[CMDU_TX_DST]) {
-		strncpy(dst_macstr, blobmsg_data(tb[CMDU_TX_DST]),
-			sizeof(dst_macstr)-1);
-
-		if (hwaddr_aton(dst_macstr, dst) == NULL)
-			return UBUS_STATUS_INVALID_ARGUMENT;
-
-		if (hwaddr_is_zero(dst))
-			return UBUS_STATUS_INVALID_ARGUMENT;
-	}
-
-	if (tb[CMDU_TX_SRC]) {
-		strncpy(src_macstr, blobmsg_data(tb[CMDU_TX_SRC]),
-			sizeof(src_macstr)-1);
-
-		if (hwaddr_aton(src_macstr, src) == NULL)
-			return UBUS_STATUS_INVALID_ARGUMENT;
-	}
-
-	if (tb[CMDU_TX_TYPE])
-		type = blobmsg_get_u32(tb[CMDU_TX_TYPE]);
-
-	if (tb[CMDU_TX_MID])
-		mid = blobmsg_get_u32(tb[CMDU_TX_MID]);
-
-	if (tb[CMDU_TX_VID]) {
-		vid = (uint16_t)blobmsg_get_u32(tb[CMDU_TX_VID]);
-		if (vid > 4094)
-			vid = 0;
-	}
-
-	if (tb[CMDU_TX_DATA]) {
-		int data_strlen = 0;
-		char *data_str = NULL;
-
-		data_strlen = blobmsg_data_len(tb[CMDU_TX_DATA]);
-		data_len = (data_strlen - 1) / 2;
-		data_str = calloc(1, data_strlen * sizeof(char));
-		data = calloc(1, data_len * sizeof(uint8_t));
-
-		if (data_str && data) {
-			strncpy(data_str, blobmsg_data(tb[CMDU_TX_DATA]), data_strlen);
-			strtob(data_str, data_len, data);
-		}
-
-		if (data_str)
-			free(data_str);
-	}
-
-	if (tb[CMDU_TX_IFNAME]) {
-		strncpy(outifname, blobmsg_data(tb[CMDU_TX_IFNAME]), 16);
-		outifname[15] = '\0';
-		iface = i1905_ifname_to_interface(p, outifname);
-		if (!iface) {
-			dbg("%s: %s is not a 1905 interface\n", __func__, outifname);
-			return UBUS_STATUS_INVALID_ARGUMENT;
-		}
-	}
-
-	if (hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst)) {
-		bool lo = true;
-
-		if (!mid)
-			mid = cmdu_get_next_mid();
-
-		/* send out through all interfaces */
-		list_for_each_entry(iface, &p->dm.self.iflist, list) {
-			ifpriv = iface->priv;
-			ret &= i1905_cmdu_tx(ifpriv, vid, dst, src, type, &mid,
-					     data, data_len, lo);
-			lo = false;
-			/* if any ret = 0, return success */
-		}
-	} else if (hwaddr_equal(dst, p->dm.self.aladdr)) {
-
-		if (list_empty(&p->dm.self.iflist)) {
-			if (data)
-				free(data);
-			return UBUS_STATUS_INVALID_ARGUMENT;
-		}
-
-		iface = i1905_lookup_interface(p, "lo");
-		if (!iface) {
-			if (data)
-				free(data);
-			return UBUS_STATUS_INVALID_ARGUMENT;
-		}
-
-		ifpriv = iface->priv;
-		ret = i1905_cmdu_tx(ifpriv, vid, dst, src, type, &mid,
-				    data, data_len, true);
-	} else {
-		struct i1905_neighbor_interface *nif;
-		struct neigh_entry *ent = NULL;
-
-		ret = -1;
-
-		if (iface) {
-			ret = i1905_cmdu_tx(iface->priv, vid, dst, src, type, &mid,
-					    data, data_len, false);
-
-			goto done;
-		}
-
-		/* first check neigh cache */
-		ent = neigh_lookup(&p->neigh_q, dst);
-		if (ent && ent->state == NEIGH_STATE_REACHABLE) {
-			char *ifname = ent->ifname;
-
-			if (if_isbridge(ifname))
-				ifname = i1905_brport_to_ifname(p, ent->brport);
-
-			if (ifname) {
-				iface = i1905_ifname_to_interface(p, ifname);
-				if (iface) {
-					ret = i1905_cmdu_tx(iface->priv, vid, dst,
-							    src, type, &mid,
-							    data, data_len, true);
-					goto done;
-				}
-			}
-		}
-
-		/* check available link(s) to dst */
-		list_for_each_entry(iface, &p->dm.self.iflist, list) {
-			list_for_each_entry(nif, &iface->nbriflist, list) {
-				if (hwaddr_equal(nif->aladdr, dst)) {
-					ret = i1905_cmdu_tx(iface->priv, vid, dst,
-							    src, type, &mid,
-							    data, data_len, true);
-					if (!ret)
-						goto done;
-
-					warn("%s: cmdu tx failed\n", __func__);
-				}
-			}
-		}
-	}
-
-done:
-	if (data)
-		free(data);
-
-
-	/* reply with mid and status of cmdu tx */
+	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
-	blobmsg_add_string(&bb, "status", ret == 0 ? "ok" : "fail");
-	if (!ret)
-		blobmsg_add_u32(&bb, "mid", mid);
+
+	ret = i1905_do_cmdu_tx(p, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
+	}
 
 	ubus_send_reply(ctx, req, bb.head);
+out:
 	blob_buf_free(&bb);
-
-	return 0;
+	return ret;
 }
 
 
