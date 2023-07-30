@@ -759,18 +759,25 @@ int i1905_reconfig(struct i1905_config *cfg, struct i1905_useropts *u)
 	if (u->alid && hwaddr_aton(u->alid, aladdr))
 		memcpy(cfg->macaddr, aladdr, 6);
 
+	if (u->registrar)
+		cfg->registrar = I1905_CONFIG_REGISTRAR_ALL;
+
 	return ret;
 }
 
-int i1905_set_apconfig_defaults(struct i1905_apconfig *ap)
+int i1905_set_apconfig_defaults(struct i1905_apconfig *ap, uint8_t band)
 {
+	int ret;
+
 	if (!ap)
 		return -1;
 
 	memset(ap, 0, sizeof(*ap));
-	ap->band = 0;
-	ap->ssidlen = 0;
-	ap->keylen = 0;
+	ap->band = band;
+	ret = snprintf((char *)ap->ssid, sizeof(ap->ssid), "ap-%u", band);
+	ap->ssidlen = ret > 0 ? ret : 0;
+	ret = snprintf((char *)ap->key, sizeof(ap->key), "%s", "password");
+	ap->keylen = ret > 0 ? ret : 0;
 	ap->auth_type = WPS_AUTH_WPA2PSK;
 	ap->enc_type = WPS_ENCR_AES;
 	strcpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER);
@@ -801,6 +808,25 @@ int i1905_config_defaults(struct i1905_config *cfg, struct i1905_useropts *u)
 
 	if (u->alid && hwaddr_aton(u->alid, aladdr))
 		memcpy(cfg->macaddr, aladdr, 6);
+
+	if (u->registrar) {
+		uint8_t band[I1905_CONFIG_REGISTRAR_NUM] = {2, 5, 60};
+		int i;
+
+		cfg->registrar = I1905_CONFIG_REGISTRAR_ALL;
+		for (i = 0; i < I1905_CONFIG_REGISTRAR_NUM; i++) {
+			struct i1905_apconfig *ap;
+
+			ap = calloc(1, sizeof(*ap));
+			if (!ap) {
+				warn("%s: -ENOMEM\n", __func__);
+				continue;
+			}
+
+			i1905_set_apconfig_defaults(ap, band[i]);
+			list_add_tail(&ap->list, &cfg->reglist);
+		}
+	}
 
 	strcpy(cfg->manufacturer, WPS_DEFAULT_MANUFACTURER);
 	strcpy(cfg->model_name, WPS_DEFAULT_MODEL_NAME);

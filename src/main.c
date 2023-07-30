@@ -57,6 +57,7 @@ int main(int argc, char **argv)
 		.logfile_isfifo = false,
 		.alid = NULL,
 		.lo = true,
+		.registrar = false,
 	};
 	static struct option lopts[] = {
 		{ "version", 0, 0, 0 },
@@ -70,7 +71,7 @@ int main(int argc, char **argv)
 	int ch;
 
 	for (;;) {
-		ch = getopt_long(argc, argv, "vhdDp:s:O:d:c:o:fl", lopts, &lidx);
+		ch = getopt_long(argc, argv, "vhdDRp:s:O:d:c:o:fl", lopts, &lidx);
 		if (ch == -1)
 			break;
 
@@ -116,6 +117,9 @@ int main(int argc, char **argv)
 			break;
 		case 'D':
 			opts.daemonize = true;
+			break;
+		case 'R':
+			opts.registrar = true;
 			break;
 		case 'p':
 			opts.pidfile = optarg;

@@ -1790,11 +1790,15 @@ bool i1905_is_registrar(void *priv)
 int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 				   struct wps_credential *ap)
 {
+	int ret;
+
 	dbg("%s: init apconfig for wsc band = %u\n", __func__, band);
 
 	ap->band = band;
-	ap->ssidlen = 0;
-	ap->keylen = 0;
+	ret = snprintf((char *)ap->ssid, sizeof(ap->ssid), "ap-%u", band);
+	ap->ssidlen = ret > 0 ? ret : 0;
+	ret = snprintf((char *)ap->key, sizeof(ap->key), "%s", "password");
+	ap->keylen = ret > 0 ? ret : 0;
 	ap->auth_type = WPS_AUTH_WPA2PSK;
 	ap->enc_type = WPS_ENCR_AES;
 	strcpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER);

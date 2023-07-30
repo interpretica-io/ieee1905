@@ -35,6 +35,7 @@ struct i1905_useropts {
 	bool syslogging;
 	const char *alid;
 	bool lo;
+	bool registrar;
 };
 
 /* default options */
@@ -43,7 +44,7 @@ struct i1905_useropts {
 #define IEEE1905_OBJECT               "ieee1905"
 #define IEEE1905_OBJECT_EXT           IEEE1905_OBJECT".extension"
 #define IEEE1905_PIDFILE              "/var/run/"IEEE1905_OBJECT".pid"
-#define IEEE1905_CMDPATH              "/tmp/ieee1905.cmd"
+#define IEEE1905_CMDPATH              "/tmp/ieee1905"
 
 
 void do_daemonize(const char *pidfile);

@@ -48,6 +48,7 @@ struct i1905_private {
 	int start_apconfig;
 
 	int cmdsock;
+	char *cmdpath;
 	struct uloop_fd cmdloop;
 
 #ifdef HAS_UBUS

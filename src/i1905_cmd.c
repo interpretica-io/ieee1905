@@ -230,6 +230,7 @@ static void i1905_recv_cmd(struct uloop_fd *fd, unsigned int events)
 
 int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u)
 {
+	char cmdpath[96] = {0};
 	struct sockaddr_un sa;
 	int reuse = 1;
 	int ret;
@@ -237,7 +238,8 @@ int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u)
 
 	memset(&sa, 0, sizeof(sa));
 	sa.sun_family = AF_UNIX;
-	strncpy(sa.sun_path, u->cmdpath, strlen(u->cmdpath));
+	snprintf(cmdpath, sizeof(cmdpath), "%s.%ld.cmd", u->cmdpath, (long)getpid());
+	strncpy(sa.sun_path, cmdpath, strlen(cmdpath));
 	s = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (s < 0) {
 		warn("%s: socket() %s\n", __func__, strerror(errno));
@@ -258,6 +260,7 @@ int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u)
 	}
 
 	listen(s, 1);
+	priv->cmdpath = strdup(cmdpath);
 	priv->cmdsock = s;
 	priv->cmdloop.fd = s;
 	priv->cmdloop.cb = i1905_recv_cmd;
@@ -279,5 +282,6 @@ void i1905_stop_cmdserver(struct i1905_private *priv)
 		uloop_fd_delete(&priv->cmdloop);
 		priv->cmdloop.fd = -1;
 		close(priv->cmdsock);
+		unlink(priv->cmdpath);
 	}
 }
