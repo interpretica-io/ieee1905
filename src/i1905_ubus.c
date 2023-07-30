@@ -176,63 +176,26 @@ int i1905_ubus_show_arptable(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
-enum {
-	I1905_APCONFIG_IFNAME,
-	I1905_APCONFIG_BAND,
-	I1905_APCONFIG_ACTION,
-	NUM_I1905_APCONFIG_POLICY,
-};
-
-static const struct blobmsg_policy apconfig_policy[NUM_I1905_APCONFIG_POLICY] = {
-	[I1905_APCONFIG_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
-	[I1905_APCONFIG_BAND] = { .name = "band", .type = BLOBMSG_TYPE_INT32 },
-	[I1905_APCONFIG_ACTION] = { .name = "action", .type = BLOBMSG_TYPE_STRING },
-};
-
 int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
-	struct blob_attr *tb[NUM_I1905_APCONFIG_POLICY];
-	char ifname[16] = { 0 };
-	char action[64] = { 0 };
-	uint8_t band = 0xff;
-	int ret = UBUS_STATUS_INVALID_ARGUMENT;
+	struct blob_buf bb = {0};
+	int ret;
 
+	blob_buf_init(&bb, 0);
+	ret = i1905_do_apconfig(p, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			return UBUS_STATUS_INVALID_ARGUMENT;
 
-	blobmsg_parse(apconfig_policy, NUM_I1905_APCONFIG_POLICY, tb,
-		      blob_data(msg), blob_len(msg));
-
-
-	if (tb[I1905_APCONFIG_IFNAME]) {
-		strncpy(ifname, blobmsg_data(tb[I1905_APCONFIG_IFNAME]), 16);
-		ifname[15] = '\0';
+		goto out;
 	}
 
-
-	if (tb[I1905_APCONFIG_BAND]) {
-		band = blobmsg_get_u32(tb[I1905_APCONFIG_BAND]);
-		if (band != 2 && band != 5 && band != 6)
-			return ret;
-	}
-
-	if (tb[I1905_APCONFIG_ACTION]) {
-		size_t len = blobmsg_data_len(tb[I1905_APCONFIG_ACTION]);
-
-		strncpy(action, blobmsg_data(tb[I1905_APCONFIG_ACTION]), len);
-		action[63] = '\0';
-	}
-
-	if (!strcmp(action, "renew"))
-		ret = i1905_apconfig_renew(p, band);
-	else if (!strcmp(action, "search"))
-		ret = i1905_apconfig_request(p, band);
-	else {
-		p->start_apconfig = 1;
-		ret = i1905_apconfig_request(p, band);
-	}
-
+	ubus_send_reply(ctx, req, bb.head);
+out:
+	blob_buf_free(&bb);
 	return ret;
 }
 
@@ -819,10 +782,9 @@ int i1905_ubus_interface_add(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
 	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
-	struct i1905_interface *iface;
+	struct blob_buf bb = {0};
 	char ifname[16] = {0};
 	int ret;
-
 
 	blobmsg_parse(interface_policy, NUM_I1905_INTERFACE_POLICY, tb,
 		      blob_data(msg), blob_len(msg));
@@ -833,20 +795,20 @@ int i1905_ubus_interface_add(struct ubus_context *ctx, struct ubus_object *obj,
 	strncpy(ifname, blobmsg_data(tb[I1905_INTERFACE_IFNAME]), 16);
 	ifname[15] = '\0';
 
-	iface = i1905_ifname_to_interface(p, ifname);
-	if (iface) {
-		dbg("%s: %s is already a 1905 interface\n", __func__, ifname);
-		return UBUS_STATUS_INVALID_ARGUMENT;
-	}
 
-	iface = i1905_setup_interface(p, ifname);
-	if (!iface) {
-		dbg("%s: %s: error setup interface\n", __func__, ifname);
-		return -1;
+	blob_buf_init(&bb, 0);
+	ret = i1905_interface_add(p, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			return UBUS_STATUS_INVALID_ARGUMENT;
+
+		goto out;
 	}
 
 	ret = i1905_publish_interface_object(p, ifname);
 
+out:
+	blob_buf_free(&bb);
 	return ret;
 }
 
@@ -856,9 +818,9 @@ int i1905_ubus_interface_del(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
 	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
+	struct blob_buf bb = {0};
 	char ifname[16] = {0};
 	int ret;
-
 
 	blobmsg_parse(interface_policy, NUM_I1905_INTERFACE_POLICY, tb,
 		      blob_data(msg), blob_len(msg));
@@ -868,9 +830,12 @@ int i1905_ubus_interface_del(struct ubus_context *ctx, struct ubus_object *obj,
 
 	strncpy(ifname, blobmsg_data(tb[I1905_INTERFACE_IFNAME]), 16);
 	ifname[15] = '\0';
-
 	ret = i1905_remove_interface_object(p, ifname);
-	i1905_teardown_interface(p, ifname);
+
+	blob_buf_init(&bb, 0);
+	i1905_interface_del(p, msg, &bb);
+	blob_buf_free(&bb);
+
 	return ret;
 }
 

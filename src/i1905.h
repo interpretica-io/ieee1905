@@ -413,5 +413,8 @@ int i1905_dump_neighbors(struct i1905_private *priv, void *out);
 int i1905_dump_links(struct i1905_private *priv, void *out);
 int i1905_dump_non1905neighbors(struct i1905_private *priv, void *out);
 int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out);
+int i1905_do_apconfig(struct i1905_private *priv, void *args, void *out);
+int i1905_interface_add(struct i1905_private *priv, void *args, void *out);
+int i1905_interface_del(struct i1905_private *priv, void *args, void *out);
 
 #endif /* I1905_H */

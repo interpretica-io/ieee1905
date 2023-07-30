@@ -814,3 +814,141 @@ done:
 
 	return 0;
 }
+
+enum {
+	I1905_APCONFIG_IFNAME,
+	I1905_APCONFIG_BAND,
+	I1905_APCONFIG_ACTION,
+	NUM_I1905_APCONFIG_POLICY,
+};
+
+static const struct blobmsg_policy apconfig_policy[NUM_I1905_APCONFIG_POLICY] = {
+	[I1905_APCONFIG_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+	[I1905_APCONFIG_BAND] = { .name = "band", .type = BLOBMSG_TYPE_INT32 },
+	[I1905_APCONFIG_ACTION] = { .name = "action", .type = BLOBMSG_TYPE_STRING },
+};
+
+int i1905_do_apconfig(struct i1905_private *priv, void *args, void *out)
+{
+	struct blob_attr *msg = (struct blob_attr *)args;
+	struct blob_attr *tb[NUM_I1905_APCONFIG_POLICY];
+	struct blob_buf *bb = (struct blob_buf *)out;
+	char ifname[16] = { 0 };
+	char action[64] = { 0 };
+	uint8_t band = 0xff;
+	int ret = 0;
+
+
+	blobmsg_parse(apconfig_policy, NUM_I1905_APCONFIG_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+
+	if (tb[I1905_APCONFIG_IFNAME]) {
+		strncpy(ifname, blobmsg_data(tb[I1905_APCONFIG_IFNAME]), 16);
+		ifname[15] = '\0';
+	}
+
+	if (tb[I1905_APCONFIG_BAND]) {
+		band = blobmsg_get_u32(tb[I1905_APCONFIG_BAND]);
+		if (band != 2 && band != 5 && band != 6)
+			return -EINVAL;
+	}
+
+	if (tb[I1905_APCONFIG_ACTION]) {
+		size_t len = blobmsg_data_len(tb[I1905_APCONFIG_ACTION]);
+
+		strncpy(action, blobmsg_data(tb[I1905_APCONFIG_ACTION]), len);
+		action[63] = '\0';
+	}
+
+	if (!strcmp(action, "renew"))
+		ret = i1905_apconfig_renew(priv, band);
+	else if (!strcmp(action, "search"))
+		ret = i1905_apconfig_request(priv, band);
+	else {
+		priv->start_apconfig = 1;
+		ret = i1905_apconfig_request(priv, band);
+	}
+
+	/* reply with status */
+	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	return 0;
+}
+
+/* add/del interface policy */
+enum {
+	I1905_INTERFACE_IFNAME,		/* interface name */
+	NUM_I1905_INTERFACE_POLICY,
+};
+
+static const struct blobmsg_policy interface_policy[NUM_I1905_INTERFACE_POLICY] = {
+	[I1905_INTERFACE_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+};
+
+int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
+{
+	struct blob_attr *msg = (struct blob_attr *)args;
+	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct i1905_interface *iface;
+	char ifname[16] = {0};
+	int ret = 0;
+
+
+	blobmsg_parse(interface_policy, NUM_I1905_INTERFACE_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (!tb[I1905_INTERFACE_IFNAME])
+		return -EINVAL;
+
+	strncpy(ifname, blobmsg_data(tb[I1905_INTERFACE_IFNAME]), 16);
+	ifname[15] = '\0';
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (iface) {
+		dbg("%s: %s is already a 1905 interface\n", __func__, ifname);
+		return -EINVAL;
+	}
+
+	iface = i1905_setup_interface(priv, ifname);
+	if (!iface) {
+		dbg("%s: %s: error setup interface\n", __func__, ifname);
+		ret = 1;
+	}
+
+	/* reply with status */
+	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	return 0;
+}
+
+int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
+{
+	struct blob_attr *msg = (struct blob_attr *)args;
+	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct i1905_interface *iface;
+	char ifname[16] = {0};
+	int ret = 0;
+
+
+	blobmsg_parse(interface_policy, NUM_I1905_INTERFACE_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (!tb[I1905_INTERFACE_IFNAME])
+		return -EINVAL;
+
+	strncpy(ifname, blobmsg_data(tb[I1905_INTERFACE_IFNAME]), 16);
+	ifname[15] = '\0';
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (iface) {
+		dbg("%s: %s is already a 1905 interface\n", __func__, ifname);
+		return -EINVAL;
+	}
+
+	i1905_teardown_interface(priv, ifname);
+
+	/* reply with status */
+	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	return 0;
+}

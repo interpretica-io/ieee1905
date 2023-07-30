@@ -103,7 +103,6 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		struct blob_buf bi = {0};
 		char *jresp;
 
-
 		blob_buf_init(&bo, 0);
 		blob_buf_init(&bi, 0);
 		if (!blobmsg_add_json_from_string(&bi, args)) {
@@ -128,10 +127,85 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		jresp = blobmsg_format_json(bo.head, true);
 		if (!jresp) {
 			blob_buf_free(&bo);
+			blob_buf_free(&bi);
 			return -1;
 		}
 
 		dprintf(cli, "%s\n", jresp);
+		blob_buf_free(&bi);
+		blob_buf_free(&bo);
+		free(jresp);
+	} else if (!strcmp(cmdname, "apconfig")) {
+		struct blob_buf bi = {0};
+		struct blob_buf bo = {0};
+		char *jresp;
+
+		blob_buf_init(&bo, 0);
+		blob_buf_init(&bi, 0);
+		if (args && strlen(args) && !blobmsg_add_json_from_string(&bi, args)) {
+			dbg("%s: blobmsg from json-string error\n", __func__);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		i1905_do_apconfig(priv, bi.head, &bo);
+		jresp = blobmsg_format_json(bo.head, true);
+		if (!jresp) {
+			blob_buf_free(&bo);
+			return -1;
+		}
+
+		dprintf(cli, "%s\n", jresp);
+		blob_buf_free(&bo);
+		free(jresp);
+	} else if (!strcmp(cmdname, "add_interface")) {
+		struct blob_buf bo = {0};
+		struct blob_buf bi = {0};
+		char *jresp;
+
+		blob_buf_init(&bo, 0);
+		blob_buf_init(&bi, 0);
+		if (!blobmsg_add_json_from_string(&bi, args)) {
+			dbg("%s: blobmsg from json-string error\n", __func__);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		i1905_interface_add(priv, bi.head, &bo);
+		jresp = blobmsg_format_json(bo.head, true);
+		if (!jresp) {
+			blob_buf_free(&bo);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		dprintf(cli, "%s\n", jresp);
+		blob_buf_free(&bi);
+		blob_buf_free(&bo);
+		free(jresp);
+	} else if (!strcmp(cmdname, "del_interface")) {
+		struct blob_buf bo = {0};
+		struct blob_buf bi = {0};
+		char *jresp;
+
+		blob_buf_init(&bo, 0);
+		blob_buf_init(&bi, 0);
+		if (!blobmsg_add_json_from_string(&bi, args)) {
+			dbg("%s: blobmsg from json-string error\n", __func__);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		i1905_interface_del(priv, bi.head, &bo);
+		jresp = blobmsg_format_json(bo.head, true);
+		if (!jresp) {
+			blob_buf_free(&bo);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		dprintf(cli, "%s\n", jresp);
+		blob_buf_free(&bi);
 		blob_buf_free(&bo);
 		free(jresp);
 	} else {
@@ -166,20 +240,22 @@ static void i1905_process_cmdline(struct i1905_private *priv, int cli, char *buf
 	}
 
 	dbg("%s: cli command: %s\n", __func__, cmdname);
-	dbg("%s:        args: %s\n", __func__, args);
+	dbg("%s:        args: %s (len = %zu)\n", __func__, args, strlen(args));
 
-	while (i <= strlen(args) && args[i++] == ' ');
-	if (i <= strlen(args)) {
-		/* json validate the passed args */
-		jmsg = json_tokener_parse(args);
-		if (!jmsg) {
-			dbg("%s: Invalid json cmdline\n", __func__);
-			goto out;
-		}
+	if (args && strlen(args)) {
+		while (i <= strlen(args) && args[i++] == ' ');
+		if (i <= strlen(args)) {
+			/* json validate the passed args */
+			jmsg = json_tokener_parse(args);
+			if (!jmsg) {
+				dbg("%s: Invalid json cmdline\n", __func__);
+				goto out;
+			}
 
-		if (!json_object_is_type(jmsg, json_type_object)) {
-			json_object_put(jmsg);
-			goto out;
+			if (!json_object_is_type(jmsg, json_type_object)) {
+				json_object_put(jmsg);
+				goto out;
+			}
 		}
 	}
 
