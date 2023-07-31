@@ -928,7 +928,6 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct i1905_interface *iface;
 	char ifname[16] = {0};
-	int ret = 0;
 
 
 	blobmsg_parse(interface_policy, NUM_I1905_INTERFACE_POLICY, tb,
@@ -949,6 +948,6 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 	i1905_teardown_interface(priv, ifname);
 
 	/* reply with status */
-	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	blobmsg_add_string(bb, "status", "ok");
 	return 0;
 }

@@ -240,9 +240,8 @@ static void i1905_process_cmdline(struct i1905_private *priv, int cli, char *buf
 	}
 
 	dbg("%s: cli command: %s\n", __func__, cmdname);
-	dbg("%s:        args: %s (len = %zu)\n", __func__, args, strlen(args));
-
 	if (args && strlen(args)) {
+		dbg("%s:        args: %s (len = %zu)\n", __func__, args, strlen(args));
 		while (i <= strlen(args) && args[i++] == ' ');
 		if (i <= strlen(args)) {
 			/* json validate the passed args */
