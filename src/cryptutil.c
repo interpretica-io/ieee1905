@@ -189,7 +189,7 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shkey, size_t *shkeylen,
 err:
 	BN_clear_free(pbn);
 	BN_clear_free(xbn);
-	//TODO: free..
+	OPENSSL_free(skey);
 	return ret;
 }
 
