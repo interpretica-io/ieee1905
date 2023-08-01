@@ -135,6 +135,58 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		blob_buf_free(&bi);
 		blob_buf_free(&bo);
 		free(jresp);
+	} else if (!strcmp(cmdname, "rxcmdu")) {
+		struct blob_buf bo = {0};
+		struct blob_buf bi = {0};
+		char *jresp;
+
+		blob_buf_init(&bo, 0);
+		blob_buf_init(&bi, 0);
+		if (args && strlen(args) && !blobmsg_add_json_from_string(&bi, args)) {
+			dbg("%s: blobmsg from json-string error\n", __func__);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		i1905_do_cmdu_rx(priv, bi.head, &bo);
+
+		jresp = blobmsg_format_json(bo.head, true);
+		if (!jresp) {
+			blob_buf_free(&bo);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		dprintf(cli, "%s\n", jresp);
+		blob_buf_free(&bi);
+		blob_buf_free(&bo);
+		free(jresp);
+	} else if (!strcmp(cmdname, "buildcmdu")) {
+		struct blob_buf bo = {0};
+		struct blob_buf bi = {0};
+		char *jresp;
+
+		blob_buf_init(&bo, 0);
+		blob_buf_init(&bi, 0);
+		if (args && strlen(args) && !blobmsg_add_json_from_string(&bi, args)) {
+			dbg("%s: blobmsg from json-string error\n", __func__);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		i1905_do_cmdu_prepare(priv, bi.head, &bo);
+
+		jresp = blobmsg_format_json(bo.head, true);
+		if (!jresp) {
+			blob_buf_free(&bo);
+			blob_buf_free(&bi);
+			return -1;
+		}
+
+		dprintf(cli, "%s\n", jresp);
+		blob_buf_free(&bi);
+		blob_buf_free(&bo);
+		free(jresp);
 	} else if (!strcmp(cmdname, "apconfig")) {
 		struct blob_buf bi = {0};
 		struct blob_buf bo = {0};

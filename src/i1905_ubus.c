@@ -176,6 +176,19 @@ int i1905_ubus_show_arptable(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+enum {
+	I1905_APCONFIG_IFNAME,
+	I1905_APCONFIG_BAND,
+	I1905_APCONFIG_ACTION,
+	NUM_I1905_APCONFIG_POLICY,
+};
+
+static const struct blobmsg_policy apconfig_policy[NUM_I1905_APCONFIG_POLICY] = {
+	[I1905_APCONFIG_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+	[I1905_APCONFIG_BAND] = { .name = "band", .type = BLOBMSG_TYPE_INT32 },
+	[I1905_APCONFIG_ACTION] = { .name = "action", .type = BLOBMSG_TYPE_STRING },
+};
+
 int i1905_ubus_apconfig(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
@@ -461,7 +474,6 @@ out:
 	return ret;
 }
 
-
 /* cmdu rx policy */
 enum {
 	CMDU_RX_SRC,		/* sender's macaddress */
@@ -484,106 +496,24 @@ int i1905_ubus_cmdu_rx(struct ubus_context *ctx, struct ubus_object *obj,
 		       struct ubus_request_data *req, const char *method,
 		       struct blob_attr *msg)
 {
-	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
-	struct blob_attr *tb[NUM_CMDU_RX_POLICY];
-	struct i1905_interface *iface;
-	struct cmdu_buff *rxf = NULL;
-	char src_macstr[18] = {0};
-	char ifname[16] = {0};
-	uint8_t src[6] = {0};
-	char *data_str = NULL;
-	uint8_t *data = NULL;
-	uint16_t type = 0;
-	uint16_t mid = 0;
-	int data_len = 0;
-	int ret = 0;
+	struct i1905_private *priv = container_of(obj, struct i1905_private, obj);
+	struct blob_buf bb;
+	int ret;
 
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
 
+	ret = i1905_do_cmdu_rx(priv, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
 
-	blobmsg_parse(cmdu_rx_policy, NUM_CMDU_RX_POLICY, tb,
-		      blob_data(msg), blob_len(msg));
-
-	if (!tb[CMDU_RX_IFNAME]) {
-		dbg("%s: interface name is mandatory\n", __func__);
-		return UBUS_STATUS_INVALID_ARGUMENT;
+		goto out;
 	}
 
-	strncpy(ifname, blobmsg_data(tb[CMDU_RX_IFNAME]), 16);
-	ifname[15] = '\0';
-	iface = i1905_ifname_to_interface(p, ifname);
-	if (!iface) {
-		dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
-		return UBUS_STATUS_INVALID_ARGUMENT;
-	}
-
-	if (tb[CMDU_RX_SRC]) {
-		strncpy(src_macstr, blobmsg_data(tb[CMDU_RX_SRC]),
-			sizeof(src_macstr)-1);
-
-		if (hwaddr_aton(src_macstr, src) == NULL)
-			return UBUS_STATUS_INVALID_ARGUMENT;
-
-		if (hwaddr_is_zero(src))
-			return UBUS_STATUS_INVALID_ARGUMENT;
-	}
-
-	if (tb[CMDU_RX_DATA]) {
-		int data_strlen = 0;
-
-		data_strlen = blobmsg_data_len(tb[CMDU_RX_DATA]);
-		data_len = (data_strlen - 1) / 2;
-		data_str = calloc(1, data_strlen * sizeof(char));
-		if (!data_str) {
-			err("%s: -ENOMEM\n", __func__);
-			return -1;
-		}
-
-		data = calloc(1, data_len * sizeof(uint8_t));
-		if (!data) {
-			free (data_str);
-			err("%s: -ENOMEM\n", __func__);
-			return -1;
-		}
-
-		strncpy(data_str, blobmsg_data(tb[CMDU_RX_DATA]), data_strlen);
-		strtob(data_str, data_len, data);
-		free(data_str);
-	}
-
-	/* start building the cmdu */
-	rxf = cmdu_alloc_frame(data_len);
-	if (!rxf) {
-		err("%s: -ENOMEM\n", __func__);
-		if (data_len)
-			free(data);
-
-		return UBUS_STATUS_UNKNOWN_ERROR;
-	}
-
-	memcpy(rxf->dev_macaddr, iface->macaddr, 6);
-	strncpy(rxf->dev_ifname, ifname, 15);
-	memcpy(rxf->origin, src, 6);
-	CMDU_SET_LAST_FRAGMENT(rxf->cdata);
-
-	if (tb[CMDU_RX_TYPE]) {
-		const char *typestr = blobmsg_data(tb[CMDU_RX_TYPE]);
-
-		type = strtoul(typestr, NULL, 16);
-		cmdu_set_type(rxf, type);
-	}
-
-	if (tb[CMDU_RX_MID]) {
-		mid = blobmsg_get_u32(tb[CMDU_RX_MID]);
-		cmdu_set_mid(rxf, mid);
-	}
-
-	if (data_len) {
-		cmdu_put(rxf, data, data_len);
-		free(data);
-	}
-
-	ret = i1905_process_cmdu(p, rxf);
-	cmdu_free(rxf);
+	ubus_send_reply(ctx, req, bb.head);
+out:
+	blob_buf_free(&bb);
 	return ret;
 }
 
@@ -606,162 +536,25 @@ int i1905_ubus_cmdu_prepare(struct ubus_context *ctx, struct ubus_object *obj,
 			    struct blob_attr *msg)
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
-	struct blob_attr *tb[NUM_CMDU_PREP_POLICY];
-	struct i1905_interface *iface = NULL;
-	struct cmdu_buff *cmdu = NULL;
-	struct blob_buf bb = {};
-	struct blob_attr *attr;
-	char ifname[16] = {0};
-	char *datastr = NULL;
-	uint16_t type = 0;
-	int rem;
-	int i = 0;
-#define ARGS_MAX 8
-	char *argv[ARGS_MAX] = {0};
-	int argc = 0;
-	int ret = UBUS_STATUS_OK;
+	struct blob_buf bb;
+	int ret;
 
-
-	if (list_empty(&p->dm.self.iflist))
-		return UBUS_STATUS_INVALID_ARGUMENT;
-
-	blobmsg_parse(cmdu_prep_policy, NUM_CMDU_PREP_POLICY, tb,
-		      blob_data(msg), blob_len(msg));
-
-	/* cmdu type is mandatory */
-	if (!tb[CMDU_PREP_TYPE])
-		return UBUS_STATUS_INVALID_ARGUMENT;
-
-
-	type = blobmsg_get_u32(tb[CMDU_PREP_TYPE]);
-	if (type > CMDU_TYPE_1905_END)
-		return UBUS_STATUS_INVALID_ARGUMENT;
-
-	if (tb[CMDU_PREP_IFNAME]) {
-		strncpy(ifname, blobmsg_data(tb[CMDU_PREP_IFNAME]), 16);
-		ifname[15] = '\0';
-
-		iface = i1905_ifname_to_interface(p, ifname);
-	} else {
-		if (list_empty(&p->dm.self.iflist))
-			return UBUS_STATUS_INVALID_ARGUMENT;
-
-		/* assume first interface in the iflist */
-		iface = list_first_entry(&p->dm.self.iflist, struct i1905_interface, list);
-	}
-
-	if (!iface)
-		return UBUS_STATUS_INVALID_ARGUMENT;
-
-	if (tb[CMDU_PREP_ARGS]) {
-		blobmsg_for_each_attr(attr, tb[CMDU_PREP_ARGS], rem) {
-			int len = blobmsg_data_len(attr);
-
-			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
-				continue;
-
-			if (i >= ARGS_MAX) {
-				argc = ARGS_MAX;
-				ret = UBUS_STATUS_INVALID_ARGUMENT;
-				goto out;
-			}
-
-			argv[i] = calloc(1, len * sizeof(char));
-			if (argv[i])
-				strncpy(argv[i], blobmsg_data(attr), len);
-
-			i++;
-		}
-	}
-
-	argc = i;
-
-	if (!is_cmdu_tlv_required(type)) {
-		blob_buf_init(&bb, 0);
-		blobmsg_add_u32(&bb, "type", type);
-		blobmsg_add_string(&bb, "data", "");
-		ubus_send_reply(ctx, req, bb.head);
-		blob_buf_free(&bb);
-
-		goto out;
-	}
-
-	switch (type) {
-	case CMDU_TYPE_TOPOLOGY_DISCOVERY:
-		cmdu = i1905_build_topology_discovery(iface);
-		break;
-	case CMDU_TYPE_TOPOLOGY_NOTIFICATION:
-		cmdu = i1905_build_topology_notification(iface);
-		break;
-	case CMDU_TYPE_TOPOLOGY_RESPONSE:
-		cmdu = i1905_build_topology_response(iface);
-		break;
-	case CMDU_TYPE_VENDOR_SPECIFIC:
-		cmdu = i1905_build_vendor_specific(iface, argc, argv);
-		break;
-	case CMDU_TYPE_LINK_METRIC_QUERY:
-		cmdu = i1905_build_link_metric_query(iface);
-		break;
-	case CMDU_TYPE_LINK_METRIC_RESPONSE:
-		cmdu = i1905_build_link_metric_response(iface, NULL,
-					LINKMETRIC_QUERY_TYPE_BOTH); //FIXME
-		break;
-	case CMDU_TYPE_HIGHER_LAYER_RESPONSE:
-		cmdu = i1905_build_higher_layer_response(iface);
-		break;
-	case CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH:
-		cmdu = i1905_build_ap_autoconfig_search(iface,
-					IEEE80211_FREQUENCY_BAND_5_GHZ); //FIXME:
-		break;
-	case CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE:
-		cmdu = i1905_build_ap_autoconfig_response(iface,
-					IEEE80211_FREQUENCY_BAND_5_GHZ); //FIXME
-		break;
-	case CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW:
-		cmdu = i1905_build_ap_autoconfig_renew(iface,
-					IEEE80211_FREQUENCY_BAND_5_GHZ); //FIXME:
-		break;
-	case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC:
-	case CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION:
-	case CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION:
-	case CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST:
-	case CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE:
-	case CMDU_TYPE_GENERIC_PHY_RESPONSE:
-	default:
-		ret = UBUS_STATUS_NOT_SUPPORTED;
-		goto out;
-	}
-
-	if (!cmdu) {
-		ret = UBUS_STATUS_UNKNOWN_ERROR;
-		goto out;
-	}
-
-
-	datastr = calloc(1, 2 * cmdu->datalen * sizeof(char) + 1);
-	if (!datastr) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
-		cmdu_free(cmdu);
-		ret = UBUS_STATUS_UNKNOWN_ERROR;
-		goto out;
-	}
-
-	btostr(cmdu->data, cmdu->datalen, datastr);
-	//fprintf(stderr, "datastr: '%s'\n", datastr);
-
-	/* reply with type and tlv data */
+	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
-	blobmsg_add_u32(&bb, "type", type);
-	blobmsg_add_string(&bb, "data", datastr);
+
+	ret = i1905_do_cmdu_prepare(p, msg, &bb);
+	if (ret) {
+		if (ret == -EINVAL)
+			ret = UBUS_STATUS_INVALID_ARGUMENT;
+		else if (ret == -ENOTSUP)
+			ret = UBUS_STATUS_NOT_SUPPORTED;
+
+		goto out;
+	}
+
 	ubus_send_reply(ctx, req, bb.head);
-	blob_buf_free(&bb);
-
-	free(datastr);
-	cmdu_free(cmdu);
-
 out:
-	for (i = 0; i < argc; i++)
-		free(argv[i]);
+	blob_buf_free(&bb);
 
 	return ret;
 }

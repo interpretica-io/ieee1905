@@ -815,6 +815,355 @@ done:
 	return 0;
 }
 
+/* cmdu rx policy */
+enum {
+	CMDU_RX_SRC,		/* sender's macaddress */
+	CMDU_RX_IFNAME,		/* receiving interface's name */
+	CMDU_RX_TYPE,		/* in hex "0xaaaa" or int */
+	CMDU_RX_MID,		/* optional; default is 0 */
+	CMDU_RX_DATA,		/* data in hexstring representing tlvs */
+	NUM_CMDU_RX_POLICY,
+};
+
+static const struct blobmsg_policy cmdu_rx_policy[NUM_CMDU_RX_POLICY] = {
+	[CMDU_RX_SRC] = { .name = "src", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_RX_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_RX_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_RX_MID] = { .name = "mid", .type = BLOBMSG_TYPE_INT32 },
+	[CMDU_RX_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
+};
+
+int i1905_do_cmdu_rx(struct i1905_private *priv, void *args, void *out)
+{
+	struct blob_attr *msg = (struct blob_attr *)args;
+	struct blob_attr *tb[NUM_CMDU_RX_POLICY];
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct i1905_interface *iface;
+	struct cmdu_buff *rxf = NULL;
+	char src_macstr[18] = {0};
+	char ifname[16] = {0};
+	uint8_t src[6] = {0};
+	char *data_str = NULL;
+	uint8_t *data = NULL;
+	uint16_t type = 0;
+	uint16_t mid = 0;
+	int data_len = 0;
+	int ret = 0;
+
+
+
+	blobmsg_parse(cmdu_rx_policy, NUM_CMDU_RX_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	if (!tb[CMDU_RX_IFNAME]) {
+		dbg("%s: interface name is mandatory\n", __func__);
+		return -EINVAL;
+	}
+
+	strncpy(ifname, blobmsg_data(tb[CMDU_RX_IFNAME]), 16);
+	ifname[15] = '\0';
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (!iface) {
+		dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
+		return -EINVAL;
+	}
+
+	if (tb[CMDU_RX_SRC]) {
+		strncpy(src_macstr, blobmsg_data(tb[CMDU_RX_SRC]),
+			sizeof(src_macstr)-1);
+
+		if (hwaddr_aton(src_macstr, src) == NULL)
+			return -EINVAL;
+
+		if (hwaddr_is_zero(src))
+			return -EINVAL;
+	}
+
+	if (tb[CMDU_RX_DATA]) {
+		int data_strlen = 0;
+
+		data_strlen = blobmsg_data_len(tb[CMDU_RX_DATA]);
+		data_len = (data_strlen - 1) / 2;
+		data_str = calloc(1, data_strlen * sizeof(char));
+		if (!data_str) {
+			dbg("%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		data = calloc(1, data_len * sizeof(uint8_t));
+		if (!data) {
+			free (data_str);
+			dbg("%s: -ENOMEM\n", __func__);
+			return -1;
+		}
+
+		strncpy(data_str, blobmsg_data(tb[CMDU_RX_DATA]), data_strlen);
+		strtob(data_str, data_len, data);
+		free(data_str);
+	}
+
+	/* start building the cmdu */
+	rxf = cmdu_alloc_frame(data_len);
+	if (!rxf) {
+		dbg("%s: -ENOMEM\n", __func__);
+		if (data_len)
+			free(data);
+
+		return -1;
+	}
+
+	memcpy(rxf->dev_macaddr, iface->macaddr, 6);
+	strncpy(rxf->dev_ifname, ifname, 15);
+	memcpy(rxf->origin, src, 6);
+	CMDU_SET_LAST_FRAGMENT(rxf->cdata);
+
+	if (tb[CMDU_RX_TYPE]) {
+		const char *typestr = blobmsg_data(tb[CMDU_RX_TYPE]);
+
+		type = strtoul(typestr, NULL, 16);
+		cmdu_set_type(rxf, type);
+	}
+
+	if (tb[CMDU_RX_MID]) {
+		mid = blobmsg_get_u32(tb[CMDU_RX_MID]);
+		cmdu_set_mid(rxf, mid);
+	}
+
+	if (data_len) {
+		cmdu_put(rxf, data, data_len);
+		free(data);
+	}
+
+	ret = i1905_process_cmdu(priv, rxf);
+	cmdu_free(rxf);
+
+	/* reply with status */
+	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+
+	return ret;
+}
+
+/* cmdu prepare policy */
+enum {
+	CMDU_PREP_TYPE,		/* cmdu type */
+	CMDU_PREP_IFNAME,	/* interface name (optional) */
+	CMDU_PREP_ARGS,		/* cmdu specific argument list */
+	NUM_CMDU_PREP_POLICY,
+};
+
+static const struct blobmsg_policy cmdu_prep_policy[NUM_CMDU_PREP_POLICY] = {
+	[CMDU_PREP_TYPE] = { .name = "type", .type = BLOBMSG_TYPE_INT32 },
+	[CMDU_PREP_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_PREP_ARGS] = { .name = "args", .type = BLOBMSG_TYPE_ARRAY },
+};
+
+int i1905_do_cmdu_prepare(struct i1905_private *priv, void *args, void *out)
+{
+	struct blob_attr *msg = (struct blob_attr *)args;
+	struct blob_attr *tb[NUM_CMDU_PREP_POLICY];
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct i1905_interface *iface = NULL;
+	struct cmdu_buff *cmdu = NULL;
+	struct blob_attr *attr;
+	char ifname[16] = {0};
+	char *datastr = NULL;
+	uint16_t type = 0;
+#define ARGS_MAX 8
+	char *argv[ARGS_MAX] = {0};
+	int argc = 0;
+	int ret = 0;
+	int i = 0;
+	int rem;
+
+
+	if (list_empty(&priv->dm.self.iflist))
+		return -EINVAL;
+
+	blobmsg_parse(cmdu_prep_policy, NUM_CMDU_PREP_POLICY, tb,
+		      blob_data(msg), blob_len(msg));
+
+	/* cmdu type is mandatory */
+	if (!tb[CMDU_PREP_TYPE])
+		return -EINVAL;
+
+
+	type = blobmsg_get_u32(tb[CMDU_PREP_TYPE]);
+	if (type > CMDU_TYPE_1905_END)
+		return -EINVAL;
+
+	if (tb[CMDU_PREP_IFNAME]) {
+		strncpy(ifname, blobmsg_data(tb[CMDU_PREP_IFNAME]), 16);
+		ifname[15] = '\0';
+
+		iface = i1905_ifname_to_interface(priv, ifname);
+	} else {
+		if (list_empty(&priv->dm.self.iflist))
+			return -EINVAL;
+
+		/* assume first interface in the iflist */
+		iface = list_first_entry(&priv->dm.self.iflist, struct i1905_interface, list);
+	}
+
+	if (!iface)
+		return -EINVAL;
+
+	if (tb[CMDU_PREP_ARGS]) {
+		blobmsg_for_each_attr(attr, tb[CMDU_PREP_ARGS], rem) {
+			int len = blobmsg_data_len(attr);
+
+			if (blobmsg_type(attr) != BLOBMSG_TYPE_STRING)
+				continue;
+
+			if (i >= ARGS_MAX) {
+				argc = ARGS_MAX;
+				ret = -EINVAL;
+				goto out;
+			}
+
+			argv[i] = calloc(1, len * sizeof(char));
+			if (argv[i])
+				strncpy(argv[i], blobmsg_data(attr), len);
+
+			i++;
+		}
+	}
+
+	argc = i;
+
+	if (!is_cmdu_tlv_required(type)) {
+		blobmsg_add_u32(bb, "type", type);
+		blobmsg_add_string(bb, "data", "");
+		goto out;
+	}
+
+	switch (type) {
+	case CMDU_TYPE_TOPOLOGY_DISCOVERY:
+		cmdu = i1905_build_topology_discovery(iface);
+		break;
+	case CMDU_TYPE_TOPOLOGY_NOTIFICATION:
+		cmdu = i1905_build_topology_notification(iface);
+		break;
+	case CMDU_TYPE_TOPOLOGY_RESPONSE:
+		cmdu = i1905_build_topology_response(iface);
+		break;
+	case CMDU_TYPE_VENDOR_SPECIFIC:
+		cmdu = i1905_build_vendor_specific(iface, argc, argv);
+		break;
+	case CMDU_TYPE_LINK_METRIC_QUERY:
+		cmdu = i1905_build_link_metric_query(iface);
+		break;
+	case CMDU_TYPE_LINK_METRIC_RESPONSE:
+		{
+			uint8_t qtype = LINKMETRIC_QUERY_TYPE_BOTH;
+			uint8_t nbrmac[6] = {0};
+
+			if (argc > 2) {
+				ret = -EINVAL;
+				goto out;
+			}
+
+			if (argc >= 1 && argv[0]) {
+				qtype = atoi(argv[0]);
+
+				if (qtype != LINKMETRIC_QUERY_TYPE_TX &&
+				    qtype != LINKMETRIC_QUERY_TYPE_RX &&
+				    qtype != LINKMETRIC_QUERY_TYPE_BOTH) {
+					ret = -EINVAL;
+					goto out;
+				}
+			}
+
+			if (argc == 2 && argv[1]) {
+				if (!hwaddr_aton(argv[1], nbrmac)) {
+					ret = -EINVAL;
+					goto out;
+				}
+			}
+
+			cmdu = i1905_build_link_metric_response(iface, nbrmac, qtype);
+		}
+		break;
+	case CMDU_TYPE_HIGHER_LAYER_RESPONSE:
+		cmdu = i1905_build_higher_layer_response(iface);
+		break;
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH:
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE:
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW:
+		{
+			int band = 0;
+			uint8_t freqband = IEEE80211_FREQUENCY_BAND_UNKNOWN;
+
+			if (argc != 1 || !argv[0]) {
+				ret = -EINVAL;
+				goto out;
+			}
+
+			band = atoi(argv[0]);
+			switch (band) {
+			case 2:
+				freqband = IEEE80211_FREQUENCY_BAND_2_4_GHZ;
+				break;
+			case 5:
+				freqband = IEEE80211_FREQUENCY_BAND_5_GHZ;
+				break;
+			case 60:
+				freqband = IEEE80211_FREQUENCY_BAND_60_GHZ;
+				break;
+			default:
+				ret = -EINVAL;
+				goto out;
+			}
+
+			if (type == CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH)
+				cmdu = i1905_build_ap_autoconfig_search(iface, freqband);
+			else if (type == CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE)
+				cmdu = i1905_build_ap_autoconfig_response(iface, freqband);
+			else
+				cmdu = i1905_build_ap_autoconfig_renew(iface, freqband);
+		}
+		break;
+	case CMDU_TYPE_AP_AUTOCONFIGURATION_WSC:
+	case CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION:
+	case CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION:
+	case CMDU_TYPE_INTERFACE_POWER_CHANGE_REQUEST:
+	case CMDU_TYPE_INTERFACE_POWER_CHANGE_RESPONSE:
+	case CMDU_TYPE_GENERIC_PHY_RESPONSE:
+	default:
+		ret = -ENOTSUP;
+		goto out;
+	}
+
+	if (!cmdu) {
+		ret = -1;
+		goto out;
+	}
+
+
+	datastr = calloc(1, 2 * cmdu->datalen * sizeof(char) + 1);
+	if (!datastr) {
+		dbg("%s: -ENOMEM\n", __func__);
+		cmdu_free(cmdu);
+		ret = -1;
+		goto out;
+	}
+
+	btostr(cmdu->data, cmdu->datalen, datastr);
+
+	/* reply with type and tlv data */
+	blobmsg_add_u32(bb, "type", type);
+	blobmsg_add_string(bb, "data", datastr);
+
+	free(datastr);
+	cmdu_free(cmdu);
+
+out:
+	for (i = 0; i < argc; i++)
+		free(argv[i]);
+
+#undef ARGS_MAX
+	return ret;
+}
+
 enum {
 	I1905_APCONFIG_IFNAME,
 	I1905_APCONFIG_BAND,
@@ -951,3 +1300,5 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 	blobmsg_add_string(bb, "status", "ok");
 	return 0;
 }
+
+
