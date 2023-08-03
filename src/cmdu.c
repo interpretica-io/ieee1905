@@ -715,7 +715,7 @@ int cmdu_parse_tlv_single(struct cmdu_buff *c, struct tlv *tv[],
 	return 0;
 }
 
-int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
+int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][TLV_MAXNUM],
 		    struct tlv_policy *policy, int policy_len)
 {
 	int idx[policy_len];
@@ -731,7 +731,7 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
 	}
 
 	for (i = 0; i < policy_len; i++) {
-		memset(tv[i], 0, 16 * sizeof(struct tlv *));
+		memset(tv[i], 0, TLV_MAXNUM * sizeof(struct tlv *));
 		idx[i] = 0;
 	}
 	len = c->datalen;

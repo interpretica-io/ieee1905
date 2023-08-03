@@ -683,8 +683,8 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 		[3] = { .type = TLV_TYPE_DEVICE_BRIDGING_CAPABILITIES, .present = TLV_PRESENT_OPTIONAL_MORE },
 	};
 	struct tlv_device_info *devinfo;
+	struct tlv *tv[4][TLV_MAXNUM];
 	uint8_t aladdr[6] = {0};
-	struct tlv *tv[4][16];
 	struct node *e;
 	uint8_t *ptr;
 	int offset;
@@ -891,10 +891,10 @@ int topology_process_topology_discovery(struct topology_private *priv, struct cm
 		[0] = { .type = TLV_TYPE_AL_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
 		[1] = { .type = TLV_TYPE_MAC_ADDRESS_TYPE, .present = TLV_PRESENT_ONE },
 	};
+	struct tlv *tv[2][TLV_MAXNUM];
 	struct node *e, *selfnode;
 	uint8_t ifmacaddr[6] = {0};
 	uint8_t aladdr[6] = {0};
-	struct tlv *tv[2][16];
 	int ret;
 
 

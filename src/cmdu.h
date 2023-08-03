@@ -270,6 +270,9 @@ extern int *ieee1905_get_errval(void);
 
 const char *ieee1905_strerror(int err);
 
+/* Maximum number of tlvs of a single type allowed per cmdu */
+#define TLV_MAXNUM	16
+
 /** Parse a CMDU to get list of the TLVs present in it
  *
  * @param[in] c  cmdu_buff for parsing
@@ -281,7 +284,7 @@ const char *ieee1905_strerror(int err);
  *
  * The TLVs are returned in the passed 'tv' array.
  */
-int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][16],
+int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][TLV_MAXNUM],
 		    struct tlv_policy *policy, int policy_len);
 
 

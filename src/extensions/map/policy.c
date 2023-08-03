@@ -35,7 +35,8 @@ struct cmdu_tlv_policy {
 #include "r4.c"
 
 
-int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv, int revision)
+int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
+			int num_tv, int revision)
 {
 	struct cmdu_tlv_policy *pol = NULL;
 	uint16_t type;
@@ -117,7 +118,7 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv
 
 	/* explicitly zero out the passed tlvs array before using */
 	for (i = 0; i < num_tv; i++)
-		memset(tv[i], 0, 16 * sizeof(struct tlv *));
+		memset(tv[i], 0, TLV_MAXNUM * sizeof(struct tlv *));
 
 	if (cmdu_parse_tlvs(cmdu, tv, pol->pol, pol->num)) {
 		map_error = ieee1905_error;

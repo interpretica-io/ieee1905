@@ -221,7 +221,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 				   struct cmdu_buff *rxf, void *priv,
 				   void *cookie)
 {
-	struct tlv *tv[6][16];
+	struct tlv *tv[6][TLV_MAXNUM];
 	struct tlv_device_info *devinfo;
 	uint8_t aladdr_origin[6] = {0};
 	struct i1905_interface *iface;
@@ -306,7 +306,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	if (tv[2][0]) {
 		int num = 0;
 
-		while (tv[2][num]) {
+		while (num < TLV_MAXNUM && tv[2][num]) {
 			ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[2][num]);
 			if (ret)
 				break;
@@ -318,7 +318,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	if (tv[3][0]) {
 		int num = 0;
 
-		while (tv[3][num]) {
+		while (num < TLV_MAXNUM && tv[3][num]) {
 			ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[3][num]);
 			if (ret)
 				break;
@@ -348,7 +348,7 @@ int i1905_handle_link_metric_query(const char *ifname, uint8_t *from,
 {
 	struct tlv_linkmetric_query *lq;
 	struct i1905_interface *iface;
-	struct tlv *tv[1][16];
+	struct tlv *tv[1][TLV_MAXNUM];
 	uint8_t nbr[6] = {0};
 	int ret;
 
@@ -412,7 +412,7 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 	if (ret)
 		return -1;
 
-	while (tv[0][num]) {
+	while (num < TLV_MAXNUM && tv[0][num]) {
 		struct tlv_tx_linkmetric *txl =
 			(struct tlv_tx_linkmetric *)tv[0][num]->data;
 
@@ -432,7 +432,7 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 	}
 
 	num = 0;
-	while (tv[1][num]) {
+	while (num < TLV_MAXNUM && tv[1][num]) {
 		struct tlv_rx_linkmetric *rxl =
 			(struct tlv_rx_linkmetric *)tv[1][num]->data;
 
@@ -462,7 +462,7 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 	struct tlv_autoconfig_band *freq;
 	uint8_t aladdr_origin[6] = {0};
-	struct tlv *tv[3][16];
+	struct tlv *tv[3][TLV_MAXNUM];
 	int ret = 0;
 
 
@@ -556,7 +556,7 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 	struct i1905_selfdevice *self;
 	struct i1905_interface *ifs;
-	struct tlv *tv[2][16];
+	struct tlv *tv[2][TLV_MAXNUM];
 	int ret;
 
 
@@ -665,7 +665,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 	struct i1905_selfdevice *self;
 	struct i1905_interface *ifs;
-	struct tlv *tv[3][16];
+	struct tlv *tv[3][TLV_MAXNUM];
 	int ret;
 
 
@@ -842,15 +842,15 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 				   struct cmdu_buff *rxf, void *priv,
 				   void *cookie)
 {
+	struct i1905_private *p = (struct i1905_private *)priv;
 	struct i1905_interface *iface;
-	struct tlv *tv[1][16];
+	struct tlv *tv[1][TLV_MAXNUM];
+	void *m1_cookie = NULL;
 	uint8_t wsc_msgtype;
 	uint16_t msglen;
 	uint8_t *msg;
 	uint16_t mid;
 	int ret = 0;
-	void *m1_cookie = NULL;
-	struct i1905_private *p = (struct i1905_private *)priv;
 
 
 
@@ -913,11 +913,11 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 				  struct cmdu_buff *rxf, void *priv,
 				  void *cookie)
 {
-	struct tlv *tv[2][16];
-	uint8_t aladdr_origin[6] = {0};
-	struct tlv_pbc_notification *pbc;
-	struct i1905_selfdevice *self;
 	struct i1905_interface *iface, *ifs;
+	struct tlv_pbc_notification *pbc;
+	uint8_t aladdr_origin[6] = {0};
+	struct i1905_selfdevice *self;
+	struct tlv *tv[2][TLV_MAXNUM];
 	bool has_wifi_info = false;
 	int ret;
 	int i;
@@ -997,7 +997,7 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 				       struct cmdu_buff *rxf, void *priv,
 				       void *cookie)
 {
-	struct tlv *tv[2][16];
+	struct tlv *tv[2][TLV_MAXNUM];
 	uint8_t aladdr_origin[6] = {0};
 	struct tlv_pbc_join_notification *join;
 	int ret;

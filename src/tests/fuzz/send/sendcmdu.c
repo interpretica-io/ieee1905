@@ -212,7 +212,7 @@ static struct tlv_policy_1905 policy[] = {
 /* Slightly modified cmdu_parse_tlvs() for passing flattened tlvs data buffer
  * instead of struct cmdu_buff.
  */
-int cmdu_parse_tlvs_raw(const uint8_t *data, size_t datalen, struct tlv *tv[][16],
+int cmdu_parse_tlvs_raw(const uint8_t *data, size_t datalen, struct tlv *tv[][TLV_MAXNUM],
 			struct tlv_policy *policy, int policy_len)
 {
 	int idx[policy_len];
@@ -336,9 +336,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	struct ubus_context *ctx = NULL;
 	char fuzz_cmdutype[8] = {0};
 	//uint16_t cmdutype = size ? data[0] % 0x0e : 3;
+	struct tlv *tv[12][TLV_MAXNUM];
 	uint16_t cmdutype = 0x0e;
 	struct tlv_policy *pol;
-	struct tlv *tv[12][16];
 	uint32_t i1905 = 0;
 	int num_pol;
 	int ret = 0;
@@ -541,13 +541,12 @@ size_t LLVMFuzzerMutate(uint8_t *Data, size_t Size, size_t MaxSize);
 size_t LLVMFuzzerCustomMutator(uint8_t *data, size_t size, size_t maxsize,
 			       unsigned int seed)
 {
-	size_t newsize;
-	int ret;
-
-	uint16_t cmdutype;
-	int num_pol;
+	struct tlv *tv[12][TLV_MAXNUM];
 	struct tlv_policy *pol;
-	struct tlv *tv[12][16];
+	uint16_t cmdutype;
+	size_t newsize;
+	int num_pol;
+	int ret;
 
 
 	//srandom(seed);

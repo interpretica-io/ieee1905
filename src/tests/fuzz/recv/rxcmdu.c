@@ -213,7 +213,7 @@ static struct tlv_policy_1905 policy[] = {
 /* Slightly modified cmdu_parse_tlvs() for passing flattened tlvs data buffer
  * instead of struct cmdu_buff.
  */
-int cmdu_parse_tlvs_raw(const uint8_t *data, size_t datalen, struct tlv *tv[][16],
+int cmdu_parse_tlvs_raw(const uint8_t *data, size_t datalen, struct tlv *tv[][TLV_MAXNUM],
 			struct tlv_policy *policy, int policy_len)
 {
 	int idx[policy_len];
@@ -226,7 +226,7 @@ int cmdu_parse_tlvs_raw(const uint8_t *data, size_t datalen, struct tlv *tv[][16
 		return -1;
 
 	for (i = 0; i < policy_len; i++) {
-		memset(tv[i], 0, 16 * sizeof(struct tlv *));
+		memset(tv[i], 0, TLV_MAXNUM * sizeof(struct tlv *));
 		idx[i] = 0;
 	}
 	len = datalen;
@@ -335,8 +335,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	//uint16_t cmdutype = size ? data[0] % 0x0e : 3; /* defaults to CMDU_TYPE_TOPOLOGY_RESPONSE */
 	static uint16_t cmdutype = 0x3;
 	struct ubus_context *ctx = NULL;
+	struct tlv *tv[12][TLV_MAXNUM];
 	char fuzz_cmdutype[8] = {0};
-	struct tlv *tv[12][16];
 	struct tlv_policy *pol;
 	uint32_t i1905 = 0;
 	int ret = 0;
