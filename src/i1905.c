@@ -812,7 +812,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 
 	iface = i1905_interface_priv(ifpriv);
 
-	if (datalen > FRAG_DATA_SIZE) {
+	if (datalen > FRAG_DATA_SIZE_TLV) {
 		return i1905_cmdu_fragment_and_tx(ifpriv, vid, dst, src,
 						  type, mid, data, datalen,
 						  loopback);
