@@ -5,4 +5,4 @@ echo "compile warns stage"
 pwd
 
 cd src/
-make
+CFLAGS="-DHAS_UBUS -DEXTENSION_ALLOWED" make
