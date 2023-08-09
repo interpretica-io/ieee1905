@@ -271,7 +271,7 @@ extern int *ieee1905_get_errval(void);
 const char *ieee1905_strerror(int err);
 
 /* Maximum number of tlvs of a single type allowed per cmdu */
-#define TLV_MAXNUM	16
+#define TLV_MAXNUM	128
 
 /** Parse a CMDU to get list of the TLVs present in it
  *
