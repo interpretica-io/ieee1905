@@ -62,7 +62,9 @@ int is_wifi_interface(const char *ifname)
 
 	memset(&s, 0, sizeof(struct stat));
 	snprintf(path, 512, "/sys/class/net/%s/phy80211", ifname);
-	realpath(path, rpath);
+	if (!realpath(path, rpath))
+		return 0;
+
 	if (lstat(rpath, &s) != -1) {
 		if (S_ISDIR(s.st_mode)) {
 			return 1;

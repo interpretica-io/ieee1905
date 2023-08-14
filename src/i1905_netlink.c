@@ -646,8 +646,8 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 
 	for (i = 0; i < num; i++) {
 		if (rtnl_neigh_get_ifindex(neigh) == ifindex) {
-			struct nl_addr *lladdr;
-			struct nl_addr *ipaddr;
+			struct nl_addr *lladdr = NULL;
+			struct nl_addr *ipaddr = NULL;
 			struct ip_address ip = {0};
 			uint8_t hwaddr[6] = {0};
 			uint16_t state;
@@ -657,7 +657,7 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 
 			state = rtnl_neigh_get_state(neigh);
 			lladdr = rtnl_neigh_get_lladdr(neigh);
-			if (lladdr)
+			if (lladdr && nl_addr_get_len(lladdr) == 6)
 				memcpy(hwaddr, nl_addr_get_binary_addr(lladdr),
 					nl_addr_get_len(lladdr));
 
