@@ -259,7 +259,7 @@ static struct cmdu_tlv_policy i1905_policy[] = {
 	P(CMDU_TYPE_GENERIC_PHY_RESPONSE),	/* 0x0012 */
 };
 
-int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv)
+int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], int num_tv)
 {
 	uint16_t type;
 

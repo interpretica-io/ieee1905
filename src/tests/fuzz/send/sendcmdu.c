@@ -225,7 +225,7 @@ int cmdu_parse_tlvs_raw(const uint8_t *data, size_t datalen, struct tlv *tv[][TL
 		return -1;
 
 	for (i = 0; i < policy_len; i++) {
-		memset(tv[i], 0, 16 * sizeof(struct tlv *));
+		memset(tv[i], 0, TLV_MAXNUM * sizeof(struct tlv *));
 		idx[i] = 0;
 	}
 	len = datalen;
@@ -336,7 +336,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	struct ubus_context *ctx = NULL;
 	char fuzz_cmdutype[8] = {0};
 	//uint16_t cmdutype = size ? data[0] % 0x0e : 3;
-	struct tlv *tv[12][TLV_MAXNUM];
+	struct tlv *tv[12][TLV_MAXNUM] = {0};
 	uint16_t cmdutype = 0x0e;
 	struct tlv_policy *pol;
 	uint32_t i1905 = 0;
@@ -541,7 +541,7 @@ size_t LLVMFuzzerMutate(uint8_t *Data, size_t Size, size_t MaxSize);
 size_t LLVMFuzzerCustomMutator(uint8_t *data, size_t size, size_t maxsize,
 			       unsigned int seed)
 {
-	struct tlv *tv[12][TLV_MAXNUM];
+	struct tlv *tv[12][TLV_MAXNUM] = {0};
 	struct tlv_policy *pol;
 	uint16_t cmdutype;
 	size_t newsize;

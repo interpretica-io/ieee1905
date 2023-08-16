@@ -335,7 +335,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	//uint16_t cmdutype = size ? data[0] % 0x0e : 3; /* defaults to CMDU_TYPE_TOPOLOGY_RESPONSE */
 	static uint16_t cmdutype = 0x3;
 	struct ubus_context *ctx = NULL;
-	struct tlv *tv[12][TLV_MAXNUM];
+	struct tlv *tv[12][TLV_MAXNUM] = {0};
 	char fuzz_cmdutype[8] = {0};
 	struct tlv_policy *pol;
 	uint32_t i1905 = 0;
@@ -537,7 +537,7 @@ size_t LLVMFuzzerCustomMutator(uint8_t *data, size_t size, size_t maxsize,
 	uint16_t cmdutype;
 	int num_pol;
 	struct tlv_policy *pol;
-	struct tlv *tv[12][16];
+	struct tlv *tv[12][TLV_MAXNUM] = {0};
 
 
 	srandom(seed);

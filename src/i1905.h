@@ -405,7 +405,7 @@ int i1905_dm_neighbor_update_non1905_neighbors(struct i1905_interface *iface,
 
 int if_getmediatype(const char *ifname, enum if_mediatype *mtype);
 
-int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][16], int num_tv);
+int i1905_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM], int num_tv);
 
 
 int i1905_dump_info(struct i1905_private *priv, void *out);
