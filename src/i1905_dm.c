@@ -1568,7 +1568,7 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 		self->url = strdup(cfg->url);
 
 	self->version = I1905_VERSION_DOT_1A;
-	self->regband = I1905_REGISTRAR_NONE;
+	self->regband = cfg->registrar;
 	self->num_interface = 0;
 	INIT_LIST_HEAD(&self->iflist);
 

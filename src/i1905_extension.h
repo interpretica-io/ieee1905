@@ -106,6 +106,39 @@ struct i1905_local_interface {
 
 int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz);
 
+struct i1905_interface_ipaddress {
+	uint8_t if_macaddr[6];
+	size_t num;		/* number of struct ip_address entries following */
+	struct ip_address addr[];
+} __attribute__ ((packed));
+
+int ieee1905_get_interface_ipaddrs(void *ieee1905, void *buf, size_t *sz);
+
+struct i1905_brtuple {
+	size_t num;
+	uint8_t macaddrs[];
+} __attribute__ ((packed));
+
+int ieee1905_get_bridge_tuples(void *ieee1905, void *buf, size_t *sz);
+
+struct i1905_device_ident {
+	uint8_t aladdr[6];		/**< 1905 AL address */
+	uint8_t regband;		/**< bitmap of IEEE80211_FREQUENCY_BAND_* */
+	uint32_t version;		/**< 1905 profile version */
+	char name[65];			/**< friendly device name */
+	char manufacturer[65];		/**< manufacturer name */
+	char model[65];			/**< model name */
+	char url[256];			/**< control url of the device */
+};
+
+int ieee1905_get_selfdevice_misc_info(void *ieee1905, void *buf, size_t *sz);
+
+struct i1905_dev_interface {
+	uint8_t if_macaddr[6];
+	uint16_t mediatype;	/* One of the MEDIA_TYPE_* values */
+	uint8_t mediainfo[32];	/* ieee80211_info, ieee1901_info etc. */
+};
+
 struct i1905_neighbor_device {
 	uint8_t aladdr[6];
 	uint32_t version;
@@ -119,7 +152,7 @@ struct i1905_neighbor_device {
 	uint8_t data[];
 } __attribute__ ((packed));
 
-//int ieee1905_get_neighbor_info(void *ieee1905, uint8_t *aladdr, void *buf, size_t *sz);
+int ieee1905_get_neighbor_info(void *ieee1905, uint8_t *aladdr, void *buf, size_t *sz);
 
 /** Get links to all reachable 1905 devices in the network.
  *
