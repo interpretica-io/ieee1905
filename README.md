@@ -4,31 +4,40 @@
 
 ## Introduction
 
-This package implements the IEEE Std 1905.1.
+This package implements the IEEE Std 1905.1-2013 and partly 1905.1a-2014.
 
 It provides the following software components -
 
 - `libieee1905.so` (shared library for 1905 TLVs and CMDU generation functions)
 - `libmidgen.so` (shared library for generating message-ids for 1905 CMDUs)
-- `ieee1905d` (daemon implementing the 1905 stack and provides CLI through UBUS)
+- `ieee1905d` (user daemon implementing the 1905 stack and provides CLI for status and management)
 
 
-Additionally, the package also provides the following 1905 extension plugins -
-- `map.so` (shared library for Multi-AP Easymesh R2)
+Additionally, the package provides the following 1905 extension plugins -
+- `map.so` (shared library for Multi-AP EasyMesh)
 - `snoop.so` (dump all received 1905 CMUDs over UBUS, mainly for debugging)
+- `topology.so` (build and show the full network topology)
+
 
 
 ## ieee1905d command line options
 
 ````bash
-   -h               usage
-   -s <socket path> ubus socket
-   -D               run as a daemon
-   -c <conf-file>   specify configuration file
-   -d               debug level; more 'd's mean more verbose
-   -p <pidfile>     pid file path
-   -o <file>        log to file
-   -f               treat above file as fifo for rolling logs
+Usage: ieee1905d [-h | --help] [-v | --version] [options]
+
+Options:
+
+   -s <socket path>            path to UBUS socket used as CLI
+   -D                          run as a daemon
+   -R                          run in 1905 `Registrar` mode
+   -c, --config <conf-file>    specify configuration file
+   --alid <macaddress>         ALID for this instance
+   --no-lo                     do not use 'lo' interface as a 1905 interface
+   -d                          debug level; more 'd's mean more verbose
+   -p <pidfile>                pid file path of this instance
+   -l                          log to syslog
+   -o <file>                   log to file
+   -f                          treat above file as fifo for rolling logs
 ````
 
 
@@ -59,7 +68,6 @@ config ap
 config al-iface
         option enabled 1
         option ifname 'br-lan'
-        option type 'bridge'
 ````
 
 Section | Name | Type | Required | Default | Description
@@ -72,7 +80,6 @@ ieee1905 | - | - | - | - | - |
  "       |registrar | list | no | (none) | List of frequency bands for which the 1905 in this device can act as a WSC Registrar. Possible values are: 2, 5. |
 al-iface | - | - | - | - | - |
  "       | ifname | string | no | | Specifies the name of the interface that will be part of the 1905 AL. If _type_ = 'bridge', then all interfaces within _ifname_ will be part of the 1905 AL. |
- "       | type | string | no | (autodetected) | Specifies the type of the interface specified in _ifname_. Only 'bridge' type is the allowed value. *NOTE* This option will be deprecated soon. |
 ap       | - | - | - | - | - |
  "       | band | integer | yes | (none) | Specifies the frequency band for which this AP configuration is applicable. The value here must be one of the values from 'registrar' list. Possible values are: 2, 5. |
  "       | ssid | string | yes | (none) | Specifies the SSID of the AP that can be auto-configured in this frequency band. |
@@ -137,35 +144,12 @@ created -
 
 ````bash
 root@iopsys:~# ubus -v list ieee1905.al.*
-'ieee1905.al.eth1' @eb801e37
+'ieee1905.al.ifname1' @eb801e37
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'ieee1905.al.eth2' @766bd2ee
-        "status":{}
-        "neighbors":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'ieee1905.al.eth3' @6892e392
-        "status":{}
-        "neighbors":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'ieee1905.al.eth4' @2024760d
-        "status":{}
-        "neighbors":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'ieee1905.al.wl0' @5126b855
-        "status":{}
-        "neighbors":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'ieee1905.al.wl0.1' @f7195877
-        "status":{}
-        "neighbors":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'ieee1905.al.wl1' @1f88e67b
-        "status":{}
-        "neighbors":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-'ieee1905.al.wl1.1' @b06dcc91
+
+'ieee1905.al.ifname2' @eb801e37
         "status":{}
         "neighbors":{}
         "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
@@ -284,14 +268,14 @@ To successfully build ieee1905d, the following libraries are needed:
 
 | Dependency  		| Link                                       						| License        |
 | -----------------	| ----------------------------------------------------------------			| -------------- |
+| libeasy	  	| https://dev.iopsys.eu/hal/libeasy.git							| LGPL 2.1       |
+| libwifi	  	| https://dev.iopsys.eu/hal/libwifi.git							| LGPL 2.1       |
 | libuci      		| https://git.openwrt.org/project/uci.git     					 	| LGPL 2.1       |
-| libubox     		| https://git.openwrt.org/project/libubox.git 					 	| BSD            |
+| libubox     		| https://git.openwrt.org/project/libubox.git 					 	| ISC            |
+| libblobmsg_json	| https://git.openwrt.org/project/libubox.git						| ISC		 |
 | libubus     		| https://git.openwrt.org/project/ubus.git    					 	| LGPL 2.1       |
 | libjson-c   		| https://s3.amazonaws.com/json-c_releases    					 	| MIT            |
-| libwifi	  	| https://dev.iopsys.eu/iopsys/easy-soc-libs/tree/devel/libwifi				| GNU GPL2       |
-| libnl3	  	| 											|		 |
-| libblobmsg_json	|											|		 |
-| libnl-genl  		|                                             					 	|                |
-
-
+| libnl-3	  	| https://github.com/thom311/libnl.git							| LGPLv2.1	 |
+| libnl-genl-3  	| https://github.com/thom311/libnl.git                                            	| LGPLv2.1       |
+| libnl-route-3  	| https://github.com/thom311/libnl.git                                            	| LGPLv2.1       |
 
