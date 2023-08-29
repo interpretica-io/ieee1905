@@ -232,9 +232,6 @@ int topology_query(struct topology_private *priv, uint16_t cmdu_type,
 		return -1;
 	}
 
-	/* fprintf(stderr, "topology: prepare CMDU 0x%04x --> " MACFMT "\n",
-		cmdu_type, MAC2STR(dst)); */
-
 	switch (cmdu_type) {
 	case CMDU_TYPE_TOPOLOGY_QUERY:
 		break;
@@ -253,6 +250,21 @@ int topology_query(struct topology_private *priv, uint16_t cmdu_type,
 
 	cmdu_free(req);
 	return ret;
+}
+
+int topology_hl_query(struct topology_private *priv, uint8_t *dst)
+{
+	struct cmdu_buff *req;
+	uint16_t mid = 0;
+
+	req = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_QUERY, &mid);
+	if (req) {
+		cmdu_put_eom(req);
+		topology_send_cmdu(priv, req, dst);
+		cmdu_free(req);
+	}
+
+	return 0;
 }
 
 int topology_del_node_from_network(struct topology_private *priv, struct node *r)
@@ -765,25 +777,41 @@ int topology_net_add_nodes(struct topology_private *priv, struct node *p)
 	return 0;
 }
 
-int topology_probe_nodes(void *arg, const char *ifname)
+int topology_probe_nodes(struct topology_private *priv)
 {
-	struct topology_private *p = (struct topology_private *)arg;
 	struct node *n = NULL;
 	int ret = 0;
 	time_t now;
 
 	time(&now);
-	list_for_each_entry(n, &p->network->probelist, list) {
+	list_for_each_entry(n, &priv->network->probelist, list) {
 		if (n->probed)
 			continue;
 
 		if (difftime(now, n->tsp) < 30)
 			continue;
 
-		ret |= topology_sched_getter(p, n, CMDU_TYPE_TOPOLOGY_QUERY, 1000);
+		ret |= topology_sched_getter(priv, n, CMDU_TYPE_TOPOLOGY_QUERY, 1000);
 	}
 
 	return ret;
+}
+
+int topology_hl_query_nodes(struct topology_private *priv)
+{
+	struct node *n = NULL;
+
+	list_for_each_entry(n, &priv->network->probelist, list) {
+		if (n->probed)
+			continue;
+
+		if (hwaddr_is_zero(n->macaddr))
+			continue;
+
+		topology_hl_query(priv, n->macaddr);
+	}
+
+	return 0;
 }
 
 #if 0
@@ -1394,7 +1422,9 @@ void refresh_timer_cb(atimer_t *t)
 	topology_update_misc_for_selfnode(p);
 	topology_update_brtuples_for_selfnode(p);
 
-	topology_probe_nodes(p, NULL);
+	topology_probe_nodes(p);
+	topology_hl_query_nodes(p);
+
 	timer_set(t, 5000);
 }
 
