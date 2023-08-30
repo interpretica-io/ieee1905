@@ -1289,8 +1289,8 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 	ifname[15] = '\0';
 
 	iface = i1905_ifname_to_interface(priv, ifname);
-	if (iface) {
-		dbg("%s: %s is already a 1905 interface\n", __func__, ifname);
+	if (!iface) {
+		dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
 		return -EINVAL;
 	}
 
