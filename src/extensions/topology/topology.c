@@ -1495,7 +1495,7 @@ struct i1905_extmodule topology = {
 	.process_cmdu = topology_recv_cmdu,
 };
 
-int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
+int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
@@ -1696,7 +1696,7 @@ int topology_publish_object(void *priv, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	struct ubus_method m[2] = {
-		UBUS_METHOD_NOARG("show", topology_show),
+		UBUS_METHOD_NOARG("dump", topology_dump),
 		UBUS_METHOD_NOARG("dot", topology_dot),
 	};
 	int num_methods = ARRAY_SIZE(m);
