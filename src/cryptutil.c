@@ -124,11 +124,13 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shkey, size_t *shkeylen,
 
 	pbn = BN_bin2bn(local_priv, local_privlen, NULL);
 	if (!pbn)
-		goto err;
+		return -1;
 
 	xbn = BN_bin2bn(local_pub, local_publen, NULL);
-	if (!xbn)
-		goto err;
+	if (!xbn) {
+		BN_clear_free(pbn);
+		return -1;
+	}
 
 	pbld = OSSL_PARAM_BLD_new();
 	OSSL_PARAM_BLD_push_utf8_string(pbld, "group", "modp_1536", 0);
@@ -175,8 +177,10 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shkey, size_t *shkeylen,
 	if (!skey)
 		goto err;
 
-	if (EVP_PKEY_derive(ctx, skey, &skeylen) <= 0)
+	if (EVP_PKEY_derive(ctx, skey, &skeylen) <= 0) {
+		OPENSSL_free(skey);
 		goto err;
+	}
 
 	printf("SharedKey (len = %zu): ", skeylen);
 	for (int i = 0; i < skeylen; i++)
@@ -189,7 +193,6 @@ int PLATFORM_COMPUTE_DH_SHARED_SECRET(uint8_t **shkey, size_t *shkeylen,
 err:
 	BN_clear_free(pbn);
 	BN_clear_free(xbn);
-	OPENSSL_free(skey);
 	return ret;
 }
 
