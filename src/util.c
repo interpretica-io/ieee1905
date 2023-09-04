@@ -20,6 +20,7 @@
 #include <errno.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <regex.h>
 #include <dirent.h>
 #include <net/if.h>
 #include <sys/types.h>
@@ -276,3 +277,17 @@ int if_getcarrier(const char *ifname, int *carrier)
 	return 0;
 }
 
+const char *regex_match(const char *str, const char *pattern)
+{
+	const char *s = str;
+	regmatch_t pmatch[1];
+	regex_t regex;
+
+	if (regcomp(&regex, pattern, REG_NEWLINE | REG_EXTENDED))
+		return NULL;
+
+	if (regexec(&regex, s, 1, pmatch, 0))
+		return NULL;
+
+	return s + pmatch[0].rm_so;
+}

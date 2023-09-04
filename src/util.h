@@ -67,6 +67,8 @@ enum if_mediatype {
 int if_brportnum(const char *ifname);
 int if_getcarrier(const char *ifname, int *carrier);
 
+const char *regex_match(const char *str, const char *pattern);
+
 #ifndef BIT
 #define BIT(x)	(1 << (x))
 #endif
