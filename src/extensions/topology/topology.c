@@ -653,7 +653,6 @@ int topology_update_brtuples_for_selfnode(struct topology_private *priv)
 	size_t offset = 0;
 	size_t sz = 1024;
 	int ret;
-	int i;
 
 
 	selfnode = list_first_entry(&priv->network->probelist, struct node, list);
@@ -667,19 +666,16 @@ int topology_update_brtuples_for_selfnode(struct topology_private *priv)
 		struct i1905_brtuple *br = (struct i1905_brtuple *)(buf + offset);
 		struct node_bridge_tuple *bri;
 
-		for (i = 0; i < br->num; i++) {
-			bri = calloc(1, sizeof(*bri) + 6 * br->num);
-			if (!bri)
-				return -1;
+		bri = calloc(1, sizeof(*bri) + 6 * br->num);
+		if (!bri)
+			return -1;
 
-			bri->macaddrs = (uint8_t *)(bri + 1);
-			bri->num_macs = br->num;
-			memcpy(bri->macaddrs, br->macaddrs, 6 * br->num);
-		}
+		bri->macaddrs = (uint8_t *)(bri + 1);
+		bri->num_macs = br->num;
+		memcpy(bri->macaddrs, br->macaddrs, 6 * br->num);
 
 		list_add_tail(&bri->list, &selfnode->brlist);
 		selfnode->num_brtuple++;
-
 		offset += sizeof(struct i1905_brtuple) + 6 * br->num;
 	}
 
