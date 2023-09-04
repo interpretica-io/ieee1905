@@ -584,10 +584,19 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 	if (strlen(name) >= 16)
 		return NULL;
 
+	dbg("%s: name = %s\n", __func__, name);
 	n = calloc(1, sizeof(*n));
 	if (n) {
-		dbg("%s: name = %s\n", __func__, name);
-		strncpy(n->ifname, name, 15);
+		if (name[0] == '/' || name[0] == ':' ) {
+			if (strlen(name) == 1) {
+				free(n);
+				return NULL;
+			}
+
+			n->is_regex = true;
+		}
+
+		strncpy(n->ifname, name, sizeof(n->ifname));
 	}
 
 	return n;
