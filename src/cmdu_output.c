@@ -273,6 +273,7 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 {
 	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	size_t lsz = 16 * self->num_interface + self->num_interface;
 	struct tlv_device_bridge_caps *brcaps;
 	struct tlv_non1905_neighbor *non1905;
 	struct i1905_non1905_neighbor *nnbr;
@@ -281,8 +282,10 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	struct i1905_interface *ifs;
 	struct cmdu_buff *resp;
 
+	struct i1905_selfdevice_interface *ifl;
 	struct i1905_neighbor_interface *nif;
 	struct i1905_interface *lif;
+	char local_ifnames[lsz];
 	uint16_t mid = 0x1111;
 
 	struct tlv *t;
@@ -293,6 +296,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 
 
 
+	memset(local_ifnames, 0, lsz);
 	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, &mid);
 	if (!resp) {
 		fprintf(stderr, "%s: -ENOMEM\n", __func__);
@@ -323,6 +327,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		ptr += offset;
 		liface = (struct local_interface *)ptr;
 
+		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%15s", ifs->ifname);
 		memcpy(liface->macaddr, ifs->macaddr, 6);
 		BUF_PUT_BE16(liface->mediatype, ifs->media);
 		if (IS_MEDIA_WIFI(ifs->media)) {
@@ -345,6 +350,40 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		i++;
 	}
 	devinfo->num_interface = i;
+
+	/* include all local interfaces as per al-iface config */
+	i = 0;
+	list_for_each_entry(ifl, &self->local_iflist, list) {
+		struct local_interface *liface;
+
+		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+			continue;
+
+		ptr += offset;
+		liface = (struct local_interface *)ptr;
+
+		memcpy(liface->macaddr, ifl->macaddr, 6);
+		BUF_PUT_BE16(liface->mediatype, ifl->mediatype);
+		if (IS_MEDIA_WIFI(ifl->mediatype)) {
+			liface->sizeof_mediainfo = sizeof(struct ieee80211_info);
+#ifdef WIFI_EASYMESH
+			if (ifl->mediatype == I1905_802_11AX || ifl->mediatype == I1905_802_11BE)
+				liface->sizeof_mediainfo = 0;
+#endif
+		} else
+			liface->sizeof_mediainfo = 0;
+
+		if (liface->sizeof_mediainfo && ifl->mediainfo) {
+			memcpy(liface->mediainfo,
+			       ifl->mediainfo,
+			       liface->sizeof_mediainfo);
+		}
+
+		offset = sizeof(struct local_interface) + liface->sizeof_mediainfo;
+		t->len += offset;
+		i++;
+	}
+	devinfo->num_interface += i;
 
 	dbg7("%s: TOPOLOGY_RESPONSE num-interfaces = %d\n", __func__,
 	     devinfo->num_interface);

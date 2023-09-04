@@ -230,16 +230,20 @@ int i1905_dump_non1905neighbors(struct i1905_private *priv, void *out)
 int i1905_dump_info(struct i1905_private *priv, void *out)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
+	size_t lsz = 16 * self->num_interface + self->num_interface;
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct i1905_config *cfg = &priv->cfg;
 	int num_immediate_neighbors = 0;
 	struct i1905_interface *iface;
+	struct i1905_selfdevice_interface *ifl;
 	struct i1905_vendor_info *ven;
 	struct i1905_bridge_tuple *br;
 	struct i1905_interface *rif;
 	struct i1905_device *nbr;
 	void *a, *aa, *aaa, *aaaa;
 	char almacstr[18] = {0};
+	int num_local_interface = 0;
+	char local_ifnames[lsz];
 
 
 	blobmsg_add_string(bb, "version", self->version == I1905_VERSION_DOT_1 ?
@@ -266,9 +270,23 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		blobmsg_add_u8(bb, "registrar", false);
 	}
 
-	/* skip 'lo' as valid interface */
-	blobmsg_add_u32(bb, "num_interfaces", self->num_interface - 1);
+	memset(local_ifnames, 0, lsz);
+	list_for_each_entry(iface, &self->iflist, list) {
+		if (iface->invalid || iface->lo)
+			continue;
 
+		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%15s", iface->ifname);
+		num_local_interface++;
+	}
+
+	list_for_each_entry(ifl, &self->local_iflist, list) {
+		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+			continue;
+
+		num_local_interface++;
+	}
+
+	blobmsg_add_u32(bb, "num_interfaces", num_local_interface);
 	aa = blobmsg_open_array(bb, "interface");
 	list_for_each_entry(iface, &self->iflist, list) {
 		char ifmacstr[18] = {0};
@@ -364,6 +382,44 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 
 			blobmsg_close_table(bb, t);
 		}
+		blobmsg_close_array(bb, a);
+		blobmsg_close_table(bb, aaa);
+	}
+
+	/* Also dump local 'unmanaged' interfaces. This is mostly to give
+	 * a consistent view of the local interfaces to neighbor devices.
+	 */
+	list_for_each_entry(ifl, &self->local_iflist, list) {
+		char ifmacstr[18] = {0};
+		char parent[16] = {0};
+
+		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+			continue;
+
+		aaa = blobmsg_open_table(bb, "");
+		blobmsg_add_string(bb, "ifname", ifl->ifname);
+		if (!platform_wifi_get_4addr_parent(ifl->ifname, parent))
+			blobmsg_add_string(bb, "parent_ifname", parent);
+		else
+			blobmsg_add_string(bb, "parent_ifname", "");
+
+		hwaddr_ntoa(ifl->macaddr, ifmacstr);
+		blobmsg_add_string(bb, "macaddress", ifmacstr);
+		blobmsg_add_string(bb, "status", !!(ifl->ifstatus & IFF_UP) ? "up" : "down");
+		blobmsg_add_string(bb, "media", media_type2str(ifl->mediatype));
+		blobmsg_add_u32(bb, "band", 0);		//FIXME
+
+		blobmsg_add_string(bb, "genphy_oui", "000000");
+		blobmsg_add_string(bb, "genphy_variant", "");
+		blobmsg_add_string(bb, "genphy_url", "");
+		blobmsg_add_string(bb, "power", "on");
+		blobmsg_add_u32(bb, "num_vendor_properties", 0);
+		a = blobmsg_open_array(bb, "properties");
+		blobmsg_close_array(bb, a);
+
+		blobmsg_add_u32(bb, "num_links", 0);
+
+		a = blobmsg_open_array(bb, "links");
 		blobmsg_close_array(bb, a);
 		blobmsg_close_table(bb, aaa);
 	}
