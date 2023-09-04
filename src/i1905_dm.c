@@ -1572,6 +1572,9 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 	self->num_interface = 0;
 	INIT_LIST_HEAD(&self->iflist);
 
+	self->num_local_interface = 0;
+	INIT_LIST_HEAD(&self->local_iflist);
+
 	self->num_master_interface = 0;
 	INIT_LIST_HEAD(&self->miflist);
 

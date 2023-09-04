@@ -114,6 +114,7 @@ void i1905_unregister_nlevents(struct i1905_private *priv);
 bool i1905_has_registrar(void *priv, uint8_t freqband);
 bool i1905_is_registrar(void *priv);
 
+int i1905_enumerate_local_interfaces(struct i1905_private *priv);
 int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname);
 
 #if 0

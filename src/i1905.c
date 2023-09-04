@@ -277,9 +277,28 @@ static void i1905_bypass_bridge_flow(uint8_t *macaddr)
 
 void i1905_print_interfaces(struct i1905_private *priv)
 {
+	struct i1905_selfdevice_interface *ifs;
+	struct i1905_selfdevice *self;
 	struct i1905_interface *iface;
 
-	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+
+	if (!priv)
+		return;
+
+	dbg("Local interfaces ---\n");
+	self = &priv->dm.self;
+	if (!list_empty(&self->local_iflist)) {
+		list_for_each_entry(ifs, &self->local_iflist, list) {
+			dbg("%-16s: macaddr = " MACFMT ", exclude = %d\n",
+			    ifs->ifname, MAC2STR(ifs->macaddr), ifs->exclude);
+		}
+	}
+
+	dbg("Local managed interfaces ---\n");
+	if (list_empty(&self->iflist))
+		return;
+
+	list_for_each_entry(iface, &self->iflist, list) {
 		dbg("%-16s: carrier = %d, ifflags = 0x%04x, operstate = %d, master = %d brif = %d\n",
 		    iface->ifname, iface->carrier, iface->ifflags, iface->operstate,
 		    !iface->nomaster, iface->is_brif);
@@ -1465,17 +1484,45 @@ static void i1905_free_master_interfaces(struct i1905_private *priv)
 	}
 }
 
+int i1905_include_local_interfaces_all(struct i1905_private *priv)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_config *cfg = &priv->cfg;
+	struct i1905_selfdevice_interface *l;
+	struct i1905_iface_config *f;
+
+
+	list_for_each_entry(f, &cfg->iflist, list) {
+		list_for_each_entry(l, &self->local_iflist, list) {
+			if (l->exclude) {
+				if (f->is_regex && regex_match(l->ifname, &f->ifname[1]))
+					l->exclude = 0;
+				else if (regex_match(l->ifname, f->ifname))
+					l->exclude = 0;
+			}
+		}
+	}
+
+	return 0;
+}
+
 static int i1905_init_interfaces(struct i1905_private *p)
 {
 	struct i1905_config *cfg = &p->cfg;
 	struct i1905_iface_config *f;
 
+
+	i1905_enumerate_local_interfaces(p);
+	i1905_include_local_interfaces_all(p);
+
 	list_for_each_entry(f, &cfg->iflist, list) {
 		struct i1905_interface *iface;
 
 
-		dbg("%s: ifname = %s\n", __func__, f->ifname);
+		if (f->is_regex)
+			continue;
 
+		dbg("%s: ifname = %s\n", __func__, f->ifname);
 		if (f->is_bridge && if_isbridge(f->ifname)) {
 			char ifnames[32][16] = {0};
 			uint32_t br_ifindex = 0;
@@ -1562,12 +1609,18 @@ static int i1905_init_interfaces(struct i1905_private *p)
 void i1905_free_interfaces(struct i1905_private *priv)
 {
 	struct i1905_interface *iface, *tmp;
+	struct i1905_selfdevice_interface *ifl, *tmp2;
 
 
 	list_for_each_entry_safe(iface, tmp, &priv->dm.self.iflist, list) {
 		list_del(&iface->list);
 		i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
 		i1905_free_interface(priv, iface, i1905_free_interface_priv);
+	}
+
+	list_for_each_entry_safe(ifl, tmp2, &priv->dm.self.local_iflist, list) {
+		list_del(&ifl->list);
+		free(ifl);
 	}
 }
 

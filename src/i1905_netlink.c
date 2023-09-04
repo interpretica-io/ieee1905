@@ -21,6 +21,7 @@
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 #include <linux/if.h>
+#include <linux/if_arp.h>
 
 #include <netlink/netlink.h>
 #include <netlink/utils.h>
@@ -713,4 +714,98 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 #endif
 
 	return 0;
+}
+
+static void enum_interfaces_cb(struct nl_object *obj, void *arg)
+{
+	struct i1905_selfdevice_interface *iface;
+	struct enum_interfaces_arg {
+		struct list_head *iflist;
+		int *n;
+	} *argp = arg;
+	struct rtnl_link *link;
+	struct nl_addr *a;
+
+
+	nl_object_get(obj);
+	link = (struct rtnl_link *)obj;
+
+	if (rtnl_link_get_arptype(link) == ARPHRD_VOID)
+		goto out;
+
+	iface = calloc(1, sizeof(*iface));
+	if (!iface) {
+		*argp->n = 0;
+		return;
+	}
+
+	strncpy(iface->ifname, rtnl_link_get_name(link), 16);
+	iface->exclude = 1;
+
+	a = rtnl_link_get_addr(link);
+	if (nl_addr_get_len(a) != 6) {
+		free(iface);
+		goto out;
+	}
+
+	memcpy(iface->macaddr, nl_addr_get_binary_addr(a), nl_addr_get_len(a));
+	if (hwaddr_is_zero(iface->macaddr)) {
+		free(iface);
+		goto out;
+	}
+
+	iface->ifstatus = rtnl_link_get_flags(link);
+	iface->is_bridge = if_isbridge(iface->ifname);
+
+	if (is_wifi_interface(iface->ifname))
+		iface->mediatype = IF_MEDIA_WIFI;
+	else
+		iface->mediatype = IF_MEDIA_ETH;
+
+	list_add_tail(&iface->list, argp->iflist);
+	*argp->n += 1;
+
+out:
+	nl_object_put((struct nl_object *)link);
+}
+
+static int i1905_enum_interfaces(struct list_head *head, int *num)
+{
+	struct nl_cache *cache;
+	struct nl_sock *sk;
+	int ret = 0;
+	struct enum_interfaces_arg {
+		struct list_head *head;
+		int *n;
+	} arg = {
+		.head = head,
+		.n = num,
+	};
+
+	sk = nl_socket_alloc();
+	if (sk == NULL) {
+		ret = -errno;
+		return ret;
+	}
+
+	nl_connect(sk, NETLINK_ROUTE);
+
+	ret = rtnl_link_alloc_cache(sk, AF_UNSPEC, &cache);
+	if (ret) {
+		nl_socket_free(sk);
+		ret = -errno;
+		return -1;
+	}
+
+	nl_cache_foreach(cache, enum_interfaces_cb, &arg);
+	nl_cache_put(cache);
+	nl_socket_free(sk);
+	return 0;
+}
+
+int i1905_enumerate_local_interfaces(struct i1905_private *priv)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+
+	return i1905_enum_interfaces(&self->local_iflist, &self->num_local_interface);
 }

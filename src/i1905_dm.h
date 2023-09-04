@@ -377,6 +377,17 @@ struct i1905_master_interface {
 	struct list_head list;
 };
 
+struct i1905_selfdevice_interface {
+	char ifname[16];
+	uint8_t macaddr[6];
+	int exclude;
+	bool is_bridge;
+	uint32_t ifstatus;
+	uint16_t mediatype;	/* One of the MEDIA_TYPE_* values */
+	uint8_t mediainfo[32];	/* ieee80211_info, ieee1901_info etc. */
+	struct list_head list;
+};
+
 /**
  * @brief Represents the own device that is running IEEE1905 protocol.
  */
@@ -394,6 +405,9 @@ struct i1905_selfdevice {
 
 	uint32_t num_interface;		/**< number of 1905 interfaces */
 	struct list_head iflist;	/**< list of struct i1905_interface */
+
+	int num_local_interface;        /**< number of local interfaces */
+	struct list_head local_iflist;  /**< list of struct i1905_selfdevice_interface */
 
 	uint32_t num_master_interface;	/**< number of master interfaces */
 	struct list_head miflist;	/**< list of struct i1905_master_interface */
