@@ -585,12 +585,14 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 
 int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 {
+	struct i1905_selfdevice_interface *ifl;
 	struct i1905_local_interface *ent;
 	struct i1905_selfdevice *self;
 	struct i1905_context *i1905;
 	struct i1905_interface *lif;
 	struct i1905_private *p;
 	int rsz = 0;
+	size_t lsz;
 	int i = 0;
 
 
@@ -607,9 +609,21 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 
 	p = i1905->context;
 	self = &p->dm.self;
+	lsz = self->num_interface * 16 + self->num_interface;
 
+	char local_ifnames[lsz];
+
+	memset(local_ifnames, 0, lsz);
 	list_for_each_entry(lif, &self->iflist, list) {
 		if (lif->lo || hwaddr_is_zero(lif->macaddr))
+			continue;
+
+		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%15s", lif->ifname);
+		rsz += sizeof(struct i1905_local_interface);
+	}
+
+	list_for_each_entry(ifl, &self->local_iflist, list) {
+		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
 			continue;
 
 		rsz += sizeof(struct i1905_local_interface);
@@ -635,6 +649,21 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 			else if (IS_MEDIA_1901(ent->mediatype))
 				memcpy(ent->mediainfo, lif->mediainfo, sizeof(struct ieee1901_info));
 		}
+
+		i++;
+	}
+
+	list_for_each_entry(ifl, &self->local_iflist, list) {
+		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+			continue;
+
+		ent = (struct i1905_local_interface *)buf + i;
+		memcpy(ent->if_macaddr, ifl->macaddr, 6);
+		ent->mediatype = ifl->mediatype;
+		if (IS_MEDIA_WIFI(ent->mediatype))
+			memcpy(ent->mediainfo, ifl->mediainfo, sizeof(struct ieee80211_info));
+		else if (IS_MEDIA_1901(ent->mediatype))
+			memcpy(ent->mediainfo, ifl->mediainfo, sizeof(struct ieee1901_info));
 
 		i++;
 	}
