@@ -275,12 +275,12 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		if (iface->invalid || iface->lo)
 			continue;
 
-		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%15s", iface->ifname);
+		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%s", iface->ifname);
 		num_local_interface++;
 	}
 
 	list_for_each_entry(ifl, &self->local_iflist, list) {
-		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		num_local_interface++;
@@ -393,7 +393,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		char ifmacstr[18] = {0};
 		char parent[16] = {0};
 
-		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		aaa = blobmsg_open_table(bb, "");

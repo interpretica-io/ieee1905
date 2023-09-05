@@ -291,3 +291,21 @@ const char *regex_match(const char *str, const char *pattern)
 
 	return s + pmatch[0].rm_so;
 }
+
+char *strstr_exact(char *haystack, const char *needle)
+{
+	char *s, *tmp;
+	char *str;
+
+	if (!haystack || !needle)
+		return NULL;
+
+	str = strdup(haystack);
+	foreach_token_r(s, str, tmp, ", ") {
+		if (!strncmp(s, needle, max(strlen(s), strlen(needle))))
+			break;
+	}
+
+	free(str);
+	return s;
+}

@@ -73,10 +73,12 @@ const char *regex_match(const char *str, const char *pattern);
 #define BIT(x)	(1 << (x))
 #endif
 
+#ifndef max
+#define max(a,b)	(a) > (b) ? (a) : (b)
+#endif
+
 #define MACFMT		"%02x:%02x:%02x:%02x:%02x:%02x"
 #define MAC2STR(_m)	(_m)[0], (_m)[1], (_m)[2], (_m)[3], (_m)[4], (_m)[5]
-
-
 
 #ifndef list_flush
 #define list_flush(head, type, member)					\
@@ -90,5 +92,10 @@ do {									\
 		}							\
 } while (0)
 #endif
+
+#define foreach_token_r(t, tokens, saveptr, delim)	\
+	for ((t = strtok_r(tokens, delim, &saveptr)); t; (t = strtok_r(NULL, delim, &saveptr)))
+
+char *strstr_exact(char *haystack, const char *needle);
 
 #endif /* UTIL_H */

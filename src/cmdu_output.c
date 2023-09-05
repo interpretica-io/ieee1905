@@ -327,7 +327,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		ptr += offset;
 		liface = (struct local_interface *)ptr;
 
-		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%15s", ifs->ifname);
+		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%s", ifs->ifname);
 		memcpy(liface->macaddr, ifs->macaddr, 6);
 		BUF_PUT_BE16(liface->mediatype, ifs->media);
 		if (IS_MEDIA_WIFI(ifs->media)) {
@@ -356,7 +356,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	list_for_each_entry(ifl, &self->local_iflist, list) {
 		struct local_interface *liface;
 
-		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		ptr += offset;

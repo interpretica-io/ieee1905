@@ -618,12 +618,12 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 		if (lif->lo || hwaddr_is_zero(lif->macaddr))
 			continue;
 
-		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%15s", lif->ifname);
+		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%s", lif->ifname);
 		rsz += sizeof(struct i1905_local_interface);
 	}
 
 	list_for_each_entry(ifl, &self->local_iflist, list) {
-		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		rsz += sizeof(struct i1905_local_interface);
@@ -654,7 +654,7 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 	}
 
 	list_for_each_entry(ifl, &self->local_iflist, list) {
-		if (ifl->exclude || ifl->is_bridge || strstr(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		ent = (struct i1905_local_interface *)buf + i;
