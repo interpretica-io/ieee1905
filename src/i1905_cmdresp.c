@@ -1,5 +1,5 @@
 /*
- * i1905_cmdresp.c - implements IEEE-1905 APIs.
+ * i1905_cmdresp.c - implements CLI commands.
  *
  * Copyright (C) 2023 IOPSYS Software Solutions AB. All rights reserved.
  *

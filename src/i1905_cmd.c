@@ -1,3 +1,14 @@
+/*
+ * i1905_cmd.c - contains CLI commands for status and mgmt of ieee1905d.
+ *
+ * Copyright (C) 2023 IOPSYS Software Solutions AB. All rights reserved.
+ *
+ * Author: anjan.chanda@iopsys.eu
+ *
+ * See LICENSE file for license related information.
+ *
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

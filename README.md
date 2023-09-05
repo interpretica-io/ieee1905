@@ -43,13 +43,15 @@ Options:
 
 ### UCI Configuration
 
-An example UCI configuration file for ieee1905 with Multi-AP 'map' extension enabled and supporting WSC Registrar in 2.4 and 5 GHz band:
+An example UCI configuration file for ieee1905 with two extensions a) Multi-AP EasyMesh plugin `map` and b) Full-Topology plugin `topology` enabled. The 'al-iface' config section shows that interfaces br-lan, and any starting with 'wl' and 'wds' are to be included as interfaces belonging to the AL-layer. If br-lan is of type bridge, then all enslaved interfaces within br-lan automatcially is also part of the AL-layer.
+Additionally, the config 'ap' sections define AP credentials viz. SSID, Security and Keys for AP-autoconfiguration of Enrollee 1905 devices in the respective FreqBands 2.4GHz and 5 GHz:
 
 ````bash
 config ieee1905 'ieee1905'
         option enabled '1'
         option extension '1'
 	list extmodule 'map'
+	list extmodule 'topology'
         option macaddress 'aa:aa:aa:10:20:30'
         option registrar '2 5'
 
@@ -66,8 +68,9 @@ config ap
         option key '1234567890'
 
 config al-iface
-        option enabled 1
         option ifname 'br-lan'
+        option ifname '/wl.*'
+        option ifname '/wds.*'
 ````
 
 Section | Name | Type | Required | Default | Description
@@ -79,7 +82,7 @@ ieee1905 | - | - | - | - | - |
  "       |macaddress | MAC address | no | auto | Specifies the 1905 AL macaddress. This can be set to any valid locally administered macaddress or 'auto' for a randomly generated one. |
  "       |registrar | list | no | (none) | List of frequency bands for which the 1905 in this device can act as a WSC Registrar. Possible values are: 2, 5. |
 al-iface | - | - | - | - | - |
- "       | ifname | string | no | | Specifies the name of the interface that will be part of the 1905 AL. If _type_ = 'bridge', then all interfaces within _ifname_ will be part of the 1905 AL. |
+ "       | ifname | string | no | | Specifies the name of the interface that will be part of the 1905 AL. If ifname is a bridge interface, then all enslaved interfaces of ifname will be part of the 1905 AL. Starting with version 8.3.0, ifname can be passed as regular expression, viz. "/wlan.\*" or ":wlan.\*" to include all ifnames starting with 'wlan'. NOTE: a regex ifname must be prefixed with either ':' or '/' to indicate the same. When 'ifname' is not specified in config, all locally available interfaces with non-zero macaddress and capable of doing ARP is considered as part of the 1905 AL. |
 ap       | - | - | - | - | - |
  "       | band | integer | yes | (none) | Specifies the frequency band for which this AP configuration is applicable. The value here must be one of the values from 'registrar' list. Possible values are: 2, 5. |
  "       | ssid | string | yes | (none) | Specifies the SSID of the AP that can be auto-configured in this frequency band. |
@@ -88,12 +91,19 @@ ap       | - | - | - | - | - |
 
 -----------
 
-A minimal UCI configuration for ieee1905 in Registrar mode:
+UCI configuration for ieee1905d running in Registrar mode in bands 2.4 and 5:
 
 ````bash
 config ieee1905 'ieee1905'
         option enabled '1'
         option registrar '2 5'
+	option primary_vid '101'
+	option manufacturer 'ABC Inc.'
+	option model_name 'SmartDevice'
+	option device_name 'SD123'
+	option model_number '123.456.001'
+	option serial_number '1234567890.001'
+	option os_version '230005'
 
 config ap
         option band '2'
@@ -188,6 +198,18 @@ Through the `ieee1905.map` object's **register** method, Multi-AP client applica
 viz. mapagent, mapcontroller, decollector etc. can register themselves and be able
 to receive, process and transmit EasyMesh Multi-AP CMDUs.
 
+**Topology Plugin**
+
+The Topology extension plugin `topology.so` builds the full topology of connected 1905 and non-1905 devices in the network.
+
+The topology plugin publishes a new UBUS object `ieee1905.topology` providing the following method to dump the full network topology -
+
+````bash
+root@iopsys:~# ubus -v list ieee1905.topology
+'ieee1905.topology' @1cd3d8ae
+        "dump":{}
+        "dot":{}
+````
 
 ## Code structure ##
 
@@ -198,6 +220,8 @@ Files within the `src` directory -
 *1905_tlvs.h* - defines IEEE-1905 CMDU types and TLV data structures.
 
 *cmdu.c,h* - CMDU buffer manipulation functions reside in these files.
+
+*policy.c* - defines TLV policies and CMDU parsing according to the defined policies.
 
 *i1905.c,h* - files define data structures and implement functions used by the 1905 daemon.
 
@@ -217,7 +241,10 @@ Files within the `src` directory -
 
 *i1905_netlink.c* - implements rtnetlink events handling.
 
-*i1905_ubus.c* - UBUS objects and methods are implemented in this file.
+*i1905_cmd.c* - CLI commands supported by the running ieee1905d instance.
+*i1905_cmdresp.c* - CLI commands implementation.
+
+*i1905_ubus.c* - UBUS objects and methods used as CLI are implemented in this file.
 
 *main.c* - includes the main() entry point for the ieee1905d daemon.
 
@@ -232,10 +259,9 @@ Files within the `src` directory -
 *hlist.h
 util.c,h
 timer.c,h
-timer_impl.h
-worker.c,h* - these files implement utility and helper functions used by the ieee1905d daemon.
+timer_impl.h* - these files implement utility and helper functions used by the ieee1905d daemon.
 
-*cmdu_ackq.c,h* - implements timer-queue for transmit CMDUs awaiting either some response or acknowledgement.
+*cmdu\_ackq.c,h* - implements timer-queue for transmit CMDUs awaiting either some response or acknowledgement.
 
 *cmduqueue.c* - implements queueing functions for CMDUs.
 
@@ -244,14 +270,19 @@ worker.c,h* - these files implement utility and helper functions used by the iee
 
 extmodules/map - contains Multi-AP extension plugin.
 
-*extmodules/map/map.h* - header file defining Multi-AP EasyMesh-2 TLVs and CMDU types.
+*extmodules/map/easymesh.h* - header file defining Multi-AP EasyMesh TLVs and CMDU types.
+extmodules/map/r1.c
+extmodules/map/r2.c
+extmodules/map/r3.c
+extmodules/map/r4.c
+extmodules/map/policy.c* - files implementing Multi-AP EasyMesh TLVs policies and parsing functions.
 
 *extmodules/map/map.c* - main file implementing the 1905 plugin extension for Multi-AP.
 
-*extmodule/map/map_module.c* - provides functions for registration and events notification of the Multi-AP client applications.
+*extmodule/map/map_module.c* - provide interfaces through which Multi-AP client applications can register and receive CMDUs of interest. Examples of Multi-AP client applications include EasyMesh Agent, EasyMesh Controller and such.
 
 *extmodules/map/tests/mapclient1.c,
-extmodules/map/tests/mapclient2.c* - example client applications showing how the MAP plugin can be used.
+extmodules/map/tests/mapclient2.c* - dummy Multi-AP client applications showing how the Multi-AP 'map.so' plugin can be used.
 
 **tests**
 
