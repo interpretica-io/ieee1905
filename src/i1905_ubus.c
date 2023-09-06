@@ -260,6 +260,25 @@ int i1905_ubus_status(struct ubus_context *ctx, struct ubus_object *obj,
 	return ret;
 }
 
+int i1905_ubus_aladdr(struct ubus_context *ctx, struct ubus_object *obj,
+			struct ubus_request_data *req, const char *method,
+			struct blob_attr *msg)
+{
+	struct i1905_private *priv = container_of(obj, struct i1905_private, obj);
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct blob_buf bb = {0};
+	char alstr[18] = {0};
+
+
+	blob_buf_init(&bb, 0);
+	hwaddr_ntoa(self->aladdr, alstr);
+	blobmsg_add_string(&bb, "ieee1905id", alstr);
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return 0;
+}
+
 int i1905_ubus_iface_status(struct ubus_context *ctx, struct ubus_object *obj,
 			    struct ubus_request_data *req, const char *method,
 			    struct blob_attr *msg)
@@ -924,7 +943,8 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[16] = {
+	struct ubus_method m[17] = {
+		UBUS_METHOD_NOARG("id", i1905_ubus_aladdr),
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),
