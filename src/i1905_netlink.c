@@ -743,7 +743,7 @@ static void enum_interfaces_cb(struct nl_object *obj, void *arg)
 	iface->exclude = 1;
 
 	a = rtnl_link_get_addr(link);
-	if (nl_addr_get_len(a) != 6) {
+	if (!a || nl_addr_get_len(a) != 6) {
 		free(iface);
 		goto out;
 	}
@@ -755,12 +755,14 @@ static void enum_interfaces_cb(struct nl_object *obj, void *arg)
 	}
 
 	iface->ifstatus = rtnl_link_get_flags(link);
-	iface->is_bridge = if_isbridge(iface->ifname);
+	if (strncmp(iface->ifname, "lo", 2)) {
+		iface->is_bridge = if_isbridge(iface->ifname);
 
-	if (is_wifi_interface(iface->ifname))
-		iface->mediatype = IF_MEDIA_WIFI;
-	else
-		iface->mediatype = IF_MEDIA_ETH;
+		if (is_wifi_interface(iface->ifname))
+			iface->mediatype = IF_MEDIA_WIFI;
+		else
+			iface->mediatype = IF_MEDIA_ETH;
+	}
 
 	list_add_tail(&iface->list, argp->iflist);
 	*argp->n += 1;
