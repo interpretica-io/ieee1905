@@ -373,7 +373,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		} else
 			liface->sizeof_mediainfo = 0;
 
-		if (liface->sizeof_mediainfo && ifl->mediainfo) {
+		if (liface->sizeof_mediainfo) {
 			memcpy(liface->mediainfo,
 			       ifl->mediainfo,
 			       liface->sizeof_mediainfo);
