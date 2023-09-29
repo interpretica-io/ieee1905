@@ -422,7 +422,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 				continue;
 
 			hwaddr_ntoa(nnbr->macaddr, xnbr);
-			blobmsg_add_string(bb, "macaddress", xnbr);
+			blobmsg_add_string(bb, "", xnbr);
 		}
 		blobmsg_close_array(bb, a);
 
