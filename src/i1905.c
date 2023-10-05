@@ -909,6 +909,16 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		dbg("%s: Rx 1905 CMDU ifname = %s (len = %d)\n", __func__, iface->ifname, res);
 		logcmdu(rxf->head, res, iface->ifname, 1);
 
+		if (memcmp(iface->aladdr, rxf->head, 6) &&
+		    memcmp(iface->macaddr, rxf->head, 6) &&
+		    memcmp(MCAST_1905, rxf->head, 6)) {
+			info("%s: Rx 1905 CMDU to" MACFMT "ifname = %s (len = %d) not for me\n",
+			     __func__, MAC2STR(rxf->head), iface->ifname, res);
+			cmdu_free(rxf);
+			ifpriv->rxcmdu = NULL;
+			continue;
+		}
+
 		if (*(rxf->head + 12) == 0x81 && *(rxf->head + 13) == 0x00) {
 			/* vlan tagged */
 			eth_hdrsize += 4;
