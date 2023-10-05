@@ -777,6 +777,9 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 				}
 			}
 
+			if (i == 0)
+				continue;
+
 			ret = cmdu_put_tlv(resp, t);
 			if (ret) {
 				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
@@ -844,6 +847,9 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 					i++;
 				}
 			}
+
+			if (i == 0)
+				continue;
 
 			ret = cmdu_put_tlv(resp, t);
 			if (ret) {
