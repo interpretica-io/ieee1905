@@ -94,7 +94,18 @@
 #define CMDU_QOS_MANAGEMENT_NOTIFICATION               0x8037
 #endif /* >= R4 */
 
+#if (EASYMESH_VERSION >= 6)
+#define CMDU_EARLY_AP_CAPABILITY_REPORT                0x8043
+#define CMDU_AP_MLD_CONFIG_REQUEST                     0x8044
+#define CMDU_AP_MLD_CONFIG_RESPONSE                    0x8045
+#define CMDU_BSTA_MLD_CONFIG_REQUEST                   0x8046
+#define CMDU_BSTA_MLD_CONFIG_RESPONSE                  0x8047
+#endif /* >= R6 */
 
+
+#if (EASYMESH_VERSION >= 6)
+#define LAST_MAP_CMDU                                  CMDU_BSTA_MLD_CONFIG_RESPONSE
+#else
 #if (EASYMESH_VERSION >= 4)
 #define LAST_MAP_CMDU                                  CMDU_QOS_MANAGEMENT_NOTIFICATION
 #elif (EASYMESH_VERSION == 3)
@@ -103,6 +114,7 @@
 #define LAST_MAP_CMDU                                  CMDU_FAILED_CONNECTION
 #else
 #define LAST_MAP_CMDU                                  CMDU_BACKHAUL_STEER_RESPONSE
+#endif
 #endif
 
 #define MAP_CMDU_TYPE_MAX                              LAST_MAP_CMDU
@@ -227,6 +239,19 @@
 #define MAP_TLV_QOS_MANAGEMENT_DESCRIPTOR              0xDC
 #define MAP_TLV_CONTROLLER_CAPS                        0xDD
 #endif /* >= 4 */
+
+
+#if (EASYMESH_VERSION >= 6)
+#define MAP_TLV_WIFI7_AGENT_CAPABILITIES               0xDF
+#define MAP_TLV_AP_MLD_CONFIG                          0xE0
+#define MAP_TLV_BACKHAUL_STA_MLD_CONFIG                0xE1
+#define MAP_TLV_STA_MLD_CONFIG                         0xE2
+#define MAP_TLV_MLD_STRUCTURE                          0xE3
+#define MAP_TLV_AFFILIATED_STA_METRICS                 0xE4
+#define MAP_TLV_AFFILIATED_AP_METRICS                  0xE5
+#define MAP_TLV_TID_TO_LINK_MAPPING_POLICY             0xE6
+#define MAP_TLV_EHT_OPERATIONS                         0xE7
+#endif /* >= 6 */
 
 
 #define MULTIAP_PROFILE_1                              0x01
@@ -1514,10 +1539,95 @@ struct tlv_qos_management_desc {
 /** TLV: Controller capability */
 struct tlv_controller_cap {
 #define CONTROLLER_KIBMIB_COUNTER_SUPPORTED	BIT(7)
+
+#if (EASYMESH_VERSION >= 6)
+#define CONTROLLER_EARLY_AP_CAP_SUPPORTED	BIT(6)
+#endif
 	uint8_t flag;
 	uint8_t rsvd[];
 } __attribute__ ((packed));
 
+
+#if (EASYMESH_VERSION >= 6)
+
+struct wifi7_radio_cap {
+	uint8_t num;
+	struct wifi7_radio_cap_record {
+		uint8_t ruid[6];
+		uint8_t freqsep;
+#define WIFI7_RADIO_FREQSEP_MASK	0xf8
+	} __attribute__ ((packed)) record[];
+} __attribute__ ((packed));
+
+/** TLV: WiFi7 Agent Capabilities */
+struct tlv_wifi7_agent_caps {
+	uint8_t max_mldnum;
+	uint8_t max_linknum;
+#define WIFI7_AP_MAX_LINKNUM_MASK	0xf0
+#define WIFI7_BSTA_MAX_LINKNUM_MASK	0x0f
+
+	uint8_t flag;
+#define WIFI7_TID_TO_LINK_CAP_MASK	0xc0
+#define WIFI7_TID_TO_LINK_NOSUPP	0
+#define WIFI7_TID_TO_LINK_SUPP_NxM	1	/* N-TIDs-to-M-Links */
+#define WIFI7_TID_TO_LINK_SUPP_Nx1	3	/* N-TIDs-to-1-Link */
+
+	uint8_t rsvd1[13];
+
+	uint8_t num_radio;
+	struct wifi7_agent_radio_caps {
+		uint8_t ruid[6];
+		uint8_t zero[24];
+
+		uint8_t ap_mlo;
+#define WIFI7_AP_MLO_STR_SUPPORTED	BIT(7)
+#define WIFI7_AP_MLO_NSTR_SUPPORTED	BIT(6)
+#define WIFI7_AP_MLO_EMLSR_SUPPORTED	BIT(5)
+#define WIFI7_AP_MLO_EMLMR_SUPPORTED	BIT(4)
+
+		uint8_t bsta_mlo;
+#define WIFI7_BSTA_MLO_STR_SUPPORTED	BIT(7)
+#define WIFI7_BSTA_MLO_NSTR_SUPPORTED	BIT(6)
+#define WIFI7_BSTA_MLO_EMLSR_SUPPORTED	BIT(5)
+#define WIFI7_BSTA_MLO_EMLMR_SUPPORTED	BIT(4)
+
+		struct wifi7_radio_cap ap_str;
+		struct wifi7_radio_cap ap_nstr;
+		struct wifi7_radio_cap ap_emlsr;
+		struct wifi7_radio_cap ap_emlmr;
+
+		struct wifi7_radio_cap bsta_str;
+		struct wifi7_radio_cap bsta_nstr;
+		struct wifi7_radio_cap bsta_emlsr;
+		struct wifi7_radio_cap bsta_emlmr;
+	} __attribute__ ((packed)) radio[];
+} __attribute__((packed));
+
+/** TLV: EHT Operations */
+struct tlv_eht_operations {
+	uint8_t num_radio;
+	struct eht_operations_radio {
+		uint8_t ruid[6];
+		uint8_t num_bss;
+		struct eht_operations_bss {
+			uint8_t bssid[6];
+			uint8_t flag1;
+#define EHT_OPERATIONS_FIELD_VALID      BIT(7)
+#define DISABLED_SUBCHANNEL_VALID       BIT(6)
+#define EHT_DEFAULT_PE_DURATION         BIT(5)
+#define GRP_ADDR_BU_INDICATION_LIMIT    BIT(4)
+#define GRP_ADDR_BU_INDICATION_EXP      0xc0
+			uint8_t mcs_nss[4];
+			uint8_t control;
+			uint8_t ccfs0;
+			uint8_t ccfs1;
+			uint8_t disabled_subchannel[2];
+			uint8_t rsvd1[];
+		} __attribute__ ((packed)) bss[];
+	} __attribute__ ((packed)) radio[];
+} __attribute__((packed));
+
+#endif /* >= 6 */
 #endif /* >= 4 */
 #endif /* >= 3 */
 

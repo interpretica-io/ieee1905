@@ -33,6 +33,7 @@ struct cmdu_tlv_policy {
 #include "r2.c"
 #include "r3.c"
 #include "r4.c"
+#include "r6.c"
 
 
 int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
@@ -94,6 +95,16 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 		}
 
 		pol = &easymesh_policy_r4[idx];
+		break;
+#endif
+#if (EASYMESH_VERSION >= 6)
+	case 6:
+		if (idx > ARRAY_SIZE(easymesh_policy_r6)) {
+			map_error = MAP_STATUS_ERR_MAP_POLICY_NOT_FOUND;
+			return -1;
+		}
+
+		pol = &easymesh_policy_r6[idx];
 		break;
 #endif
 	default:
