@@ -1019,11 +1019,31 @@ struct tlv_traffic_sep_policy {
 	} __attribute__((packed)) ssid[];
 } __attribute__((packed));
 
+/** TLV: Error Response Reason codes */
+enum tlv_profile2_reason_code {
+	TLV_PROFILE2_ERR_CODE_REASON_SPR_NOT_FOUND = 0x01,
+	TLV_PROFILE2_ERR_CODE_REASON_TOO_MANY_SPR = 0x02,
+	TLV_PROFILE2_ERR_CODE_REASON_DEF_PCP_NOT_PROVIDED = 0x03,
+	TLV_PROFILE2_ERR_CODE_REASON_TOO_MANY_VLAN_ID = 0x05,
+	TLV_PROFILE2_ERR_CODE_REASON_TS_COMBINED_BSS_UNSUPPORTED = 0x07,
+	TLV_PROFILE2_ERR_CODE_REASON_TS_UNSUPPORTED = 0x0A,
+	TLV_PROFILE2_ERR_CODE_REASON_QM_CONFIGURE_FAIL = 0x0B,
+	TLV_PROFILE2_ERR_CODE_REASON_QM_DSCP_POLICY_REJECTED = 0x0C,
+	TLV_PROFILE2_ERR_CODE_REASON_ONBOARD_AGENT_DPP_FAIL = 0x0D,
+};
 
 /** TLV: Profile-2 error code */
 struct tlv_profile2_error_code {
 	uint8_t reason;
-	macaddr_t bssid[];
+	union {
+		macaddr_t bssid;
+		uint32_t  spr_id;
+		uint16_t  qmid;
+		uint8_t   dummy[0]; /* This field is added in order to make it clear
+		                       that the structure might have no data after
+		                       'reason' field based on the actual code stated
+		                       there */
+	} __attribute__((packed));
 } __attribute__((packed));
 
 
@@ -1517,24 +1537,24 @@ struct tlv_sr_config_response {
 	uint8_t code;
 } __attribute__((packed));
 
-
-/** TLV: QoS management policy */
-struct tlv_qos_management_policy {
-	uint8_t num_mscs_disallowed;
-	struct sta_macaddr mscs_disallowed;
-	uint8_t num_scs_disallowed;
-	struct sta_macaddr scs_disallowed;
-} __attribute__((packed));
-
-
 /** TLV: QoS management descriptor */
-struct tlv_qos_management_desc {
-	uint16_t qmid;
-	uint8_t bssid[6];
-	uint8_t sta[6];
-	uint8_t desc[];
+struct tlv_qos_mgmt_desc {
+	uint16_t  qmid;
+	uint8_t   bssid[6];
+	uint8_t   sta[6];
+	uint8_t   desc[];
 } __attribute__((packed));
 
+/** TLV: Service Prioritization Request (WiFi EasyMesh Specification 17.2.70) */
+struct tlv_spr {
+	uint32_t rule_id;
+	uint8_t  add_remove:1;
+	uint8_t  rsvd1:7;
+	uint8_t  precedence;
+	uint8_t  output;
+	uint8_t  always_match:1;
+	uint8_t  rsvd2:7;
+} __attribute__((packed));
 
 /** TLV: Controller capability */
 struct tlv_controller_cap {
