@@ -1556,6 +1556,12 @@ struct tlv_spr {
 	uint8_t  rsvd2:7;
 } __attribute__((packed));
 
+
+/* TLV: DSCP Mapping Table (WiFi EasyMesh Specification 17.2.71)  */
+struct tlv_dscp_pcp {
+	uint8_t dscp_pcp[64];
+} __attribute__((packed));
+
 /** TLV: Controller capability */
 struct tlv_controller_cap {
 #define CONTROLLER_KIBMIB_COUNTER_SUPPORTED	BIT(7)
