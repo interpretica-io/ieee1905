@@ -1448,8 +1448,31 @@ struct tlv_dpp_message {
 	uint8_t frame[1];
 } __attribute__ ((packed));
 
+/** TLV: Service Prioritization Request (WiFi EasyMesh Specification 17.2.70) */
+struct tlv_spr {
+	uint32_t rule_id;
+	uint8_t  add_remove:1;
+	uint8_t  rsvd1:7;
+	uint8_t  precedence;
+	uint8_t  output;
+	uint8_t  always_match:1;
+	uint8_t  rsvd2:7;
+} __attribute__((packed));
+
+/* TLV: DSCP Mapping Table (WiFi EasyMesh Specification 17.2.71)  */
+struct tlv_dscp_pcp {
+	uint8_t dscp_pcp[64];
+} __attribute__((packed));
 
 #if (EASYMESH_VERSION >= 4)
+
+/** TLV: QoS management descriptor (WiFi EasyMesh Specification 17.2.93) */
+struct tlv_qos_mgmt_desc {
+	uint16_t  qmid;
+	uint8_t   bssid[6];
+	uint8_t   sta[6];
+	uint8_t   desc[];
+} __attribute__((packed));
 
 /** TLV: Anticipated channel preference */
 struct channel_list {
@@ -1535,31 +1558,6 @@ struct tlv_sr_report {
 struct tlv_sr_config_response {
 	uint8_t ruid[6];
 	uint8_t code;
-} __attribute__((packed));
-
-/** TLV: QoS management descriptor */
-struct tlv_qos_mgmt_desc {
-	uint16_t  qmid;
-	uint8_t   bssid[6];
-	uint8_t   sta[6];
-	uint8_t   desc[];
-} __attribute__((packed));
-
-/** TLV: Service Prioritization Request (WiFi EasyMesh Specification 17.2.70) */
-struct tlv_spr {
-	uint32_t rule_id;
-	uint8_t  add_remove:1;
-	uint8_t  rsvd1:7;
-	uint8_t  precedence;
-	uint8_t  output;
-	uint8_t  always_match:1;
-	uint8_t  rsvd2:7;
-} __attribute__((packed));
-
-
-/* TLV: DSCP Mapping Table (WiFi EasyMesh Specification 17.2.71)  */
-struct tlv_dscp_pcp {
-	uint8_t dscp_pcp[64];
 } __attribute__((packed));
 
 /** TLV: Controller capability */
