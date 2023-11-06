@@ -51,7 +51,10 @@ int cmdu_midgen_init(void)
 	if (f < 0)
 		return -1;
 
-	ftruncate(f, sizeof(struct i1905_msgid));
+	if (ftruncate(f, sizeof(struct i1905_msgid))) {
+		close(f);
+		return -1;
+	}
 	data = mmap(0, sizeof(struct i1905_msgid),
 		    PROT_READ | PROT_WRITE,
 		    MAP_SHARED, f, 0);

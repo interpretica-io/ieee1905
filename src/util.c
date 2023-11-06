@@ -112,13 +112,16 @@ void do_daemonize(const char *pidfile)
 {
 	int f;
 
-	daemon(0, 0);
+	if (daemon(0, 0)) {
+		fprintf(stderr, "Can't becomes a daemon. "
+			"Continue as foreground process...\n");
+	}
 
 	if (!pidfile)
 		return;
 
 	f = open(pidfile, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR);
-	if (f) {
+	if (f >= 0) {
 		char buf[128] = {0};
 		int flags;
 
@@ -132,9 +135,17 @@ void do_daemonize(const char *pidfile)
 				pidfile);
 			exit(-1);
 		}
-		ftruncate(f, 0);
+		if (ftruncate(f, 0)) {
+			fprintf(stderr, "Continue with invalid pid file %s\n",
+					pidfile);
+			return;
+		}
 		snprintf(buf, sizeof(buf), "%ld\n", (long)getpid());
-		write(f, buf, strlen(buf));
+		if (write(f, buf, strlen(buf)) != strlen(buf)) {
+			fprintf(stderr, "Continue with invalid pid file %s\n",
+					pidfile);
+			return;
+		}
 	}
 }
 
@@ -240,7 +251,7 @@ void bufprintf(uint8_t *buf, int len, const char *label)
 int if_brportnum(const char *ifname)
 {
 	char path[512] = {0};
-	int portnum = -1;
+	int portnum;
 	FILE *f;
 
 	snprintf(path, 512, "/sys/class/net/%s/brport/port_no", ifname);
@@ -248,7 +259,11 @@ int if_brportnum(const char *ifname)
 	if (!f)
 		return -1;
 
-	fscanf(f, "%i", &portnum);
+	if (fscanf(f, "%i", &portnum) != 1) {
+		fclose(f);
+		return -1;
+	}
+
 	fclose(f);
 
 	return portnum;
