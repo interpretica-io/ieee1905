@@ -219,6 +219,7 @@ struct i1905_interface {
 	bool pbc_ongoing;		/**< whether PBC is ongoing or not */
 	bool is_registrar;
 	bool upstream;			/**< true when points towards the registrar */
+	bool no_tag;			/**< true when untagged */
 
 	bool lo;			/** for cmdu loopback to localhost */
 	bool invalid;

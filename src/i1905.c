@@ -531,9 +531,12 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv, uint16_t vid,
 	struct sockaddr_ll sa;
 	int ret;
 
-
 	if (!frm)
 		return -1;
+
+	/* override tagging if interface in exlude tagging list */
+	if (iface->no_tag)
+		BUF_PUT_BE16(vid, 0);
 
 	if (frm->cdata && frm->cdata->hdr.mid == 0)
 		frm->cdata->hdr.mid = cmdu_get_next_mid();
@@ -1513,6 +1516,21 @@ int i1905_include_local_interfaces_all(struct i1905_private *priv)
 	return 0;
 }
 
+static void i1905_interface_untagged(struct i1905_private *p, struct i1905_interface *iface)
+{
+	struct i1905_config *cfg = &p->cfg;
+	struct i1905_exclude_tagging *ex;
+
+	list_for_each_entry(ex, &cfg->extaglist, list) {
+		if (ex->is_regex && regex_match(iface->ifname, &ex->ifname[1])) {
+			iface->no_tag = true;
+		}
+		else if (regex_match(iface->ifname, ex->ifname)) {
+			iface->no_tag = true;
+		}
+	}
+}
+
 static int i1905_init_interfaces(struct i1905_private *p)
 {
 	struct i1905_config *cfg = &p->cfg;
@@ -1558,6 +1576,8 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				p->dm.self.num_interface++;
 
 				i1905_bypass_bridge_flow(iface->macaddr);
+				i1905_interface_untagged(p, iface);
+
 			}
 
 			i1905_bypass_bridge_flow(cfg->macaddr);
@@ -1586,7 +1606,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				if (iface->lo)
 					continue;
 
-#if 0	//TODO: only if almac interface is unique
+#if 0  //TODO: only if almac interface is unique
 				if (!p->al_ifindex) {
 					int res;
 

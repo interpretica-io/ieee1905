@@ -29,6 +29,12 @@ struct i1905_iface_config {
 	struct list_head list;
 };
 
+struct i1905_exclude_tagging {
+	char ifname[16];
+	bool is_regex;                  /* true if starts with '/' or ':' */
+	struct list_head list;
+};
+
 enum i1905_apband_config {
 	I1905_CONFIG_REGISTRAR_2G,
 	I1905_CONFIG_REGISTRAR_5G,
@@ -72,6 +78,7 @@ struct i1905_config {
 	uint8_t macaddr[6];		/* AL macaddress */
 	struct list_head iflist;	/* list of i1905_iface_config */
 	struct list_head reglist;	/* list of i1905_apconfig */
+	struct list_head extaglist;	/* list of i1905_exclude_tagging */
 	bool update_config;
 
 	/* following three for device identification tlv */

@@ -133,6 +133,92 @@ int i1905_config_update_ap(struct i1905_config *cfg, struct i1905_apconfig *ap)
 	return uci_update_section_ap(IEEE1905_CONFFILE, ap);
 }
 
+static struct i1905_exclude_tagging *i1905_config_alloc_exclude_tagging(const char *name)
+{
+	struct i1905_exclude_tagging *n;
+
+	if (strlen(name) >= 16)
+		return NULL;
+
+	dbg("%s: name = %s\n", __func__, name);
+	n = calloc(1, sizeof(*n));
+	if (n) {
+		if (name[0] == '/' || name[0] == ':' ) {
+			if (strlen(name) == 1) {
+				free(n);
+				return NULL;
+			}
+
+			n->is_regex = true;
+		}
+		strncpy(n->ifname, name, sizeof(n->ifname));
+	}
+
+	return n;
+}
+
+
+static int i1905_config_get_exclude_tagging(struct i1905_config *cfg,
+                                    struct uci_section *s)
+{
+	enum {
+		I1905_EXCLUDE_TAGGING,
+		NUM_ATTRS,
+	};
+	const struct blobmsg_policy extagging_attrs[NUM_ATTRS] = {
+		[I1905_EXCLUDE_TAGGING] = { .name = "exclude_tagging", .type = BLOBMSG_TYPE_ARRAY },
+	};
+	const struct uci_blob_param_list extagging_list = {
+		.n_params = NUM_ATTRS,
+		.params = extagging_attrs,
+	};
+	struct blob_attr *ctb, *attr;
+	struct blob_buf b = {0};
+	int rem;
+
+	blob_buf_init(&b, 0);
+	uci_to_blob(&b, s, &extagging_list);
+	ctb = blob_memdup(b.head);
+	if (!ctb) {
+		blob_buf_free(&b);
+		return 0;
+	}
+
+	fprintf(stderr, "Exclude tagging list: ");
+	blobmsg_for_each_attr(attr, ctb, rem) {
+		if (blobmsg_type(attr) == BLOBMSG_TYPE_ARRAY) {
+			struct blob_attr *x;
+			int rem1;
+			blobmsg_for_each_attr(x, attr, rem1) {
+				if (blobmsg_type(x) != BLOBMSG_TYPE_STRING)
+					continue;
+
+				char *in = strdup(blobmsg_data(x));
+				const char delim[] = ", ";
+				char *token, *tmp;
+
+				token = strtok_r(in, delim, &tmp);
+				while (token != NULL) {
+					struct i1905_exclude_tagging *ifcfg = NULL;
+
+					fprintf(stderr, "%s ", token);
+					ifcfg = i1905_config_alloc_exclude_tagging(token);
+					if (ifcfg)
+						list_add_tail(&ifcfg->list, &cfg->extaglist);
+
+					token = strtok_r(NULL, delim, &tmp);
+				}
+				free(in);
+			}
+		}
+	}
+	fprintf(stderr, "\n");
+
+	free(ctb);
+	blob_buf_free(&b);
+	return 0;
+}
+
 static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s)
 {
 	enum {
@@ -169,10 +255,12 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		{ .name = "serial_number", .type = UCI_TYPE_STRING },
 		{ .name = "device_type", .type = UCI_TYPE_STRING },
 		{ .name = "os_version", .type = UCI_TYPE_STRING },
+
 	};
 	struct uci_option *tb[NUM_I1905_ATTRS];
 	bool auto_macaddr = false;
 
+	i1905_config_get_exclude_tagging(cfg, s);
 
 	uci_parse_section(s, opts, NUM_I1905_ATTRS, tb);
 
@@ -711,6 +799,7 @@ void i1905_config_free(struct i1905_config *cfg)
 	}
 
 	list_flush(&cfg->iflist, struct i1905_iface_config, list);
+	list_flush(&cfg->extaglist, struct i1905_exclude_tagging, list);
 	list_flush(&cfg->extlist, struct i1905_extension_config, list);
 	list_flush(&cfg->reglist, struct i1905_apconfig, list);
 }
@@ -810,6 +899,7 @@ int i1905_config_defaults(struct i1905_config *cfg, struct i1905_useropts *u)
 	cfg->primary_vid = 0;
 
 	INIT_LIST_HEAD(&cfg->iflist);
+	INIT_LIST_HEAD(&cfg->extaglist);
 	INIT_LIST_HEAD(&cfg->extlist);
 	INIT_LIST_HEAD(&cfg->reglist);
 	cfg->url = NULL;
@@ -853,6 +943,7 @@ int i1905_dump_config(struct i1905_config *cfg)
 {
 	struct i1905_apconfig *ap;
 	struct i1905_iface_config *ifcfg;
+	struct i1905_exclude_tagging *excfg;
 
 	if (!cfg)
 		return -1;
@@ -878,6 +969,12 @@ int i1905_dump_config(struct i1905_config *cfg)
 		fprintf(stderr, "%s ", ifcfg->ifname);
 	}
 	fprintf(stderr, "\n");
+
+	fprintf(stderr, " Exclude Tagging List   : ");
+	list_for_each_entry(excfg, &cfg->extaglist, list) {
+		fprintf(stderr, "%s ", excfg->ifname);
+	}
+        fprintf(stderr, "\n");
 
 	fprintf(stderr, " Role         : %s\n", cfg->registrar ? "Registrar" : "Non-Registrar");
 	if (cfg->registrar) {
