@@ -15,7 +15,6 @@
 #include <string.h>
 
 #include "util.h"
-#include "bufutil.h"
 #include "1905_tlvs.h"
 #include "cmdu.h"
 

@@ -26,7 +26,6 @@
 
 #include "timer.h"
 #include "util.h"
-#include "bufutil.h"
 #include "config.h"
 #include "cmdu.h"
 #include "cmdu_ackq.h"

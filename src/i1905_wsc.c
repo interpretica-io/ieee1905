@@ -16,10 +16,9 @@
 #include <string.h>
 #include <errno.h>
 
-#include "util.h"
-#include "bufutil.h"
+#include <easy/easy.h>
 
-#include "cryptutil.h"
+#include "util.h"
 #include "i1905_wsc.h"
 
 int wsc_put_u8(uint8_t **p, size_t *remain, uint16_t attr, uint8_t data)

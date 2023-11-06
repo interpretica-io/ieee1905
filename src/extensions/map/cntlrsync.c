@@ -15,10 +15,9 @@
 #include <string.h>
 #include <errno.h>
 
-#include "util.h"
-#include "bufutil.h"
+#include <easy/easy.h>
 
-#include "cryptutil.h"
+#include "util.h"
 #include "i1905_wsc.h"
 #include "cntlrsync.h"
 

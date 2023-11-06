@@ -34,11 +34,7 @@
 #include <libubox/utils.h>
 
 
-#include <easy/easy.h>
-
-
 #include "debug.h"
-#include "bufutil.h"
 #include "util.h"
 #include "timer.h"
 #include "config.h"

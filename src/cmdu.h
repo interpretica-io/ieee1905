@@ -20,7 +20,6 @@
 #include <libubox/list.h>
 
 #include <easy/easy.h>
-#include "bufutil.h"
 
 /** struct cmdu_header - IEEE-1905 CMDU header */
 struct cmdu_header {

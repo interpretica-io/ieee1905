@@ -20,7 +20,6 @@
 #include "debug.h"
 #include "timer.h"
 #include "util.h"
-#include "bufutil.h"
 #include "1905_tlvs.h"
 #include "cmdu.h"
 #include "cmdufrag.h"

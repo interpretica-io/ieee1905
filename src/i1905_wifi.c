@@ -31,7 +31,6 @@
 #include <wifi.h>
 
 #include "debug.h"
-#include "bufutil.h"
 #include "util.h"
 #include "timer.h"
 #include "i1905_dm.h"

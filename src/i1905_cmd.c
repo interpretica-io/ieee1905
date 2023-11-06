@@ -27,10 +27,7 @@
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
 
-#include <easy/easy.h>
-
 #include "debug.h"
-#include "bufutil.h"
 #include "util.h"
 #include "timer.h"
 #include "1905_tlvs.h"

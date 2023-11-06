@@ -18,7 +18,8 @@
 #include <semaphore.h>
 #include <sys/mman.h>
 #include <sys/types.h>
-#include "bufutil.h"
+
+#include <easy/easy.h>
 
 
 struct i1905_msgid {

@@ -33,13 +33,9 @@
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
 
-#include <easy/easy.h>
-
-
 #include "debug.h"
 #include "timer.h"
 #include "util.h"
-#include "bufutil.h"
 #include "cmdu.h"
 #include "cmdu_ackq.h"
 #include "cmdufrag.h"

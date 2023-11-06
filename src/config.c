@@ -28,7 +28,6 @@
 #include <easy/easy.h>
 
 #include "debug.h"
-#include "bufutil.h"
 #include "util.h"
 #include "config.h"
 #include "i1905_wsc.h"

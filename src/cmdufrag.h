@@ -20,7 +20,6 @@
 
 #include <easy/easy.h>
 
-#include "bufutil.h"
 #include "cmdu.h"
 
 

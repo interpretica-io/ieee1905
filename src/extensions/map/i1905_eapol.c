@@ -15,11 +15,11 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include <easy/easy.h>
+
 #include "debug.h"
 #include "util.h"
 #include "timer.h"
-#include "bufutil.h"
-#include "cryptutil.h"
 
 #include "i1905_security.h"
 #include "i1905_eapol.h"

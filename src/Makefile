@@ -8,7 +8,7 @@ ifeq ($(CC),clang)
 	CFLAGS += -Wno-gnu-variable-sized-type-not-at-end
 endif
 
-header-files=cmdu.h cmdu_ackq.h 1905_tlvs.h i1905_wsc.h bufutil.h \
+header-files=cmdu.h cmdu_ackq.h 1905_tlvs.h i1905_wsc.h \
 	timer_impl.h
 
 lib-files=libmidgen.so libieee1905.so
@@ -47,7 +47,6 @@ LIBOBJS = timer.o \
 	  util.o \
 	  cmdu.o \
 	  cmdu_ackq.o \
-	  cryptutil.o \
 	  i1905_wsc.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread

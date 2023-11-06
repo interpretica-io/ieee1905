@@ -14,8 +14,9 @@
 #include <string.h>
 #include <errno.h>
 
+#include <easy/easy.h>
+
 #include "util.h"
-#include "cryptutil.h"
 
 #ifndef ARRAY_SIZE
 #define ARRAY_SIZE(a)	(sizeof(a) / sizeof((a)[0]))

@@ -24,10 +24,11 @@
 #include <libubus.h>
 /*-----------------------*/
 
+#include <easy/easy.h>
+
 #include "debug.h"
 #include "util.h"
 #include "cmdu.h"
-#include "cryptutil.h"
 
 #include "1905_tlvs.h"
 #include "easymesh.h"
