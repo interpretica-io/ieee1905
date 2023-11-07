@@ -282,11 +282,15 @@ const char *regex_match(const char *str, const char *pattern)
 	const char *s = str;
 	regmatch_t pmatch[1];
 	regex_t regex;
+	int status;
 
 	if (regcomp(&regex, pattern, REG_NEWLINE | REG_EXTENDED))
 		return NULL;
 
-	if (regexec(&regex, s, 1, pmatch, 0))
+	status = regexec(&regex, s, 1, pmatch, 0);
+	regfree(&regex);
+
+	if (status != 0)
 		return NULL;
 
 	return s + pmatch[0].rm_so;
