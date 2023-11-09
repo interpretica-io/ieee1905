@@ -250,8 +250,8 @@ struct i1905_ipv6 *i1905_dm_ipv6_create(void)
 struct i1905_neighbor_interface *i1905_find_neighbor_link(struct i1905_selfdevice *self,
 							  uint8_t *aladdr)
 {
-	struct i1905_neighbor_interface *link;
-	struct i1905_interface *iface;
+	struct i1905_neighbor_interface *link = NULL;
+	struct i1905_interface *iface = NULL;
 
 	list_for_each_entry(iface, &self->iflist, list) {
 		list_for_each_entry(link, &iface->nbriflist, list) {
@@ -306,7 +306,7 @@ void i1905_free_all_non1905_nbrs_of_neighbor(struct i1905_interface *iface, uint
 
 	dev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (dev) {
-		struct i1905_interface *rif;
+		struct i1905_interface *rif = NULL;
 
 		list_for_each_entry(rif, &dev->iflist, list) {
 			list_flush(&rif->non1905_nbrlist, struct i1905_net_non1905_neighbor, list);
@@ -318,7 +318,7 @@ void i1905_free_all_non1905_nbrs_of_neighbor(struct i1905_interface *iface, uint
 
 void i1905_free_interface_links(struct i1905_interface *iface)
 {
-	struct i1905_neighbor_interface *ifpeer, *tmp;
+	struct i1905_neighbor_interface *ifpeer = NULL, *tmp;
 
 
 	/* stop link timers and free links */
@@ -348,7 +348,7 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 
 void i1905_invalidate_links(struct i1905_interface *iface)
 {
-	struct i1905_neighbor_interface *link;
+	struct i1905_neighbor_interface *link = NULL;
 
 	list_for_each_entry(link, &iface->nbriflist, list) {
 		link->invalid = true;
@@ -358,7 +358,7 @@ void i1905_invalidate_links(struct i1905_interface *iface)
 
 void i1905_remote_link_free_invalid(struct i1905_interface *rif)
 {
-	struct i1905_neighbor_interface *link, *tmp;
+	struct i1905_neighbor_interface *link = NULL, *tmp;
 
 
 	list_for_each_entry_safe(link, tmp, &rif->nbriflist, list) {
@@ -381,7 +381,7 @@ void i1905_remote_link_free_all_invalid(struct i1905_interface *iface, uint8_t *
 
 	dev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (dev) {
-		struct i1905_interface *rif;
+		struct i1905_interface *rif = NULL;
 		int i = 0;
 
 		list_for_each_entry(rif, &dev->iflist, list) {
@@ -411,7 +411,7 @@ void i1905_dm_neighbor_interface_free(struct i1905_interface *iface)
 
 void i1905_dm_neighbor_free(struct i1905_device *rdev)
 {
-	struct i1905_interface *iface, *tmp;
+	struct i1905_interface *iface = NULL, *tmp;
 	struct i1905_private *priv;
 
 	if (!rdev)
@@ -482,7 +482,7 @@ static void i1905_dm_neighbor_agetimer_cb(atimer_t *t)
 void i1905_free_interface_neighbors(struct i1905_interface *iface)
 {
 	struct i1905_selfdevice *self = iface->device;
-	struct i1905_neighbor_interface *link;
+	struct i1905_neighbor_interface *link = NULL;
 	struct i1905_private *priv;
 
 	priv = i1905_selfdevice_to_context(self);
@@ -507,7 +507,7 @@ static void i1905_dm_immediate_neighbor_agetimer_cb(atimer_t *t)
 	struct i1905_device *rdev = container_of(t, struct i1905_device, immediate_nbr_agetimer);
 	struct i1905_neighbor_interface *link = NULL;
 	struct i1905_selfdevice *self = rdev->dev;
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 
 	dbg("invalidate immediate neighbor " MACFMT "\n", MAC2STR(rdev->aladdr));
 	rdev->is_immediate_neighbor = 0;
@@ -590,7 +590,7 @@ void i1905_dm_neighbor_invalidate_all_interface(struct i1905_device *rdev)
 
 void i1905_dm_neighbor_free_invalid_interfaces(struct i1905_device *rdev)
 {
-	struct i1905_interface *rif, *tmp;
+	struct i1905_interface *rif = NULL, *tmp;
 
 	if (!rdev)
 		return;
@@ -1590,7 +1590,7 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 int i1905_dm_free(struct i1905_dm *dm)
 {
 	struct i1905_selfdevice *self = &dm->self;
-	struct i1905_device *rdev, *tmp;
+	struct i1905_device *rdev = NULL, *tmp;
 
 	if (self->url) {
 		free(self->url);

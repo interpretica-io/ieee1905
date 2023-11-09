@@ -877,12 +877,12 @@ int i1905_set_apconfig_defaults(struct i1905_apconfig *ap, uint8_t band)
 	ap->keylen = ret > 0 ? ret : 0;
 	ap->auth_type = WPS_AUTH_WPA2PSK;
 	ap->enc_type = WPS_ENCR_AES;
-	strcpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER);
-	strcpy(ap->model_name, WPS_DEFAULT_MODEL_NAME);
-	strcpy(ap->device_name, WPS_DEFAULT_DEVICE_NAME);
+	strncpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER, sizeof(ap->manufacturer) - 1);
+	strncpy(ap->model_name, WPS_DEFAULT_MODEL_NAME, sizeof(ap->model_name) - 1);
+	strncpy(ap->device_name, WPS_DEFAULT_DEVICE_NAME, sizeof(ap->device_name) - 1);
 	uuid_strtob(WPS_DEFAULT_UUID, ap->uuid);
-	strcpy(ap->model_number, WPS_DEFAULT_MODEL_NUM);
-	strcpy(ap->serial_number, WPS_DEFAULT_SERIAL_NUM);
+	strncpy(ap->model_number, WPS_DEFAULT_MODEL_NUM, sizeof(ap->model_number) - 1);
+	strncpy(ap->serial_number, WPS_DEFAULT_SERIAL_NUM, sizeof(ap->serial_number) - 1);
 	memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
 	ap->os_version = strtoul(WPS_DEFAULT_OS_VERSION, NULL, 0);
 	ap->os_version |= 0x80000000;	/* msb reserved and always 1 */
@@ -926,12 +926,12 @@ int i1905_config_defaults(struct i1905_config *cfg, struct i1905_useropts *u)
 		}
 	}
 
-	strcpy(cfg->manufacturer, WPS_DEFAULT_MANUFACTURER);
-	strcpy(cfg->model_name, WPS_DEFAULT_MODEL_NAME);
-	strcpy(cfg->device_name, WPS_DEFAULT_DEVICE_NAME);
+	strncpy(cfg->manufacturer, WPS_DEFAULT_MANUFACTURER, sizeof(cfg->manufacturer) - 1);
+	strncpy(cfg->model_name, WPS_DEFAULT_MODEL_NAME, sizeof(cfg->model_name) - 1);
+	strncpy(cfg->device_name, WPS_DEFAULT_DEVICE_NAME, sizeof(cfg->device_name) - 1);
 	uuid_strtob(WPS_DEFAULT_UUID, cfg->uuid);
-	strcpy(cfg->model_number, WPS_DEFAULT_MODEL_NUM);
-	strcpy(cfg->serial_number, WPS_DEFAULT_SERIAL_NUM);
+	strncpy(cfg->model_number, WPS_DEFAULT_MODEL_NUM, sizeof(cfg->model_number) - 1);
+	strncpy(cfg->serial_number, WPS_DEFAULT_SERIAL_NUM, sizeof(cfg->serial_number) - 1);
 	memcpy(cfg->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
 	cfg->os_version = strtoul(WPS_DEFAULT_OS_VERSION, NULL, 0);
 	cfg->os_version |= 0x80000000;	/* msb reserved and always 1 */

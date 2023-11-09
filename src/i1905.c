@@ -80,7 +80,7 @@ int if_getmediatype(const char *ifname, enum if_mediatype *mtype)
 static struct i1905_extmodule *i1905_lookup_extension(struct i1905_private *p,
 						      const char *name)
 {
-	struct i1905_extmodule *m;
+	struct i1905_extmodule *m = NULL;
 
 	list_for_each_entry(m, &p->extlist, list) {
 		if (!strncmp(m->name, name, strlen(m->name)))
@@ -92,7 +92,7 @@ static struct i1905_extmodule *i1905_lookup_extension(struct i1905_private *p,
 
 static void i1905_load_extensions(struct i1905_private *p)
 {
-	struct i1905_extension_config *e;
+	struct i1905_extension_config *e = NULL;
 
 
 	if (!p->cfg.extensions)
@@ -504,7 +504,7 @@ static void i1905_free_interface(struct i1905_private *priv,
 struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 						  const char *ifname)
 {
-	struct i1905_interface *ifs;
+	struct i1905_interface *ifs = NULL;
 	struct i1905_selfdevice *self;
 
 
@@ -1359,7 +1359,7 @@ struct i1905_interface *i1905_lookup_interface(struct i1905_private *p,
 
 bool i1905_lookup_interface_in_config(struct i1905_private *priv, char *ifname)
 {
-	struct i1905_iface_config *f;
+	struct i1905_iface_config *f = NULL;
 
 	if (!priv)
 		return false;
@@ -1374,7 +1374,7 @@ bool i1905_lookup_interface_in_config(struct i1905_private *priv, char *ifname)
 
 char *i1905_brport_to_ifname(struct i1905_private *priv, uint16_t port)
 {
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 
 	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
 		if (iface->is_brif && iface->brport == port)
@@ -1480,7 +1480,7 @@ static int i1905_add_master_interface(struct i1905_private *priv, const char *if
 static void i1905_free_master_interfaces(struct i1905_private *priv)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
-	struct i1905_master_interface *m, *tmp;
+	struct i1905_master_interface *m = NULL, *tmp;
 
 
 	list_for_each_entry_safe(m, tmp, &self->miflist, list) {
@@ -1498,8 +1498,8 @@ int i1905_include_local_interfaces_all(struct i1905_private *priv)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct i1905_config *cfg = &priv->cfg;
-	struct i1905_selfdevice_interface *l;
-	struct i1905_iface_config *f;
+	struct i1905_selfdevice_interface *l = NULL;
+	struct i1905_iface_config *f = NULL;
 
 
 	list_for_each_entry(f, &cfg->iflist, list) {
@@ -1519,7 +1519,7 @@ int i1905_include_local_interfaces_all(struct i1905_private *priv)
 static void i1905_interface_untagged(struct i1905_private *p, struct i1905_interface *iface)
 {
 	struct i1905_config *cfg = &p->cfg;
-	struct i1905_exclude_tagging *ex;
+	struct i1905_exclude_tagging *ex = NULL;
 
 	list_for_each_entry(ex, &cfg->extaglist, list) {
 		if (ex->is_regex && regex_match(iface->ifname, &ex->ifname[1])) {
@@ -1534,7 +1534,7 @@ static void i1905_interface_untagged(struct i1905_private *p, struct i1905_inter
 static int i1905_init_interfaces(struct i1905_private *p)
 {
 	struct i1905_config *cfg = &p->cfg;
-	struct i1905_iface_config *f;
+	struct i1905_iface_config *f = NULL;
 
 
 	i1905_enumerate_local_interfaces(p);
@@ -1635,8 +1635,8 @@ static int i1905_init_interfaces(struct i1905_private *p)
 
 void i1905_free_interfaces(struct i1905_private *priv)
 {
-	struct i1905_interface *iface, *tmp;
-	struct i1905_selfdevice_interface *ifl, *tmp2;
+	struct i1905_interface *iface = NULL, *tmp;
+	struct i1905_selfdevice_interface *ifl = NULL, *tmp2;
 
 
 	list_for_each_entry_safe(iface, tmp, &priv->dm.self.iflist, list) {
@@ -1806,7 +1806,7 @@ void heartbeat_timer_cb(atimer_t *t)
 
 int i1905_run_bridge_discovery(struct i1905_private *p)
 {
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 
 
 	list_for_each_entry(iface, &p->dm.self.iflist, list) {
@@ -1818,7 +1818,7 @@ int i1905_run_bridge_discovery(struct i1905_private *p)
 
 int i1905_run_topology_discovery(struct i1905_private *p)
 {
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 
 
 	list_for_each_entry(iface, &p->dm.self.iflist, list) {
@@ -1881,12 +1881,12 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 	ap->keylen = ret > 0 ? ret : 0;
 	ap->auth_type = WPS_AUTH_WPA2PSK;
 	ap->enc_type = WPS_ENCR_AES;
-	strcpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER);
-	strcpy(ap->model_name, WPS_DEFAULT_MODEL_NAME);
-	strcpy(ap->device_name, WPS_DEFAULT_DEVICE_NAME);
+	strncpy(ap->manufacturer, WPS_DEFAULT_MANUFACTURER, sizeof(ap->manufacturer) - 1);
+	strncpy(ap->model_name, WPS_DEFAULT_MODEL_NAME, sizeof(ap->model_name) - 1);
+	strncpy(ap->device_name, WPS_DEFAULT_DEVICE_NAME, sizeof(ap->device_name) - 1);
 	memcpy(ap->device_type, WPS_DEFAULT_DEVICE_TYPE, 8);
-	strcpy(ap->model_number, WPS_DEFAULT_MODEL_NUM);
-	strcpy(ap->serial_number, WPS_DEFAULT_SERIAL_NUM);
+	strncpy(ap->model_number, WPS_DEFAULT_MODEL_NUM, sizeof(ap->model_number) - 1);
+	strncpy(ap->serial_number, WPS_DEFAULT_SERIAL_NUM, sizeof(ap->serial_number) - 1);
 	memcpy(ap->uuid, WPS_DEFAULT_UUID, 16);
 	ap->os_version = strtoul(WPS_DEFAULT_OS_VERSION, NULL, 0);
 
@@ -1896,7 +1896,7 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 				  struct wps_credential *cred)
 {
-	struct i1905_apconfig *ap;
+	struct i1905_apconfig *ap = NULL;
 	struct i1905_private *p = priv;
 
 

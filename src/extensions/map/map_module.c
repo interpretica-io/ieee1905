@@ -320,7 +320,7 @@ int map_publish_object(void *priv, const char *objname)
 void map_unregister_modules(void *priv)
 {
 	struct map_private *p = (struct map_private *)priv;
-	struct registered_map_module *m, *tmp;
+	struct registered_map_module *m = NULL, *tmp;
 	int ret;
 
 	list_for_each_entry_safe(m, tmp, &p->rmodlist, list) {

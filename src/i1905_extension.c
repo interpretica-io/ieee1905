@@ -167,7 +167,7 @@ int extmodules_load(int argc, char *argv[], struct list_head *extensions)
 
 int extmodules_unload(struct list_head *extensions)
 {
-	struct i1905_extmodule *p, *tmp;
+	struct i1905_extmodule *p = NULL, *tmp;
 	int ret = 0;
 
 	list_for_each_entry_safe(p, tmp, extensions, list) {
@@ -185,7 +185,7 @@ int extmodules_unload(struct list_head *extensions)
 int extmodule_maybe_process_cmdu(struct list_head *extensions,
 				 struct cmdu_buff *frm)
 {
-	struct i1905_extmodule *e;
+	struct i1905_extmodule *e = NULL;
 	int ret = CMDU_NOP;
 	uint16_t type;
 	int i;
@@ -226,7 +226,7 @@ int extmodule_maybe_process_cmdu(struct list_head *extensions,
 static int i1905_extmodules_notify_event(struct i1905_private *priv, char *msg,
 					 size_t len)
 {
-	struct i1905_extmodule *m;
+	struct i1905_extmodule *m = NULL;
 
 	list_for_each_entry(m, &priv->extlist, list) {
 		if (m->event_cb)
@@ -349,7 +349,7 @@ int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t *sz)
 	struct i1905_non1905_ifneighbor *ent;
 	struct i1905_selfdevice *self;
 	struct i1905_context *i1905;
-	struct i1905_interface *lif;
+	struct i1905_interface *lif = NULL;
 	struct i1905_private *p;
 	int pos = 0;
 	int rsz = 0;
@@ -391,7 +391,7 @@ int ieee1905_get_non1905_neighbors(void *ieee1905, void *buf, size_t *sz)
 	ent = (struct i1905_non1905_ifneighbor *)buf;
 
 	list_for_each_entry(lif, &self->iflist, list) {
-		struct i1905_non1905_neighbor *nnbr;
+		struct i1905_non1905_neighbor *nnbr = NULL;
 		int i = 0;
 
 		if (list_empty(&lif->non1905_nbrlist))
@@ -421,7 +421,7 @@ int ieee1905_get_links(void *ieee1905, void *buf, size_t *sz)
 {
 	struct i1905_selfdevice *self;
 	struct i1905_ifneighbor *ent;
-	struct i1905_interface *lif;
+	struct i1905_interface *lif = NULL;
 	struct i1905_context *i1905;
 	struct i1905_private *p;
 	int pos = 0;
@@ -499,7 +499,7 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 		       uint16_t type, uint16_t *mid, uint8_t *data, int len)
 {
 	struct i1905_interface_private *ifpriv;
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 	struct i1905_context *i1905;
 	struct i1905_private *p;
 	uint8_t dstmac[6] = {0};
@@ -554,7 +554,7 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 		ret = i1905_cmdu_tx(ifpriv, iface->vid, dstmac, srcmac, type, &msgid,
 				    data, len, true);
 	} else {
-		struct i1905_neighbor_interface *nif;
+		struct i1905_neighbor_interface *nif = NULL;
 		bool sent = false;
 
 		ret = -1;
@@ -584,11 +584,11 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 
 int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 {
-	struct i1905_selfdevice_interface *ifl;
+	struct i1905_selfdevice_interface *ifl = NULL;
 	struct i1905_local_interface *ent;
 	struct i1905_selfdevice *self;
 	struct i1905_context *i1905;
-	struct i1905_interface *lif;
+	struct i1905_interface *lif = NULL;
 	struct i1905_private *p;
 	int rsz = 0;
 	size_t lsz;
@@ -673,7 +673,7 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 
 int ieee1905_get_bridge_tuples(void *ieee1905, void *buf, size_t *sz)
 {
-	struct i1905_master_interface *mif;
+	struct i1905_master_interface *mif = NULL;
 	struct i1905_selfdevice *self;
 	struct i1905_context *i1905;
 	struct i1905_brtuple *ent;
@@ -736,10 +736,10 @@ int ieee1905_get_bridge_tuples(void *ieee1905, void *buf, size_t *sz)
 int ieee1905_get_interface_ipaddrs(void *ieee1905, void *buf, size_t *sz)
 {
 	struct i1905_interface_ipaddress *ent;
-	struct i1905_master_interface *mif;
+	struct i1905_master_interface *mif = NULL;
 	struct i1905_selfdevice *self;
 	struct i1905_context *i1905;
-	struct i1905_interface *lif;
+	struct i1905_interface *lif = NULL;
 	struct i1905_private *p;
 	size_t offset = 0;
 	int rsz = 0;
@@ -880,8 +880,8 @@ int ieee1905_get_neighbor_info(void *ieee1905, uint8_t *aladdr, void *buf, size_
 	struct i1905_selfdevice *self;
 	struct i1905_context *i1905;
 	struct i1905_private *p;
-	struct i1905_ipv4 *ip4;
-	struct i1905_ipv6 *ip6;
+	struct i1905_ipv4 *ip4 = NULL;
+	struct i1905_ipv6 *ip6 = NULL;
 	int found = 0;
 	uint8_t *ptr;
 	int pos = 0;

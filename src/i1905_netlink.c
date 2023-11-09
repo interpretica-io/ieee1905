@@ -338,7 +338,7 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 
 static int i1905_is_interface_ours(struct i1905_private *priv, const char *ifname)
 {
-	struct i1905_iface_config *f;
+	struct i1905_iface_config *f = NULL;
 	int br_ifindex = 0;
 
 	br_ifindex = if_isbridge_interface(ifname);
@@ -774,8 +774,8 @@ static int i1905_enum_interfaces(struct list_head *head, int *num)
 	struct nl_sock *sk;
 	int ret = 0;
 	struct enum_interfaces_arg {
-		struct list_head *head;
-		int *n;
+		struct list_head *head; /* cppcheck-suppress unusedStructMember */
+		int *n; /* cppcheck-suppress unusedStructMember */
 	} arg = {
 		.head = head,
 		.n = num,

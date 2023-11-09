@@ -74,7 +74,7 @@ int i1905_get_link_info(struct i1905_interface *iface, uint8_t *peer_macaddr)
 int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 					  struct i1905_interface *iface)
 {
-	struct i1905_neighbor_interface *nif;
+	struct i1905_neighbor_interface *nif = NULL;
 	struct if_stats s = {0};
 	int ret;
 
@@ -416,7 +416,7 @@ int i1905_dm_update_master_interfaces(struct i1905_private *p)
 
 int i1905_dm_refresh_self(struct i1905_private *p)
 {
-	struct i1905_interface *iface, *tmp;
+	struct i1905_interface *iface = NULL, *tmp;
 	int ifindex;
 	int ret;
 

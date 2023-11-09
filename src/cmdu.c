@@ -133,7 +133,7 @@ uint16_t tlv_total_length(struct tlv *t)
 
 static size_t tlv_minsize(struct tlv *t)
 {
-	size_t sizeof_tlv[] = {
+	const size_t sizeof_tlv[] = {
 		[TLV_TYPE_END_OF_MESSAGE] =                      sizeof(struct tlv_eom),
 		[TLV_TYPE_AL_MAC_ADDRESS_TYPE] =                 sizeof(struct tlv_aladdr),
 		[TLV_TYPE_MAC_ADDRESS_TYPE] =                    sizeof(struct tlv_macaddr),

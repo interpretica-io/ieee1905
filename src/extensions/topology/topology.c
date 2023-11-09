@@ -192,14 +192,14 @@ static const char *role_type2str(uint8_t r)
 	return "Unknown";
 }
 
-#define print_list(l,h,type)					\
-do {								\
-	type *__n;						\
-	printf("%s { ", l);					\
-	list_for_each_entry(__n, h, list) {			\
-		printf(MACFMT", ", MAC2STR(__n->macaddr));	\
-	}							\
-	printf(" }\n");						\
+#define print_list(l,h,type)								\
+do {											\
+	type *__n;									\
+	printf("%s { ", l);								\
+	list_for_each_entry(__n, h, list) {						\
+		printf(MACFMT", ", MAC2STR(__n->macaddr)); /* Flawfinder: ignore */	\
+	}										\
+	printf(" }\n");									\
 } while(0)
 
 
@@ -269,7 +269,7 @@ int topology_hl_query(struct topology_private *priv, uint8_t *dst)
 
 int topology_del_node_from_network(struct topology_private *priv, struct node *r)
 {
-	struct node *n, *tmp1;
+	struct node *n = NULL, *tmp1;
 
 	list_for_each_entry_safe(n, tmp1, &priv->network->probelist, list) {
 		if (!memcmp(n->macaddr, r->macaddr, 6)) {
@@ -341,7 +341,7 @@ int topology_sched_getter(struct topology_private *p, struct node *n,
 
 struct node *topology_lookup_node(uint8_t *macaddr, struct list_head *list)
 {
-	struct node *n;
+	struct node *n = NULL;
 
 	list_for_each_entry(n, list, list) {
 		if (!memcmp(n->macaddr, macaddr, 6)) {
@@ -354,7 +354,7 @@ struct node *topology_lookup_node(uint8_t *macaddr, struct list_head *list)
 
 struct node_interface *topology_lookup_interface(uint8_t *macaddr, struct list_head *list)
 {
-	struct node_interface *i;
+	struct node_interface *i = NULL;
 
 	list_for_each_entry(i, list, list) {
 		if (!memcmp(i->macaddr, macaddr, 6)) {
@@ -388,7 +388,7 @@ struct node *topology_alloc_node(uint8_t *macaddr)
 
 void topology_free_interfaces_of_node(struct node *n)
 {
-	struct node_interface *ifs, *tmp;
+	struct node_interface *ifs = NULL, *tmp;
 
 	if (!n)
 		return;
@@ -422,7 +422,7 @@ static void topology_free_neighbor(struct neighbor *n)
 
 void topology_free_neighbors_of_node(struct node *n)
 {
-	struct neighbor *d, *tmp;
+	struct neighbor *d = NULL, *tmp;
 
 	if (!n)
 		return;
@@ -437,7 +437,7 @@ void topology_free_neighbors_of_node(struct node *n)
 
 void topology_free_non1905_neighbors_of_node(struct node *n)
 {
-	struct non1905_device *d, *tmp;
+	struct non1905_device *d = NULL, *tmp;
 
 	if (!n)
 		return;
@@ -470,7 +470,7 @@ void topology_free_node(struct node *n)
 
 struct neighbor *topology_lookup_neighbor(uint8_t *macaddr, struct list_head *list)
 {
-	struct neighbor *n;
+	struct neighbor *n = NULL;
 
 	list_for_each_entry(n, list, list) {
 		if (!memcmp(n->macaddr, macaddr, 6)) {
@@ -742,8 +742,8 @@ int topology_alloc_root_node(struct topology_private *priv, uint8_t *aladdr)
 int topology_net_add_nodes(struct topology_private *priv, struct node *p)
 {
 	struct net *network = priv->network;
-	struct neighbor *e;
-	struct node *n;
+	struct neighbor *e = NULL;
+	struct node *n = NULL;
 	int num_nodes = network->num_nodes;
 
 	list_for_each_entry(e, &p->nbrlist, list) {
@@ -1063,7 +1063,7 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 #if 1	//debug
 	char label[64] = {0};
 
-	sprintf(label, "%s " MACFMT " =  ", "NEIGHBOR-LIST of", MAC2STR(e->macaddr));
+	sprintf(label, "%s " MACFMT " =  ", "NEIGHBOR-LIST of", MAC2STR(e->macaddr)); /* Flawfinder: ignore */
 	print_list(label, &e->nbrlist, struct neighbor);
 #endif
 	}
@@ -1102,7 +1102,7 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 #if 1	//debug
 	char label2[64] = {0};
 
-	sprintf(label2, "%s " MACFMT " =  ", "NON-1905 NEIGHBOR-LIST of", MAC2STR(e->macaddr));
+	sprintf(label2, "%s " MACFMT " =  ", "NON-1905 NEIGHBOR-LIST of", MAC2STR(e->macaddr)); /* Flawfinder: ignore */
 	print_list(label2, &e->non1905_nbrlist, struct non1905_device);
 #endif
 	}
@@ -1496,11 +1496,11 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 			struct blob_attr *msg)
 {
 	struct topology_private *p = container_of(obj, struct topology_private, obj);
-	struct non1905_device *non;
+	struct non1905_device *non = NULL;
 	void *a, *aa, *aaa, *aaaa;
 	struct blob_buf bb = {0};
-	struct neighbor *nbr;
-	struct node *n;
+	struct neighbor *nbr = NULL;
+	struct node *n = NULL;
 
 
 	memset(&bb, 0, sizeof(bb));
@@ -1511,10 +1511,10 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 	list_for_each_entry(n, &p->network->probelist, list) {
 		char n_macstr[18] = {0};
 		char nbr_macstr[18] = {0};
-		struct node_interface *ifs;
-		struct node_interface_ipv4 *ipv4;
-		struct node_interface_ipv6 *ipv6;
-		struct node_bridge_tuple *br;
+		struct node_interface *ifs = NULL;
+		struct node_interface_ipv4 *ipv4 = NULL;
+		struct node_interface_ipv6 *ipv6 = NULL;
+		struct node_bridge_tuple *br = NULL;
 		void *tt;
 
 		aa = blobmsg_open_table(&bb, "");
@@ -1646,7 +1646,7 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 
 void topology_create_dotfile(struct net *root)
 {
-	struct node *p;
+	struct node *p = NULL;
 	struct neighbor *n;
 	FILE *f;
 	char fstr[] = "digraph G {\n"

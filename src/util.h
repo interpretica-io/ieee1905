@@ -83,7 +83,7 @@ const char *regex_match(const char *str, const char *pattern);
 #ifndef list_flush
 #define list_flush(head, type, member)					\
 do {									\
-	type *__p, *__tmp;						\
+	type *__p = NULL, *__tmp;					\
 									\
 	if (!list_empty(head))						\
 		list_for_each_entry_safe(__p, __tmp, head, member) {	\

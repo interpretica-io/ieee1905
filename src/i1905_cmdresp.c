@@ -198,7 +198,7 @@ int i1905_dump_non1905neighbors(struct i1905_private *priv, void *out)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct blob_buf *bb = (struct blob_buf *)out;
-	struct i1905_interface *lif;
+	struct i1905_interface *lif = NULL;
 	void *a, *aa, *aaa;
 
 
@@ -575,8 +575,8 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 	list_for_each_entry(nbr, &self->topology.devlist, list) {
 		struct i1905_net_non1905_neighbor *non;
 		char nbr_almacstr[18] = {0};
-		struct i1905_ipv4 *ipv4;
-		struct i1905_ipv6 *ipv6;
+		struct i1905_ipv4 *ipv4 = NULL;
+		struct i1905_ipv6 *ipv6 = NULL;
 		void *t, *tt;
 
 

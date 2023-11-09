@@ -149,7 +149,7 @@ void log_cmdu(uint8_t *buf, size_t buflen, const char *ifname, bool is_rx)
 
 	char jdata[len];
 
-	snprintf(jdata, sizeof(jdata), fmt, is_rx ? "rx" : "tx",
+	snprintf(jdata, sizeof(jdata), fmt, is_rx ? "rx" : "tx", /* Flawfinder: ignore */
 		 ifname ? ifname : "",
 		 buf ? cmdu : "");
 

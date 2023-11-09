@@ -327,7 +327,7 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 		blobmsg_close_table(&bb, b);
 	}
 #endif
-	struct i1905_neighbor_interface *nif;
+	struct i1905_neighbor_interface *nif = NULL;
 	list_for_each_entry(nif, &iface->nbriflist, list) {
 		char ifmacstr[18] = {0};
 
@@ -693,7 +693,7 @@ static void free_iface_methods(struct ubus_object *iface_obj)
 
 int i1905_remove_interface_objects(struct i1905_private *priv)
 {
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 	struct i1905_interface_private *ifpriv;
 	int ret = 0;
 
@@ -719,7 +719,7 @@ int i1905_remove_interface_objects(struct i1905_private *priv)
 
 int i1905_publish_interface_objects(struct i1905_private *p)
 {
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 	struct i1905_interface_private *priv;
 	char objname[64] = {0};
 	int ret = 0;
@@ -834,7 +834,7 @@ int i1905_ubus_extension_cmd(struct ubus_context *ctx, struct ubus_object *obj,
 
 	if (!tb[I1905_EXT_NAME]) {
 		if (!strcmp(method, "list")) {
-			struct i1905_extmodule *m;
+			struct i1905_extmodule *m = NULL;
 			struct blob_buf bb;
 			void *a, *b;
 
