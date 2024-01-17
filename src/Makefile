@@ -57,7 +57,7 @@ LIBS += -lssl -lcrypto
 LIBSX = $(LIBS)
 
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
-LIBSX += -lwifi-7
+LIBSX += -lwifi-7 -lwifiutils
 endif
 
 
