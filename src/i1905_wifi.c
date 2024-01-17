@@ -180,7 +180,7 @@ int platform_wifi_get_freqband(const char *ifname, uint32_t *band)
 	if (ret)
 		return -1;
 
-	info("Oper-band: %d\n", b);
+	info("Oper-band: 0x%x\n", b);
 	switch (b) {
 	case BAND_2:
 		*band = 2;
@@ -224,15 +224,16 @@ int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 	if (ret)
 		return -1;
 
-	info("Oper-Standards: %d\n", s);
+	info("Oper-Standards: 0x%02x\n", s);
 
 #ifdef WIFI_EASYMESH
-	if (!!(s & WIFI_AX)) {
-		info("802.11ax\n");
-		*std = I1905_802_11AX;
-	} else if (!!(s & WIFI_BE)) {
+	/* report the highest supported standard from current oper stds */
+	if (!!(s & WIFI_BE)) {
 		info("802.11be\n");
 		*std = I1905_802_11BE;
+	} else if (!!(s & WIFI_AX)) {
+		info("802.11ax\n");
+		*std = I1905_802_11AX;
 	} else
 #endif
 	if (!!(s & WIFI_AC)) {
