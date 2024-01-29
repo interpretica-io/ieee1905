@@ -888,8 +888,7 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		int eth_hdrsize = 14;
 
 
-		ifpriv->rxcmdu = cmdu_alloc_default();
-		rxf = ifpriv->rxcmdu;
+		rxf = cmdu_alloc_default();
 		if (!rxf) {
 			err("%s: -ENOMEM\n", __func__);
 			return;
@@ -897,12 +896,10 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_1905, rxf->head, 1518,
 			       0, NULL, NULL);
 		if (res == -1) {
-			if (errno == EAGAIN || errno == EWOULDBLOCK) {
-				cmdu_free(rxf);
-				ifpriv->rxcmdu = NULL;
+			int err = errno;
+			cmdu_free(rxf);
+			if (err == EAGAIN || err == EWOULDBLOCK)
 				return;
-			}
-
 			break;
 		}
 
@@ -915,7 +912,6 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			info("%s: Rx 1905 CMDU to" MACFMT "ifname = %s (len = %d) not for me\n",
 			     __func__, MAC2STR(rxf->head), iface->ifname, res);
 			cmdu_free(rxf);
-			ifpriv->rxcmdu = NULL;
 			continue;
 		}
 
@@ -939,7 +935,6 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			if (rxf->cdata->hdr.fid == 0) {
 				i1905_process_cmdu(priv, rxf);
 				cmdu_free(rxf);
-				ifpriv->rxcmdu = NULL;
 			} else {
 				struct cmdu_buff *rxff;
 
@@ -1061,8 +1056,7 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		int eth_hdrsize = 14;
 
 
-		ifpriv->rxlldp = cmdu_alloc_default();
-		rxf = ifpriv->rxlldp;
+		rxf = cmdu_alloc_default();
 		if (!rxf) {
 			dbg("%s: -ENOMEM\n", __func__);
 			return;
@@ -1071,12 +1065,10 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		res = recvfrom(ifpriv->sock_lldp, rxf->head, 1518,
 				0, NULL, NULL);
 		if (res == -1) {
-			if (errno == EAGAIN || errno == EWOULDBLOCK) {
-				cmdu_free(rxf);
-				ifpriv->rxlldp = NULL;
+			int err = errno;
+			cmdu_free(rxf);
+			if (err == EAGAIN || err == EWOULDBLOCK)
 				return;
-			}
-
 			break;
 		}
 
@@ -1096,7 +1088,6 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 
 		i1905_process_lldp(priv, rxf);
 		cmdu_free(rxf);
-		ifpriv->rxlldp = NULL;
 	}
 
 	dbg("%s: lldp recv error (err = %d, %s)\n", iface->ifname, errno, strerror(errno));
@@ -1307,16 +1298,6 @@ static void i1905_free_interface_priv(struct i1905_private *priv,
 	i1905_free_interface_socket_1905(iface, p);
 	i1905_free_interface_socket_lldp(iface, p);
 	p->i1905private = NULL;
-
-	if (p->rxcmdu) {
-		free(p->rxcmdu);
-		p->rxcmdu = NULL;
-	}
-
-	if (p->rxlldp) {
-		free(p->rxlldp);
-		p->rxlldp = NULL;
-	}
 
 	if (IS_MEDIA_WIFI(iface->media))
 		i1905_free_interface_private_wsc(iface);

@@ -69,11 +69,6 @@ struct i1905_interface_private {
 	struct cmdufrag_queue rxfrag_queue;
 	void *i1905private;
 
-	/* keep track of the latest allocated cmdus for Rx.
-	 * Used mainly for freeing during module exit.
-	 */
-	struct cmdu_buff *rxcmdu;
-	struct cmdu_buff *rxlldp;
 	bool registrar;
 	bool configured;
 

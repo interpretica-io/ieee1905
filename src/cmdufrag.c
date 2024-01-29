@@ -269,6 +269,15 @@ static struct cmdu_frag_rx *cmdufrag_lookup(void *rxfq, uint16_t type,
 	return NULL;
 }
 
+static void cmdu_fragqueue_free_entry(struct cmdu_frag_rx *frag)
+{
+	if (!frag)
+		return;
+
+	cmdu_free(frag->cmdu);
+	free(frag);
+}
+
 static void cmdu_fragqueue_delete_chain(struct cmdu_frag_rx *frag)
 {
 	struct cmdu_frag_rx *ee = NULL, *e;
@@ -279,21 +288,15 @@ static void cmdu_fragqueue_delete_chain(struct cmdu_frag_rx *frag)
 	for (e = frag; e; e = e->next) {
 		if (ee) {
 			printf("freeing ee ..fid = %d ....\n", ee->fid);
-			free(ee);
+			cmdu_fragqueue_free_entry(ee);
 		}
 		ee = e;
 	}
 
 	if (ee) {
 		printf("freeing ee ..fid = %d ...\n", ee->fid);
-		free(ee);
+		cmdu_fragqueue_free_entry(ee);
 	}
-}
-
-static void cmdu_fragqueue_free_entry(struct cmdu_frag_rx *frag)
-{
-	if (frag)
-		free(frag);
 }
 
 static struct cmdu_frag_rx *cmdu_create_rxfrag(struct cmdu_buff *cmdu,
@@ -356,7 +359,7 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 		fprintf(stderr,
 			"DROP duplicate: type = 0x%04x mid = %hu fid = %d origin = " MACFMT "\n",
 			type, mid, fid, MAC2STR(origin));
-
+		cmdu_free(cmdu);
 		return -1;
 	}
 
@@ -413,6 +416,7 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 		return 0;
 	}
 
+	cmdu_free(cmdu);
 	return -1;
 }
 
@@ -477,17 +481,6 @@ static void cmdu_fragqueue_ageing_timer_run(atimer_t *t)
 	}
 }
 
-void free_rxfrag(struct cmdu_frag_rx *e) {
-	if (e->next) {
-		free_rxfrag(e->next);
-	}
-
-
-	fprintf(stderr, "freeing fid = %d\n", e->fid);
-	cmdu_free(e->cmdu);
-	free(e);
-}
-
 struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 {
 	struct cmdufrag_queue *q = (struct cmdufrag_queue *)rxfq;
@@ -540,6 +533,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	cmdu = cmdu_alloc_frame(frag->tlen + 3);  /* including EOM if missing */
 	if (!cmdu) {
 		fprintf(stderr, "-ENOMEM\n");
+		cmdu_fragqueue_delete_chain(frag);
 		return NULL;
 	}
 
@@ -559,7 +553,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	}
 	fprintf(stderr, "%s: reassembled CMDU datalen (%d), expected len (%d)\n", __func__, cmdu->datalen, frag->tlen);
 
-	free_rxfrag(frag);
+	cmdu_fragqueue_delete_chain(frag);
 
 	fprintf(stderr, "frags sum = %d\n", fidsum);
 	if (fid * (fid + 1) != 2 * fidsum) {
