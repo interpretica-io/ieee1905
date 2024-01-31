@@ -285,7 +285,7 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 					ifname, 1, 0, macaddr);
 	}
 
-#if 1	//def NEIGH_DEBUG
+#if 0	//def NEIGH_DEBUG
 	neigh_queue_print(&priv->neigh_q);
 #endif
 	return 0;
@@ -704,7 +704,7 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 		i1905_update_neigh_brport(priv, ifname);
 	}
 
-#ifdef NEIGH_DEBUG
+#if 0
 	fprintf(stderr, "-------------------------------\n");
 	neigh_queue_print(&priv->neigh_q);
 	fprintf(stderr, "-------------------------------\n");
