@@ -301,10 +301,10 @@ void neigh_queue_print(void *nq)
 				char ipbuf[64] = {0};
 
 				inet_ntop(t->ip.family, &t->ip.addr, ipbuf, sizeof(ipbuf));
-				snprintf(buf + strlen(buf), sizeof(buf) -1,
+				snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf),
 					 "%s, ", ipbuf);
 			}
-			snprintf(buf + strlen(buf), sizeof(buf) - 1, "%s", "\n");
+			snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s", "\n");
 			dbg("%s", buf);
 		}
 	}

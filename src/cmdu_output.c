@@ -323,7 +323,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		ptr += offset;
 		liface = (struct local_interface *)ptr;
 
-		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%s", ifs->ifname);
+		snprintf(local_ifnames + strlen(local_ifnames), lsz - strlen(local_ifnames), ",%s", ifs->ifname);
 		memcpy(liface->macaddr, ifs->macaddr, 6);
 		BUF_PUT_BE16(liface->mediatype, ifs->media);
 		if (IS_MEDIA_WIFI(ifs->media)) {

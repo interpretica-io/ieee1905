@@ -282,7 +282,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		if (iface->invalid || iface->lo)
 			continue;
 
-		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%s", iface->ifname);
+		snprintf(local_ifnames + strlen(local_ifnames), lsz - strlen(local_ifnames), ",%s", iface->ifname);
 		num_local_interface++;
 	}
 

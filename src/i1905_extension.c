@@ -617,7 +617,7 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 		if (lif->lo || hwaddr_is_zero(lif->macaddr))
 			continue;
 
-		snprintf(local_ifnames + strlen(local_ifnames), lsz, ",%s", lif->ifname);
+		snprintf(local_ifnames + strlen(local_ifnames), lsz - strlen(local_ifnames), ",%s", lif->ifname);
 		rsz += sizeof(struct i1905_local_interface);
 	}
 
