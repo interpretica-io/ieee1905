@@ -237,6 +237,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		I1905_SERIAL_NUMBER,
 		I1905_DEVICE_TYPE,
 		I1905_OS_VERSION,
+		I1905_FRAGMENT_SCHEME,
 		NUM_I1905_ATTRS,
 	};
 	const struct uci_parse_option opts[] = {
@@ -255,6 +256,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		{ .name = "serial_number", .type = UCI_TYPE_STRING },
 		{ .name = "device_type", .type = UCI_TYPE_STRING },
 		{ .name = "os_version", .type = UCI_TYPE_STRING },
+		{ .name = "frag_scheme", .type = UCI_TYPE_STRING },
 
 	};
 	struct uci_option *tb[NUM_I1905_ATTRS];
@@ -440,6 +442,14 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 	if (tb[I1905_OS_VERSION])
 		cfg->os_version = strtoul(tb[I1905_OS_VERSION]->v.string, NULL, 0);
+
+	if (tb[I1905_FRAGMENT_SCHEME]) {
+		const char *val = tb[I1905_FRAGMENT_SCHEME]->v.string;
+		int frag_scheme = atoi(val);
+
+		if (frag_scheme == 0 || frag_scheme == 1)
+			cfg->frag_scheme = frag_scheme;
+	}
 
 	return 0;
 }
@@ -999,6 +1009,8 @@ int i1905_dump_config(struct i1905_config *cfg)
 			fprintf(stderr, "      OS-version   : 0x%8x\n", ap->os_version);
 		}
 	}
+	fprintf(stderr, " CMDU fragmentation scheme : %s boundary\n",
+		cfg->frag_scheme == 0 ? "TLV" : "Octet");
 	fprintf(stderr, "---\n");
 
 	return 0;

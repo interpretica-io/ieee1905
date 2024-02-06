@@ -345,6 +345,8 @@ struct i1905_device {
 
 	uint8_t *non1905_macaddrs;      /* non1905-neighbors' macaddresses */
 
+	uint8_t frag_scheme;		/**< CMDU-fragmentation scheme */
+
 	struct i1905_security security;	/**< 1905 security type */
 	//struct list_head reglist;	/* list of i1905_registrar in network */
 
@@ -414,6 +416,8 @@ struct i1905_selfdevice {
 	struct list_head miflist;	/**< list of struct i1905_master_interface */
 
 	int num_non1905_neighbor;
+
+	uint8_t frag_scheme;		/**< CMDU fragmentation scheme */
 
 	struct i1905_fwdtable fwd;
 	struct i1905_topology topology;	/**< network topology */

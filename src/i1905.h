@@ -143,6 +143,9 @@ int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *i
 
 void i1905_print_interfaces(struct i1905_private *priv);
 
+int i1905_set_fragment_scheme(struct i1905_private *priv, uint8_t *dst,
+			      uint8_t scheme);
+
 int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 		  uint8_t *dst, uint8_t *src, uint16_t type,
 		  uint16_t *mid, uint8_t *data, int datalen,

@@ -521,6 +521,32 @@ struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 	return NULL;
 }
 
+
+int i1905_set_fragment_scheme(struct i1905_private *priv, uint8_t *dst,
+			      uint8_t scheme)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_config *cfg = &priv->cfg;
+
+
+	if (hwaddr_equal(dst, self->aladdr)) {
+		self->frag_scheme = scheme;
+		cfg->frag_scheme = scheme;
+		return 0;
+	} else {
+		struct i1905_device *rdev = NULL;
+
+		list_for_each_entry(rdev, &self->topology.devlist, list) {
+			if (hwaddr_equal(rdev->aladdr, dst)) {
+				rdev->frag_scheme = scheme;
+				return 0;
+			}
+		}
+	}
+
+	return -1;
+}
+
 int i1905_send_cmdu(struct i1905_interface_private *ifpriv, uint16_t vid,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,
 		    struct cmdu_buff *frm)

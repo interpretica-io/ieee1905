@@ -96,6 +96,7 @@ struct i1905_config {
 	char serial_number[33];
 	uint8_t device_type[8];		/* category-0050F204-subcategory */
 	uint32_t os_version;
+	uint8_t frag_scheme;		/* cmdu fragmentation scheme (default: 0) */
 };
 
 

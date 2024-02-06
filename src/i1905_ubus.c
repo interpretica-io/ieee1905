@@ -809,6 +809,63 @@ int i1905_ubus_vlan(struct ubus_context *ctx, struct ubus_object *obj,
 	return ret;
 }
 
+/* cmdu fragmentation policy */
+enum {
+	CMDU_FRAG_DST,		/* macaddress of the receiving node */
+	CMDU_FRAG_SCHEME,	/* scheme = 1 to fragment at octet-boundary */
+	NUM_CMDU_FRAG_POLICY,
+};
+
+static const struct blobmsg_policy cmdu_frag_policy[NUM_CMDU_FRAG_POLICY] = {
+	[CMDU_FRAG_DST] = { .name = "dst", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_FRAG_SCHEME] = { .name = "mode", .type = BLOBMSG_TYPE_INT32 },
+};
+
+int i1905_ubus_cmdu_fragment_scheme(struct ubus_context *ctx,
+				    struct ubus_object *obj,
+				    struct ubus_request_data *req,
+				    const char *method,
+				    struct blob_attr *msg)
+{
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct i1905_selfdevice *self = &p->dm.self;
+	struct blob_attr *tb[NUM_CMDU_FRAG_POLICY];
+	struct i1905_config *cfg = &p->cfg;
+	char dst_macstr[18] = {0};
+	uint8_t dst[6] = {0};
+	uint8_t scheme = 0;
+	int ret;
+
+
+	blobmsg_parse(cmdu_frag_policy, NUM_CMDU_FRAG_POLICY, tb, blob_data(msg),
+		      blob_len(msg));
+
+	/* destination macaddress is mandatory */
+	if (!tb[CMDU_FRAG_DST])
+		return -EINVAL;
+
+	if (tb[CMDU_FRAG_DST]) {
+		strncpy(dst_macstr, blobmsg_data(tb[CMDU_FRAG_DST]),
+			sizeof(dst_macstr)-1);
+
+		if (hwaddr_aton(dst_macstr, dst) == NULL)
+			return -EINVAL;
+
+		if (hwaddr_is_zero(dst) || hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst))
+			return -EINVAL;
+	}
+
+	if (tb[CMDU_FRAG_SCHEME])
+		scheme = (uint8_t)blobmsg_get_u32(tb[CMDU_FRAG_SCHEME]);
+
+	ret = i1905_set_fragment_scheme(p, dst, scheme);
+done:
+	/* reply with status */
+	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	return ret;
+}
+
+
 enum {
 	I1905_EXT_NAME,
 	NUM_I1905_EXT_POLICY,
@@ -961,6 +1018,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 		UBUS_METHOD("add_interface", i1905_ubus_interface_add, interface_policy),
 		UBUS_METHOD("del_interface", i1905_ubus_interface_del, interface_policy),
 		UBUS_METHOD("vlan", i1905_ubus_vlan, vlan_policy),
+		UBUS_METHOD("frag_scheme", i1905_ubus_cmdu_fragment_scheme, cmdu_frag_policy),
 	};
 	int num_methods = ARRAY_SIZE(m);
 

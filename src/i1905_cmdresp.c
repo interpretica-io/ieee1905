@@ -799,6 +799,56 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 	return 0;
 }
 
+/* cmdu fragmentation policy */
+enum {
+	CMDU_FRAG_DST,		/* macaddress of the receiving node */
+	CMDU_FRAG_SCHEME,	/* scheme = 1 to fragment at octet-boundary */
+	NUM_CMDU_FRAG_POLICY,
+};
+
+static const struct blobmsg_policy cmdu_frag_policy[NUM_CMDU_FRAG_POLICY] = {
+	[CMDU_FRAG_DST] = { .name = "dst", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_FRAG_SCHEME] = { .name = "mode", .type = BLOBMSG_TYPE_INT32 },
+};
+
+int i1905_set_cmdu_fragment_scheme(struct i1905_private *priv, void *args, void *out)
+{
+	struct blob_attr *msg = (struct blob_attr *)args;
+	struct blob_buf *bb = (struct blob_buf *)out;
+	struct blob_attr *tb[NUM_CMDU_FRAG_POLICY];
+	char dst_macstr[18] = {0};
+	uint8_t dst[6] = {0};
+	uint8_t scheme = 0;
+	int ret;
+
+
+	blobmsg_parse(cmdu_frag_policy, NUM_CMDU_FRAG_POLICY, tb, blob_data(msg),
+		      blob_len(msg));
+
+	/* destination macaddress is mandatory */
+	if (!tb[CMDU_FRAG_DST])
+		return -EINVAL;
+
+	if (tb[CMDU_FRAG_DST]) {
+		strncpy(dst_macstr, blobmsg_data(tb[CMDU_FRAG_DST]),
+			sizeof(dst_macstr)-1);
+
+		if (hwaddr_aton(dst_macstr, dst) == NULL)
+			return -EINVAL;
+
+		if (hwaddr_is_zero(dst) || hwaddr_is_mcast(dst) || hwaddr_is_bcast(dst))
+			return -EINVAL;
+	}
+
+	if (tb[CMDU_FRAG_SCHEME])
+		scheme = (uint8_t)blobmsg_get_u32(tb[CMDU_FRAG_SCHEME]);
+
+	ret = i1905_set_fragment_scheme(priv, dst, scheme);
+
+	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	return 0;
+}
+
 /* cmdu tx policy */
 enum {
 	CMDU_TX_DST,		/* dest macaddress */
