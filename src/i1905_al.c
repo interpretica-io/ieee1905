@@ -298,7 +298,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		uint32_t seg0_idx, seg1_idx;
 		uint32_t bandwidth;
 		uint32_t channel;
-		uint8_t band = 5;
+		uint32_t band = 0;
 
 
 		if (iface->mediainfo) {
@@ -315,6 +315,11 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 		wifi = (struct ieee80211_info *)iface->mediainfo;
 
+		/* get operating band */
+		ret = platform_wifi_get_freqband(iface->ifname, &band);
+		if (!ret)
+			iface->band = band;
+
 		/* get channel and bandwidth */
 		ret = platform_wifi_get_channel(iface->ifname, &channel,
 						&bandwidth,
@@ -325,10 +330,12 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 			wifi->ap_channel_seg1_idx = seg1_idx;
 			wifi->ap_bandwidth = bandwidth;
 
-			if (channel > 0 && channel <= 14)
-				band = 2;
-			else if (channel >= 36 && channel < 200)
-				band = 5;
+			if (band == 0) {
+				if (channel > 0 && channel <= 14)
+					band = 2;
+				else if (channel >= 36 && channel < 200)
+					band = 5;
+			}
 		}
 
 		/* get standard */

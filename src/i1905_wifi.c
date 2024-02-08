@@ -138,6 +138,8 @@ int platform_wifi_get_channel(const char *ifname, uint32_t *channel,
 	int ret;
 
 
+	*channel_seg0_idx = 0;
+	*channel_seg1_idx = 0;
 	ret = wifi_get_channel(ifname, channel, &bw);
 	if (!ret) {
 		switch (bw) {
