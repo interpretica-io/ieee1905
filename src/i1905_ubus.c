@@ -828,14 +828,12 @@ int i1905_ubus_cmdu_fragment_scheme(struct ubus_context *ctx,
 				    struct blob_attr *msg)
 {
 	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
-	struct i1905_selfdevice *self = &p->dm.self;
 	struct blob_attr *tb[NUM_CMDU_FRAG_POLICY];
-	struct i1905_config *cfg = &p->cfg;
+	struct blob_buf bb;
 	char dst_macstr[18] = {0};
 	uint8_t dst[6] = {0};
-	uint8_t scheme = 0;
+	uint8_t scheme;
 	int ret;
-
 
 	blobmsg_parse(cmdu_frag_policy, NUM_CMDU_FRAG_POLICY, tb, blob_data(msg),
 		      blob_len(msg));
@@ -855,13 +853,24 @@ int i1905_ubus_cmdu_fragment_scheme(struct ubus_context *ctx,
 			return -EINVAL;
 	}
 
-	if (tb[CMDU_FRAG_SCHEME])
+	if (tb[CMDU_FRAG_SCHEME]) {
 		scheme = (uint8_t)blobmsg_get_u32(tb[CMDU_FRAG_SCHEME]);
-
+	} else {
+#if (EASYMESH_VERSION >= 3)
+		scheme = CMDU_FRAG_SCHEME_BOUNDARY_OCTET;
+#else
+		scheme = CMDU_FRAG_SCHEME_BOUNDARY_TLV;
+#endif
+	}
 	ret = i1905_set_fragment_scheme(p, dst, scheme);
-done:
+
+	memset(&bb, 0, sizeof(bb));
 	/* reply with status */
-	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
+	blob_buf_init(&bb, 0);
+	blobmsg_add_string(&bb, "status", ret == 0 ? "ok" : "fail");
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
 	return ret;
 }
 
@@ -1000,7 +1009,7 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[17] = {
+	struct ubus_method m[18] = {
 		UBUS_METHOD_NOARG("id", i1905_ubus_aladdr),
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),

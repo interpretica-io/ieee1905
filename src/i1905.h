@@ -143,6 +143,7 @@ int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *i
 
 void i1905_print_interfaces(struct i1905_private *priv);
 
+int i1905_get_fragment_scheme(struct i1905_private *priv, uint8_t *dst);
 int i1905_set_fragment_scheme(struct i1905_private *priv, uint8_t *dst,
 			      uint8_t scheme);
 

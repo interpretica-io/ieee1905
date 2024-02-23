@@ -27,7 +27,7 @@
 #define FRAG_DATA_SIZE		(FRAG_DATA_SIZE_TLV - TLV_HLEN)
 
 
-struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen);
+struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen, int scheme);
 struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag);
 
 

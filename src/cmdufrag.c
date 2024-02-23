@@ -54,8 +54,7 @@ static struct cmdu_buff *alloc_cmdu(size_t size)
 	return cmdu;
 }
 
-#ifndef IEEE1905_CMDU_FRAGMENT_TLV_BOUNDARY
-struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
+struct cmdu_buff *cmdu_fragment_octet(uint8_t *data, int datalen)
 {
 	struct cmdu_buff *cmdu = NULL;
 	struct cmdu_frag *frag = NULL;
@@ -97,8 +96,7 @@ out_free:
 	return NULL;
 }
 
-#else
-struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen)
+struct cmdu_buff *cmdu_fragment_tlv(uint8_t *data, int datalen)
 {
 	struct cmdu_frag *nextfrag = NULL;
 	size_t rem = FRAG_DATA_SIZE_TLV;
@@ -225,7 +223,15 @@ out_free:
 	cmdu_free(cmdu);
 	return NULL;
 }
-#endif /* IEEE1905_CMDU_FRAGMENT_TLV_BOUNDARY */
+
+struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen, int scheme)
+{
+	if (scheme == CMDU_FRAG_SCHEME_BOUNDARY_TLV) {
+		return cmdu_fragment_tlv(data, datalen);
+	}
+
+	return cmdu_fragment_octet(data, datalen);
+}
 
 static int getcurrtime(struct timeval *out)
 {

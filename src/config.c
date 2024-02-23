@@ -31,7 +31,7 @@
 #include "util.h"
 #include "config.h"
 #include "i1905_wsc.h"
-
+#include "cmdu.h"
 
 static void uci_add_option(struct uci_context *ctx, struct uci_package *p,
 			   struct uci_section *s, const char *option,
@@ -447,7 +447,8 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		const char *val = tb[I1905_FRAGMENT_SCHEME]->v.string;
 		int frag_scheme = atoi(val);
 
-		if (frag_scheme == 0 || frag_scheme == 1)
+		if (frag_scheme == CMDU_FRAG_SCHEME_BOUNDARY_TLV ||
+		    frag_scheme == CMDU_FRAG_SCHEME_BOUNDARY_OCTET)
 			cfg->frag_scheme = frag_scheme;
 	}
 
@@ -1010,7 +1011,7 @@ int i1905_dump_config(struct i1905_config *cfg)
 		}
 	}
 	fprintf(stderr, " CMDU fragmentation scheme : %s boundary\n",
-		cfg->frag_scheme == 0 ? "TLV" : "Octet");
+		cfg->frag_scheme == CMDU_FRAG_SCHEME_BOUNDARY_TLV ? "TLV" : "Octet");
 	fprintf(stderr, "---\n");
 
 	return 0;

@@ -521,13 +521,30 @@ struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 	return NULL;
 }
 
+int i1905_get_fragment_scheme(struct i1905_private *priv, uint8_t *dst)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+
+	if (hwaddr_equal(dst, self->aladdr)) {
+		return self->frag_scheme;
+	} else {
+		struct i1905_device *rdev = NULL;
+
+		list_for_each_entry(rdev, &self->topology.devlist, list) {
+			if (hwaddr_equal(rdev->aladdr, dst)) {
+				return rdev->frag_scheme;
+			}
+		}
+	}
+
+	return -1;
+}
 
 int i1905_set_fragment_scheme(struct i1905_private *priv, uint8_t *dst,
-			      uint8_t scheme)
+                              uint8_t scheme)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct i1905_config *cfg = &priv->cfg;
-
 
 	if (hwaddr_equal(dst, self->aladdr)) {
 		self->frag_scheme = scheme;
@@ -738,7 +755,7 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t 
 	uint16_t resp_type;
 	int ret = 0;
 	int i = 0;
-
+	int scheme;
 
 	priv = (struct i1905_private *)ifpriv->i1905private;
 	iface = i1905_interface_priv(ifpriv);
@@ -770,7 +787,8 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t 
 	}
 #endif
 
-	frm = cmdu_fragment(data, datalen);
+	scheme = i1905_get_fragment_scheme(priv, dst);
+	frm = cmdu_fragment(data, datalen, scheme);
 	if (!frm) {
 		err("%s: -ENOMEM\n", __func__);
 		return -1;

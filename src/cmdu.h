@@ -54,6 +54,11 @@ struct cmdu_frag {
 	struct list_head list;
 };
 
+enum cmdu_frag_scheme {
+	CMDU_FRAG_SCHEME_BOUNDARY_TLV,
+	CMDU_FRAG_SCHEME_BOUNDARY_OCTET,
+};
+
 /**
  * @struct cmdu_buff
  * @brief Control structure for a CMDU buffer
