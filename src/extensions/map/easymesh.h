@@ -258,6 +258,9 @@
 #define MULTIAP_PROFILE_2                              0x02
 #if (EASYMESH_VERSION >= 3)
 #define MULTIAP_PROFILE_3                              0x03
+#define DEFAULT_MULTIAP_PROFILE                        MULTIAP_PROFILE_3
+#else
+#define DEFAULT_MULTIAP_PROFILE                        MULTIAP_PROFILE_2
 #endif
 
 #define SUPPORTED_SERVICE_MULTIAP_CONTROLLER           0x00
