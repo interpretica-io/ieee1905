@@ -167,7 +167,7 @@ static int snoop_cmdu(struct ubus_context *ctx, struct ubus_object *obj,
 			uint16_t type;
 
 			type = strtoul(blobmsg_data(attr), NULL, 16);
-			if (type < 0 || type > 0xffff)
+			if (type > 0xffff)
 				return UBUS_STATUS_INVALID_ARGUMENT;
 
 			types[num++] = type;
