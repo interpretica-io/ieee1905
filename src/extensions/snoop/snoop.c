@@ -53,27 +53,26 @@ void snoop_dump_cmdu(struct snoop_private *p, struct cmdu_buff *frm)
 	uint16_t mid = cmdu_get_mid(frm);
 	char frmbuffer[2 * len + 1];
 	char originstr[18] = {0};
-	struct blob_buf bb = {};
+	struct blob_buf bb = {0};
 	char alstr[18] = {0};
 	char typestr[8] = {0};
 	int matched = 0;
 	int i;
 
 
-	for (i = 0; i < p->num_types; p++) {
+	for (i = 0; i < p->num_types; i++) {
 		if (p->types[i] == type) {
 			matched = 1;
 			break;
 		}
 	}
 
-	if (p->num_types && !matched)
+	if (p->num_types > 0 && !matched)
 		return;
 
 	memset(frmbuffer, 0, 2 * len + 1);
 	btostr((uint8_t *)frm->cdata, len, frmbuffer);
 
-	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
 	snprintf(typestr, sizeof(typestr), "0x%04x", type);
 	blobmsg_add_string(&bb, "type", typestr);
@@ -164,15 +163,13 @@ static int snoop_cmdu(struct ubus_context *ctx, struct ubus_object *obj,
 		return UBUS_STATUS_INVALID_ARGUMENT;
 
 	blobmsg_for_each_attr(attr, tb[SNOOP_TYPE], rem) {
-		if (blobmsg_type(attr) == BLOBMSG_TYPE_INT16) {
+		if (blobmsg_type(attr) == BLOBMSG_TYPE_STRING) {
 			uint16_t type;
-			char buf[8] = {0};
-			uint16_t val;
 
-			val = blobmsg_get_u16(attr);
-			snprintf(buf, sizeof(buf), "0x%4d", val);
-			type = strtoul(buf, NULL, 16);
-			type &= 0xffff;
+			type = strtoul(blobmsg_data(attr), NULL, 16);
+			if (type < 0 || type > 0xffff)
+				return UBUS_STATUS_INVALID_ARGUMENT;
+
 			types[num++] = type;
 			if (num >= 16)
 				break;
@@ -267,7 +264,6 @@ int snoop_init(void **priv, struct i1905_context *ieee1905)
 		p->ctx = ieee1905->bus;
 
 	snoop_publish_object(p, IEEE1905_OBJECT_SNOOP);
-
 	return 0;
 }
 
