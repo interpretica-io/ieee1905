@@ -694,9 +694,11 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 		return -1;
 	}
 
-	/* relay mcast the received cmdu */
-	ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, rxf->origin,
+	/* relay only multicast messages */
+	if (IS_CMDU_RELAY_MCAST(rxf->cdata)) {
+		ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, rxf->origin,
 			       ETHERTYPE_1905, rxf);
+	}
 	if (ret)
 		fprintf(stderr, "Error relaying AP_AUTOCONFIG_RENEW\n");
 
