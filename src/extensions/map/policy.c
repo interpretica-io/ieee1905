@@ -40,7 +40,7 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 {
 	uint16_t type;
 	int idx = 0;
-	int revision;
+	int revision = 4; /* default revision */
 	int last_error;
 
 	if (!cmdu || !cmdu->cdata) {
@@ -60,7 +60,10 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 	}
 
 	last_error = MAP_STATUS_OK;
-	for (revision = EASYMESH_VERSION; revision >= 1; --revision) {
+#ifdef EASYMESH_VERSION
+	revision = EASYMESH_VERSION;
+#endif
+	for (; revision >= 1; --revision) {
 		struct cmdu_tlv_policy *pol = NULL;
 		int i;
 
