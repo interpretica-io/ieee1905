@@ -829,19 +829,43 @@ int topology_update_nodes_info(void *arg)
 }
 #endif
 
-int topology_add_nbrlist_for_node(struct node *n, uint8_t *n_local_macaddr,
+uint8_t *topology_get_link_macaddr_for_nbr(struct topology_private *priv,
+					   struct neighbor *f, struct node *t)
+{
+	struct node *n = topology_lookup_node(f->macaddr, &priv->network->probelist);
+	struct neighbor *d;
+
+	if (!n)
+		return NULL;
+
+	list_for_each_entry(d, &n->nbrlist, list) {
+	       if (!memcmp(d->macaddr, t->macaddr, 6))
+			return d->local_ifmacaddr;
+	}
+
+	return NULL;
+}
+
+int topology_add_nbrlist_for_node(struct topology_private *priv,
+				  struct node *n, uint8_t *n_local_macaddr,
 				  uint8_t *macaddrs, uint8_t *has_br, int num)
 {
 	int i;
 
 	for (i = 0; i < num; i++) {
 		struct neighbor *e = topology_alloc_neighbor(&macaddrs[i*6]);
+		uint8_t *r_ifmacaddr = NULL;
+
 		if (!e) {
 			fprintf(stderr, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
 		memcpy(e->local_ifmacaddr, n_local_macaddr, 6);
+		r_ifmacaddr = topology_get_link_macaddr_for_nbr(priv, e, n);
+		if (r_ifmacaddr)
+			memcpy(e->ifmacaddr, r_ifmacaddr, 6);
+
 		e->has_bridge = has_br[i];
 		e->node = n;
 		timer_set(&e->ageout, 62000);
@@ -1052,7 +1076,8 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 				n++;
 			}
 
-			ret = topology_add_nbrlist_for_node(e,
+			ret = topology_add_nbrlist_for_node(priv,
+							    e,
 							    node_local_macaddr,
 							    nbrlist,
 							    has_br,
@@ -1605,13 +1630,16 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 		aaa = blobmsg_open_array(&bb, "ieee1905_neighbors");
 		list_for_each_entry(nbr, &n->nbrlist, list) {
 			char nbr_lifmacstr[18] = {0};
+			char lifmacstr[18] = {0};
 
 			aaaa = blobmsg_open_table(&bb, "");
 			hwaddr_ntoa(nbr->macaddr, nbr_macstr);
 			hwaddr_ntoa(nbr->local_ifmacaddr, nbr_lifmacstr);
+			hwaddr_ntoa(nbr->ifmacaddr, lifmacstr);
 
 			blobmsg_add_string(&bb, "macaddress", nbr_macstr);
-			blobmsg_add_string(&bb, "via", nbr_lifmacstr);
+			blobmsg_add_string(&bb, "via", lifmacstr);
+			blobmsg_add_string(&bb, "remote_via", nbr_lifmacstr);
 			blobmsg_add_u8(&bb, "has_bridge", nbr->has_bridge ? true : false);
 			blobmsg_close_table(&bb, aaaa);
 		}
