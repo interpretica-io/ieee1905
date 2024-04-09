@@ -163,19 +163,48 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 
 	for (i = 0; i < num; i++) {
 		struct neigh_entry *t;
+		char *ifname = NULL;
 
 		dbg7("FDB[%d] : " MACFMT "  port = %hu\n", i,
 		    MAC2STR(fdbs[i].macaddr), fdbs[i].port);
 
 		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
+		ifname = i1905_brport_to_ifname(priv, fdbs[i].port);
 		if (t) {
+			/* update br-portnum where this neigh was last seen */
 			t->brport = fdbs[i].port;
-			char *ifname;
 
-			ifname = i1905_brport_to_ifname(priv, fdbs[i].port);
 			if (ifname) {
 				memset(t->ifname, 0, 16);
 				strncpy(t->ifname, ifname, 16);
+			}
+		} else {
+			/* create a new neigh just learnt from br-fdb */
+			struct neigh_entry *new = NULL;
+			enum if_mediatype mtype;
+
+			if (ifname) {
+				if_getmediatype(ifname, &mtype);
+				if (mtype == IF_MEDIA_ETH) {
+					new = neigh_enqueue(&priv->neigh_q,
+							    fdbs[i].macaddr,
+							    NEIGH_STATE_REACHABLE,
+							    ifname,
+							    NEIGH_TYPE_ETH,
+							    NULL,
+							    NEIGH_AGEOUT_DEFAULT,
+							    NULL);
+					if (new) {
+						i1905_send_topology_notification(priv, ifname);
+
+						i1905_extmodules_notify(priv,
+									IEEE1905_TOPOLOGY_CHANGED,
+									ifname,
+									1,
+									0,
+									fdbs[i].macaddr);
+					}
+				}
 			}
 		}
 	}
