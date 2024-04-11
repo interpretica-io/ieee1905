@@ -738,6 +738,12 @@ struct tlv_assoc_sta_traffic_stats {
 
 /** TLV: Error code */
 struct tlv_error_code {
+#define ERR_REASON_STA_ASSOCIATED		0x01
+#define ERR_REASON_STA_NOT_ASSOCIATED		0x02
+#define ERR_REASON_CLIENT_CAP_UNSPECIFIED	0x03
+#define ERR_REASON_BH_STEERING_BAD_CHANNEL	0x04
+#define ERR_REASON_BH_STEERING_NOT_FOUND	0x05
+#define ERR_REASON_BH_STEERING_ASSOC_REJ	0x06
 	uint8_t reason;
 	uint8_t macaddr[6];
 } __attribute__((packed));
