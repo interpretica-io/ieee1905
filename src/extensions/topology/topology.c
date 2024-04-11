@@ -1346,8 +1346,8 @@ int topology_update_nbrlist_for_selfnode(struct node *self, uint8_t *ifmacaddr,
 	list_for_each_entry_safe(d, tmp, &self->nbrlist, list) {
 	       if (!memcmp(d->macaddr, nbr_aladdr, 6)) {
 			/* update link's macaddresses */
-			memcpy(d->local_ifmacaddr, nbr_ifmacaddr, 6);
-			memcpy(d->ifmacaddr, ifmacaddr, 6);
+			memcpy(d->local_ifmacaddr, ifmacaddr, 6);
+			memcpy(d->ifmacaddr, nbr_ifmacaddr, 6);
 			timer_set(&d->ageout, 62000);
 
 			return 0;
@@ -1360,8 +1360,8 @@ int topology_update_nbrlist_for_selfnode(struct node *self, uint8_t *ifmacaddr,
 		return -1;
 	}
 
-	memcpy(e->local_ifmacaddr, nbr_ifmacaddr, 6);
-	memcpy(e->ifmacaddr, ifmacaddr, 6);
+	memcpy(e->local_ifmacaddr, ifmacaddr, 6);
+	memcpy(e->ifmacaddr, nbr_ifmacaddr, 6);
 	e->node = self;
 	list_add_tail(&e->list, &self->nbrlist);
 	self->num_neighbor++;
@@ -1629,17 +1629,17 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 
 		aaa = blobmsg_open_array(&bb, "ieee1905_neighbors");
 		list_for_each_entry(nbr, &n->nbrlist, list) {
-			char nbr_lifmacstr[18] = {0};
-			char lifmacstr[18] = {0};
+			char n_ifmacstr[18] = {0};
+			char r_ifmacstr[18] = {0};
 
 			aaaa = blobmsg_open_table(&bb, "");
 			hwaddr_ntoa(nbr->macaddr, nbr_macstr);
-			hwaddr_ntoa(nbr->local_ifmacaddr, nbr_lifmacstr);
-			hwaddr_ntoa(nbr->ifmacaddr, lifmacstr);
+			hwaddr_ntoa(nbr->local_ifmacaddr, n_ifmacstr);
+			hwaddr_ntoa(nbr->ifmacaddr, r_ifmacstr);
 
 			blobmsg_add_string(&bb, "macaddress", nbr_macstr);
-			blobmsg_add_string(&bb, "via", lifmacstr);
-			blobmsg_add_string(&bb, "remote_via", nbr_lifmacstr);
+			blobmsg_add_string(&bb, "via", n_ifmacstr);
+			blobmsg_add_string(&bb, "remote_via", r_ifmacstr);
 			blobmsg_add_u8(&bb, "has_bridge", nbr->has_bridge ? true : false);
 			blobmsg_close_table(&bb, aaaa);
 		}
