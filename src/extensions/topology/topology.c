@@ -464,6 +464,9 @@ void topology_free_node(struct node *n)
 	if (n) {
 		topology_free_non1905_neighbors_of_node(n);
 		topology_free_neighbors_of_node(n);
+		topology_free_brtuples_of_node(n);
+		topology_free_ipaddrs_of_node(n);
+		topology_free_interfaces_of_node(n);
 		free(n);
 	}
 }
@@ -536,6 +539,21 @@ struct net *topology_alloc_net(void)
 	n->run = 1;
 
 	return n;
+}
+
+void topology_free_net(struct topology_private *priv)
+{
+	struct node *n = NULL, *tmp_n;
+
+	if (priv->network->num_nodes == 0 || list_empty(&priv->network->probelist))
+		return;
+
+	list_for_each_entry_safe(n, tmp_n, &priv->network->probelist, list) {
+		list_del(&n->list);
+		topology_free_getter(n);
+		topology_free_node(n);
+		priv->network->num_nodes--;
+	}
 }
 
 struct topology_private *alloc_topology(void)
@@ -1821,6 +1839,8 @@ static int topology_exit(void *priv)
 	struct topology_private *p = (struct topology_private *)priv;
 
 	if (p) {
+		timer_del(&p->t);
+		topology_free_net(p);
 		topology_remove_object(p);
 		free(p);
 	}
