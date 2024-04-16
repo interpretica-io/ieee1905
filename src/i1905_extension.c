@@ -228,6 +228,9 @@ static int i1905_extmodules_notify_event(struct i1905_private *priv, char *msg,
 {
 	struct i1905_extmodule *m = NULL;
 
+	if (list_empty(&priv->extlist))
+		return 0;
+
 	list_for_each_entry(m, &priv->extlist, list) {
 		if (m->event_cb)
 			m->event_cb(m->priv, msg, len);
