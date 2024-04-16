@@ -337,8 +337,8 @@ void neigh_queue_free(void *nq)
 	if (!q)
 		return;
 
-	neigh_queue_flush(q);
 	timer_del(&q->ageing_timer);
+	neigh_queue_flush(q);
 }
 
 int ipaddr_equal(struct ip_address *a, struct ip_address *b)

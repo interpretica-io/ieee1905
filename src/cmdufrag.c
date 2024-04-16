@@ -603,6 +603,6 @@ void cmdufrag_queue_free(void *rxfq)
 {
 	struct cmdufrag_queue *q = (struct cmdufrag_queue *)rxfq;
 
-	cmdufrag_queue_flush(q);
 	timer_del(&q->ageing_timer);
+	cmdufrag_queue_flush(q);
 }

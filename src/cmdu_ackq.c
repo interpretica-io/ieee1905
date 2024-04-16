@@ -257,8 +257,8 @@ void cmdu_ackq_free(void *cmdu_q)
 {
 	struct cmdu_ackq *q = (struct cmdu_ackq *)cmdu_q;
 
-	cmdu_ackq_flush(q);
 	timer_del(&q->ageing_timer);
+	cmdu_ackq_flush(q);
 }
 
 /* In this function, type = cmdutype that is expected with 'mid' from 'dest' */
