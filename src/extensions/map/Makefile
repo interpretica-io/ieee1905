@@ -18,7 +18,8 @@ OBJS += aes-siv.o \
 endif
 
 UTIL-OBJS = maputil.o \
-	policy.o
+	    cmduchecker.o \
+	    policy.o
 
 ifneq (,$(findstring DYNAMIC_CNTLR_SYNC_CONFIG,$(CFLAGS)))
 UTIL-OBJS += cntlrsync.o

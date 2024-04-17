@@ -75,4 +75,7 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 
 int map_cmdu_get_multiap_profile(struct cmdu_buff *cmdu);
 
+bool map_cmdu_validate_parse(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
+			     size_t num_tv, uint8_t profile);
+
 #endif /* MAP_MODULE_H */
