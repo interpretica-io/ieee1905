@@ -1610,7 +1610,9 @@ struct tlv_wifi7_agent_caps {
 	uint8_t num_radio;
 	struct wifi7_agent_radio_caps {
 		uint8_t ruid[6];
-		uint8_t zero[24];
+		uint8_t sta_non_mlo;
+#define WIFI7_AP_STA_NON_MLO_SUPPORTED	BIT(7)
+		uint8_t zero[23];
 
 		uint8_t ap_mlo;
 #define WIFI7_AP_MLO_STR_SUPPORTED	BIT(7)
@@ -1625,12 +1627,10 @@ struct tlv_wifi7_agent_caps {
 #define WIFI7_BSTA_MLO_EMLMR_SUPPORTED	BIT(4)
 
 		struct wifi7_radio_cap ap_str;
-		struct wifi7_radio_cap ap_nstr;
 		struct wifi7_radio_cap ap_emlsr;
 		struct wifi7_radio_cap ap_emlmr;
 
 		struct wifi7_radio_cap bsta_str;
-		struct wifi7_radio_cap bsta_nstr;
 		struct wifi7_radio_cap bsta_emlsr;
 		struct wifi7_radio_cap bsta_emlmr;
 	} __attribute__ ((packed)) radio[];
@@ -1660,6 +1660,53 @@ struct tlv_eht_operations {
 	} __attribute__ ((packed)) radio[];
 } __attribute__((packed));
 
+/** TLV: Agent AP MLD Configuration TLV */
+struct tlv_ap_mld_config {
+	uint8_t num_mlds;
+	struct ap_mld_config {
+		uint8_t flag;
+#define AP_MLD_CONF_AP_MLD_ADDR_VALID   BIT(7)
+		uint8_t ssidlen;
+		uint8_t ssid[0];
+		union { uint8_t mld_macaddr[6]; };
+		uint8_t flag2;
+#define AP_MLD_CONFIG_STR               BIT(7)
+#define AP_MLD_CONFIG_NSTR              BIT(6)
+#define AP_MLD_CONFIG_EMLSR             BIT(5)
+#define AP_MLD_CONFIG_EMLMR             BIT(4)
+		uint8_t rsvd2[20];
+		uint8_t num_ap;
+		struct _ap_mld_config_affiliated_ap {
+			uint8_t flag;
+			uint8_t ruid[6];
+			uint8_t macaddr[6];
+			uint8_t linkid;
+			uint8_t rsvd[18];
+		} __attribute__ ((packed)) ap[];
+	} __attribute__ ((packed)) mld[];
+} __attribute__ ((packed));
+
+/** TLV: BSTA MLD Configuration TLV */
+struct tlv_bsta_mld_config {
+	uint8_t flag;
+#define BSTA_MLD_CONF_BSTA_MLD_ADDR_VALID	 BIT(7)
+#define BSTA_MLD_CONF_AP_MLD_ADDR_VALID       BIT(6)
+	uint8_t bsta_mld_macaddr[6];
+	uint8_t ap_mld_macaddr[6];
+	uint8_t flag2;
+#define BSTA_MLD_CONFIG_STR                       BIT(7)
+#define BSTA_MLD_CONFIG_NSTR                      BIT(6)
+#define BSTA_MLD_CONFIG_EMLSR                     BIT(5)
+#define BSTA_MLD_CONFIG_EMLMR                     BIT(4)
+	uint8_t rsvd2[17];
+	uint8_t num_ap;
+	struct _bsta_mld_config_affiliated_ap {
+		uint8_t flag3;
+		uint8_t ruid[6];
+		uint8_t macaddr[6];
+		uint8_t rsvd[19];
+	} __attribute__ ((packed)) bsta[];
+} __attribute__ ((packed));
 #endif /* >= 6 */
 #endif /* >= 4 */
 #endif /* >= 3 */
