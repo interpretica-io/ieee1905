@@ -692,6 +692,8 @@ struct tlv_client_assoc_ctrl_request {
 	uint8_t control;
 #define ASSOC_CTRL_BLOCK	0x00
 #define ASSOC_CTRL_UNBLOCK	0x01
+#define ASSOC_CTRL_TIMED_BLOCK	0x02
+#define ASSOC_CTRL_INDEF_BLOCK	0x03
 	uint16_t validity_period;
 	uint8_t num_sta;
 	struct {
