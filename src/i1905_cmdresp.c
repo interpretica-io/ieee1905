@@ -25,6 +25,7 @@
 #include <libubox/utils.h>
 
 #include <easy/easy.h>
+#include <wifiutils.h>
 
 #include "debug.h"
 #include "util.h"
@@ -334,7 +335,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 				hwaddr_ntoa(winfo->bssid, bssidstr);
 				blobmsg_add_string(bb, "bssid", bssidstr);
 				blobmsg_add_string(bb, "role", role_type2str(winfo->role));
-				blobmsg_add_u32(bb, "bandwidth", winfo->ap_bandwidth);
+				blobmsg_add_u32(bb, "bandwidth", wifi_bw_enum2MHz(winfo->ap_bandwidth));
 				blobmsg_add_u32(bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
 				blobmsg_add_u32(bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
 			}
@@ -675,7 +676,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 					hwaddr_ntoa(winfo->bssid, rif_bssidstr);
 					blobmsg_add_string(bb, "bssid", rif_bssidstr);
 					blobmsg_add_string(bb, "role", role_type2str(winfo->role));
-					blobmsg_add_u32(bb, "bandwidth", winfo->ap_bandwidth);
+					blobmsg_add_u32(bb, "bandwidth", wifi_bw_enum2MHz(winfo->ap_bandwidth));
 					blobmsg_add_u32(bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
 					blobmsg_add_u32(bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
 				} else {

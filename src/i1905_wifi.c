@@ -134,41 +134,19 @@ int platform_wifi_get_channel(const char *ifname, uint32_t *channel,
 			      uint32_t *bandwidth, uint32_t *channel_seg0_idx,
 			      uint32_t *channel_seg1_idx)
 {
-	enum wifi_bw bw;
+	enum wifi_bw bw = BW20;
 	int ret;
 
 
+	*channel = 0;
 	*channel_seg0_idx = 0;
 	*channel_seg1_idx = 0;
 	ret = wifi_get_channel(ifname, channel, &bw);
 	if (!ret) {
-		switch (bw) {
-		case BW20:
-			*bandwidth = 20;
-			*channel_seg0_idx = *channel;
-			break;
-		case BW40:
-			*bandwidth = 40;
-			*channel_seg0_idx = *channel;
-			break;
-		case BW80:
-			*bandwidth = 80;
-			*channel_seg0_idx = *channel;
-			break;
-		case BW160:
-			*bandwidth = 160;
-			*channel_seg0_idx = *channel;
-			break;
-		case BW8080:
-			*bandwidth = 160;
-			*channel_seg0_idx = *channel;
-			//*channel_seg1_idx =		//TODO
-			break;
-		default:
-			break;
-		}
+		*bandwidth = bw;
+		*channel_seg0_idx = *channel;
+		dbg("%s: channel = %u, bw = %u\n", ifname, *channel, *bandwidth);
 	}
-
 	return ret;
 }
 
