@@ -50,14 +50,14 @@ LIBOBJS = timer.o \
 	  i1905_wsc.o
 
 LIBS = -lubus -lubox -ljson-c -lblobmsg_json -luci -pthread
-LIBS += -leasy
+LIBS += -leasy -lwifiutils
 LIBS += -rdynamic -ldl
 LIBS += -lnl-3 -lnl-genl-3 -lnl-route-3
 LIBS += -lssl -lcrypto
 LIBSX = $(LIBS)
 
 ifneq (,$(findstring HAS_WIFI,$(CFLAGS)))
-LIBSX += -lwifi-7 -lwifiutils
+LIBSX += -lwifi-7
 endif
 
 
