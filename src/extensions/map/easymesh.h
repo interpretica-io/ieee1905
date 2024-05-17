@@ -1704,6 +1704,7 @@ struct tlv_bsta_mld_config {
 	uint8_t num_ap;
 	struct _bsta_mld_config_affiliated_ap {
 		uint8_t flag3;
+#define BSTA_MLD_CONF_AFFILIATED_BSTA_MLD_ADDR_VALID	 BIT(7)
 		uint8_t ruid[6];
 		uint8_t macaddr[6];
 		uint8_t rsvd[19];
