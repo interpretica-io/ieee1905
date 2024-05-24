@@ -1,10 +1,11 @@
 /*
  * debug.h - header file for debug and log messages.
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
  *
  * Author: anjan.chanda@iopsys.eu
  *
+ * See LICENSE file for license related information.
  */
 
 #ifndef DEBUG_H

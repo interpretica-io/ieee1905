@@ -1,7 +1,7 @@
 /*
  * debug.c - for debug and logging
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
  *
  * Author: anjan.chanda@iopsys.eu
  *
@@ -28,9 +28,10 @@
 
 extern const char *PROG_NAME;
 
-static int ffd;
 static const char *logfile;
 static FILE *outfile;
+static int ffd = -1;
+static int ofd = -1;
 static int verbose;
 static bool syslogging;
 static bool logfile_isfifo;
@@ -51,6 +52,7 @@ void start_logging(void *args)
 
 	if (!logfile) {
 		outfile = stderr;
+		ofd = fileno(stderr);
 		return;
 	}
 
@@ -71,7 +73,7 @@ void start_logging(void *args)
 			close(rfd);
 		}
 	} else {
-		outfile = fopen(logfile, "w+");
+		ofd = open(logfile, O_CREAT | O_WRONLY | O_APPEND | O_NONBLOCK);
 	}
 }
 
@@ -83,49 +85,54 @@ void stop_logging(void)
 	if (outfile)
 		fclose(outfile);
 
-	if (ffd) {
+	if (ofd > 0) {
+		close(ofd);
+		ofd = -1;
+	}
+
+	if (ffd > 0) {
 		close(ffd);
 		unlink(logfile);
 	}
 }
 
+static void log_timestamp(int fd)
+{
+	time_t now = time(NULL);
+	struct tm *tm_now = localtime(&now);
+	const char *tm_fmt = "[%d-%02d-%02d %02d:%02d:%02d] ";
+
+	dprintf(fd, tm_fmt,
+		tm_now->tm_year + 1900,
+		tm_now->tm_mon + 1,
+		tm_now->tm_mday,
+		tm_now->tm_hour,
+		tm_now->tm_min,
+		tm_now->tm_sec);
+}
+
 void log_message(int level, const char *fmt, ...)
 {
 	va_list args;
+	int fd = -1;
 
 	if (level != 0x10 && level > verbose)
 		return;
-
-	if (logfile_isfifo && ffd) {
-		time_t now = time(NULL);
-		struct tm *tm_now = localtime(&now);
-		const char *tm_fmt = "[%d-%02d-%02d %02d:%02d:%02d] ";
-
-		va_start(args, fmt);
-		dprintf(ffd, tm_fmt,
-			tm_now->tm_year + 1900,
-			tm_now->tm_mon + 1,
-			tm_now->tm_mday,
-			tm_now->tm_hour,
-			tm_now->tm_min,
-			tm_now->tm_sec);
-		vdprintf(ffd, fmt, args);
-		va_end(args);
-
-		return;
-	}
 
 	va_start(args, fmt);
 	if (syslogging && level >= 0)
 		vsyslog(syslog_level[level > 3 ? 3 : level], fmt, args);
 
-	if (outfile) {
-		fprintf(outfile, "[%d]: ", getpid());
-		vfprintf(outfile, fmt, args); /* Flawfinder: ignore */
-	}
+	if (logfile_isfifo && ffd > 0)
+		fd = ffd;
+	else if (ofd >= 0)
+		fd = ofd;
 
-	if (logfile_isfifo && ffd)
-		vdprintf(ffd, fmt, args);
+	if (fd != -1) {
+		log_timestamp(fd);
+		dprintf(fd, "[%d]: ", getpid());
+		vdprintf(fd, fmt, args);
+	}
 
 	va_end(args);
 }
