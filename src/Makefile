@@ -1,5 +1,6 @@
 CC ?= gcc
 EXECS = ieee1905d
+TR181_PLUGIN = tr181
 CFLAGS +=-I. -D_GNU_SOURCE
 CFLAGS += -ggdb3 -Wall -Werror
 CFLAGS += -I/usr/include/libnl3
@@ -70,7 +71,7 @@ fuzztest_subdirs ?= $(dir $(wildcard tests/fuzz/*/))
 
 .PHONY: all clean docs install tests version.h
 
-all: version libmidgen.so libieee1905.so ieee1905d extmods
+all: version libmidgen.so libieee1905.so ieee1905d extmods $(TR181_PLUGIN)
 
 %.o: %.c
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
@@ -85,6 +86,9 @@ libmidgen.so: midgen.o
 ieee1905d: $(OBJS)
 	$(CC) $(LDFLAGS) -L. -o $@ $^ $(LIBSX) -lmidgen -lieee1905
 
+
+$(TR181_PLUGIN):
+	$(MAKE) -C ../tr181
 
 extmods:
 ifneq (,$(findstring EXTENSION_ALLOWED,$(CFLAGS)))
@@ -129,4 +133,5 @@ clean:
 	for i in $(extmod_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done
 	#$(MAKE) -C tests clean
 	for i in $(fuzztest_subdirs); do [ -d $$i ] && $(MAKE) -C $$i clean; done
+	$(MAKE) -C ../tr181 clean
 

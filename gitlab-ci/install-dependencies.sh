@@ -46,3 +46,13 @@ exec_cmd ./gitlab-ci/setup.sh
 exec_cmd make
 exec_cmd cp wifimngr /usr/sbin/
 
+# bbfdm
+[ -d "/opt/dev/bbfdm" ] && rm -rf /opt/dev/bbfdm
+if [ -n "${BBFDM_BRANCH}" ]; then
+	exec_cmd git clone -b ${BBFDM_BRANCH} https://dev.iopsys.eu/bbf/bbfdm.git /opt/dev/bbfdm
+else
+	exec_cmd git clone https://dev.iopsys.eu/bbf/bbfdm.git /opt/dev/bbfdm
+fi
+cd /opt/dev/bbfdm
+./gitlab-ci/install-dependencies.sh install
+./gitlab-ci/setup.sh install
