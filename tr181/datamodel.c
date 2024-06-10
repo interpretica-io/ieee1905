@@ -5,17 +5,11 @@
  * it under the terms of the GNU Lesser General Public License version 2.1
  * as published by the Free Software Foundation
  *
- *      Author: Amin Ben Ramdhane <amin.benramdhane@pivasoftware.com>
+ *      Author: Amin Ben Romdhane <amin.benromdhane@iopsys.eu>
  *      Author: Nevadita Chatterjee <nevadita.chatterjee@iopsys.eu>
  */
 
 #include "libbbfdm-api/dmcommon.h"
-
-struct ieee1905_device_args
-{
-	char *mac_addr;
-	json_object *dev_obj;
-};
 
 struct ieee1905_device_nonieee1905neighbor_args
 {
@@ -29,7 +23,6 @@ struct ieee1905_device_ieee1905neighbor_args
 	char *neighbor_device_id;
 	char *neighbor_macaddress;
 	char *num_metrics;
-	json_object *dev_obj;
 };
 
 /*************************************************************
@@ -39,13 +32,18 @@ struct ieee1905_device_ieee1905neighbor_args
 static int browseIEEE1905ALInterfaceInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
 	json_object *res = NULL, *interface_obj = NULL, *arrobj = NULL;
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0;
 
 	dmubus_call("ieee1905", "info", UBUS_ARGS{0}, 0, &res);
 	dmjson_foreach_obj_in_array(res, arrobj, interface_obj, i, 1, "interface") {
+
+		curr_data.json_object = interface_obj;
+
 		inst = handle_instance_without_section(dmctx, parent_node, ++id);
-		if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)interface_obj, inst) == DM_STOP)
+
+		if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 			break;
 	}
 	return 0;
@@ -54,13 +52,18 @@ static int browseIEEE1905ALInterfaceInst(struct dmctx *dmctx, DMNODE *parent_nod
 /*#Device.IEEE1905.AL.Interface.{i}.VendorProperties.{i}.!UBUS:ieee1905/info//interface[@i-1].properties*/
 static int browseIEEE1905ALInterfaceVendorPropertiesInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
-	json_object *arrobj = NULL, *propertie_obj = NULL, *interface = (json_object *)prev_data;
+	json_object *arrobj = NULL, *propertie_obj = NULL;
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	dmjson_foreach_obj_in_array(interface, arrobj, propertie_obj, i, 1, "properties") {
+	dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, arrobj, propertie_obj, i, 1, "properties") {
+
+		curr_data.json_object = propertie_obj;
+
 		inst = handle_instance_without_section(dmctx, parent_node, ++id);
-		if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)propertie_obj, inst) == DM_STOP)
+
+		if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 			break;
 	}
 	return 0;
@@ -69,13 +72,18 @@ static int browseIEEE1905ALInterfaceVendorPropertiesInst(struct dmctx *dmctx, DM
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.!UBUS:ieee1905/info//interface[@i-1].links*/
 static int browseIEEE1905ALInterfaceLinkInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
-	json_object *arrobj = NULL, *link_obj = NULL, *interface = (json_object *)prev_data;
+	json_object *arrobj = NULL, *link_obj = NULL;
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	dmjson_foreach_obj_in_array(interface, arrobj, link_obj, i, 1, "links") {
+	dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, arrobj, link_obj, i, 1, "links") {
+
+		curr_data.json_object = link_obj;
+
 		inst = handle_instance_without_section(dmctx, parent_node, ++id);
-		if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)link_obj, inst) == DM_STOP)
+
+		if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 			break;
 	}
 	return 0;
@@ -93,7 +101,7 @@ static int browseIEEE1905ALForwardingTableForwardingRuleInst(struct dmctx *dmctx
 
 		inst = handle_instance(dmctx, parent_node, curr_data->dmmap_section, "forwardingruleinstance", "forwardingrulealias");
 
-		if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)curr_data, inst) == DM_STOP)
+		if (DM_LINK_INST_OBJ(dmctx, parent_node, curr_data, inst) == DM_STOP)
 			break;
 	}
 	free_dmmap_config_dup_list(&dup_list);
@@ -112,6 +120,7 @@ static int browseIEEE1905ALNetworkTopologyChangeLogInst(struct dmctx *dmctx, DMN
 static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
 	json_object *res = NULL, *device_obj = NULL, *arrobj = NULL;
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0;
 
@@ -120,14 +129,16 @@ static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceInst(struct dmctx *dmctx
 		return 0;
 
 	// Self node in the network
+	curr_data.json_object = res;
 	inst = handle_instance_without_section(dmctx, parent_node, ++id);
-	if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)res, inst) == DM_STOP)
+	if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 		return 0;
 
 	// Discovered 1905 Devices in the network
 	dmjson_foreach_obj_in_array(res, arrobj, device_obj, i, 2, "topology", "device") {
+		curr_data.json_object = device_obj;
 		inst = handle_instance_without_section(dmctx, parent_node, ++id);
-		if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)device_obj, inst) == DM_STOP)
+		if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 			break;
 	}
 
@@ -138,26 +149,26 @@ static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceInst(struct dmctx *dmctx
 static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceIPv4AddressInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
 	json_object *ip4arrobj = NULL, *ipv4_address = NULL, *ifacearrobj = NULL, *interface = NULL;
-	struct ieee1905_device_args curr_ipv4address_args = {0};
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0, j = 0;
 
 	if (DM_STRCMP(prev_instance, "1") == 0) { // Self node in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ifacearrobj, interface, i, 1, "interface") {
-			curr_ipv4address_args.mac_addr = dmjson_get_value(interface, 1, "macaddress");
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ifacearrobj, interface, i, 1, "interface") {
+			curr_data.additional_data = (void *)dmjson_get_value(interface, 1, "macaddress");
 			dmjson_foreach_obj_in_array(interface, ip4arrobj, ipv4_address, j, 1, "ipv4_address") {
-				curr_ipv4address_args.dev_obj = ipv4_address;
+				curr_data.json_object = ipv4_address;
 				inst = handle_instance_without_section(dmctx, parent_node, ++id);
-				if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_ipv4address_args, inst) == DM_STOP)
+				if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 					goto end;
 			}
 		}
 	} else { // Discovered 1905 Devices in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ip4arrobj, ipv4_address, i, 1, "ipv4_address") {
-			curr_ipv4address_args.mac_addr = dmjson_get_value(ipv4_address, 1, "macaddress");
-			curr_ipv4address_args.dev_obj = ipv4_address;
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ip4arrobj, ipv4_address, i, 1, "ipv4_address") {
+			curr_data.additional_data = (void *)dmjson_get_value(ipv4_address, 1, "macaddress");
+			curr_data.json_object = ipv4_address;
 			inst = handle_instance_without_section(dmctx, parent_node, ++id);
-			if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_ipv4address_args, inst) == DM_STOP)
+			if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 				break;
 		}
 	}
@@ -170,26 +181,26 @@ end:
 static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceIPv6AddressInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
 	json_object *ip6arrobj = NULL, *ipv6_address = NULL, *ifacearrobj = NULL, *interface = NULL;
-	struct ieee1905_device_args curr_ipv6address_args = {0};
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0, j = 0;
 
 	if (DM_STRCMP(prev_instance, "1") == 0) { // Self node in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ifacearrobj, interface, i, 1, "interface") {
-			curr_ipv6address_args.mac_addr = dmjson_get_value(interface, 1, "macaddress");
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ifacearrobj, interface, i, 1, "interface") {
+			curr_data.additional_data = (void *)dmjson_get_value(interface, 1, "macaddress");
 			dmjson_foreach_obj_in_array(interface, ip6arrobj, ipv6_address, j, 1, "ipv6_address") {
-				curr_ipv6address_args.dev_obj = ipv6_address;
+				curr_data.json_object = ipv6_address;
 				inst = handle_instance_without_section(dmctx, parent_node, ++id);
-				if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_ipv6address_args, inst) == DM_STOP)
+				if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 					goto end;
 			}
 		}
 	} else { // Discovered 1905 Devices in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ip6arrobj, ipv6_address, i, 1, "ipv6_address") {
-			curr_ipv6address_args.mac_addr = dmjson_get_value(ipv6_address, 1, "macaddress");
-			curr_ipv6address_args.dev_obj = ipv6_address;
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ip6arrobj, ipv6_address, i, 1, "ipv6_address") {
+			curr_data.additional_data = (void *)dmjson_get_value(ipv6_address, 1, "macaddress");
+			curr_data.json_object = ipv6_address;
 			inst = handle_instance_without_section(dmctx, parent_node, ++id);
-			if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_ipv6address_args, inst) == DM_STOP)
+			if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 				break;
 		}
 	}
@@ -202,21 +213,24 @@ end:
 static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceVendorPropertiesInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
 	json_object *arrobj = NULL, *vendor_properties = NULL, *ifacearrobj = NULL, *interface = NULL;
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0, j = 0;
 
 	if (DM_STRCMP(prev_instance, "1") == 0) { // Self node in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ifacearrobj, interface, i, 1, "interface") {
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ifacearrobj, interface, i, 1, "interface") {
 			dmjson_foreach_obj_in_array(interface, arrobj, vendor_properties, j, 1, "properties") {
+				curr_data.json_object = vendor_properties;
 				inst = handle_instance_without_section(dmctx, parent_node, ++id);
-				if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)vendor_properties, inst) == DM_STOP)
+				if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 					goto end;
 			}
 		}
 	} else { // Discovered 1905 Devices in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, arrobj, vendor_properties, i, 1, "vendor_properties") {
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, arrobj, vendor_properties, i, 1, "vendor_properties") {
+			curr_data.json_object = vendor_properties;
 			inst = handle_instance_without_section(dmctx, parent_node, ++id);
-			if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)vendor_properties, inst) == DM_STOP)
+			if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 				break;
 		}
 	}
@@ -228,13 +242,15 @@ end:
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.!UBUS:ieee1905/info//topology.device[@i-1].interface*/
 static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceInterfaceInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
-	json_object *arrobj = NULL, *interface = NULL, *device = (json_object *)prev_data;
+	json_object *arrobj = NULL, *interface = NULL;
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	dmjson_foreach_obj_in_array(device, arrobj, interface, i, 1, "interface") {
+	dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, arrobj, interface, i, 1, "interface") {
+		curr_data.json_object = interface;
 		inst = handle_instance_without_section(dmctx, parent_node, ++id);
-		if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)interface, inst) == DM_STOP)
+		if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 			break;
 	}
 	return 0;
@@ -245,26 +261,33 @@ static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceNonIEEE1905NeighborInst(
 {
 	json_object *non1905arrobj = NULL, *non1905 = NULL, *ifacearrobj = NULL, *interface = NULL, *neighbor_val = NULL;
 	struct ieee1905_device_nonieee1905neighbor_args curr_nonieee1905neighbor_args = {0};
+	struct dm_data curr_data = {0};
 	char *inst = NULL, *neighbor = NULL;
 	int id = 0, i = 0, j = 0;
 
 	if (DM_STRCMP(prev_instance, "1") == 0) { // Self node in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ifacearrobj, interface, i, 1, "interface") {
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ifacearrobj, interface, i, 1, "interface") {
 			curr_nonieee1905neighbor_args.mac_addr = dmjson_get_value(interface, 1, "macaddress");
 			dmjson_foreach_value_in_array(interface, neighbor_val, neighbor, j, 1, "non1905_neighbors") {
 				curr_nonieee1905neighbor_args.neighbor = neighbor;
+
+				curr_data.additional_data = (void *)&curr_nonieee1905neighbor_args;
+
 				inst = handle_instance_without_section(dmctx, parent_node, ++id);
-				if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_nonieee1905neighbor_args, inst) == DM_STOP)
+				if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 					goto end;
 			}
 		}
 	} else { // Discovered 1905 Devices in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, non1905arrobj, non1905, i, 1, "non1905_neighbors") {
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, non1905arrobj, non1905, i, 1, "non1905_neighbors") {
 			curr_nonieee1905neighbor_args.mac_addr = dmjson_get_value(non1905, 1, "interface_macaddress");
 			dmjson_foreach_value_in_array(non1905, neighbor_val, neighbor, j, 1, "neighbors") {
 				curr_nonieee1905neighbor_args.neighbor = neighbor;
+
+				curr_data.additional_data = (void *)&curr_nonieee1905neighbor_args;
+
 				inst = handle_instance_without_section(dmctx, parent_node, ++id);
-				if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_nonieee1905neighbor_args, inst) == DM_STOP)
+				if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 					goto end;
 			}
 		}
@@ -287,11 +310,12 @@ static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborInst(str
 {
 	json_object *ieee1905_neighborsarrobj = NULL, *ieee1905_neighbors = NULL, *ifacearrobj = NULL, *interface = NULL;
 	struct ieee1905_device_ieee1905neighbor_args curr_ieee1905_neighbors_args = {0};
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0, j = 0;
 
 	if (DM_STRCMP(prev_instance, "1") == 0) { // Self node in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ifacearrobj, interface, i, 1, "interface") {
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ifacearrobj, interface, i, 1, "interface") {
 			curr_ieee1905_neighbors_args.mac_addr = dmjson_get_value(interface, 1, "macaddress");
 			dmjson_foreach_obj_in_array(interface, ieee1905_neighborsarrobj, ieee1905_neighbors, j, 1, "links") {
 				bool direct = dmuci_string_to_boolean(dmjson_get_value(ieee1905_neighbors, 1, "direct"));
@@ -301,20 +325,26 @@ static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborInst(str
 
 				curr_ieee1905_neighbors_args.neighbor_device_id = dmjson_get_value(ieee1905_neighbors, 1, "ieee1905id");
 				curr_ieee1905_neighbors_args.num_metrics = "1";
-				curr_ieee1905_neighbors_args.dev_obj = ieee1905_neighbors;
+
+				curr_data.json_object = ieee1905_neighbors;
+				curr_data.additional_data = (void *)&curr_ieee1905_neighbors_args;
+
 				inst = handle_instance_without_section(dmctx, parent_node, ++id);
-				if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_ieee1905_neighbors_args, inst) == DM_STOP)
+				if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 					goto end;
 			}
 		}
 	} else { // Discovered 1905 Devices in the network
-		dmjson_foreach_obj_in_array((json_object *)prev_data, ieee1905_neighborsarrobj, ieee1905_neighbors, i, 1, "ieee1905_neighbors") {
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, ieee1905_neighborsarrobj, ieee1905_neighbors, i, 1, "ieee1905_neighbors") {
 			curr_ieee1905_neighbors_args.mac_addr = dmjson_get_value(ieee1905_neighbors, 1, "macaddress");
 			curr_ieee1905_neighbors_args.neighbor_device_id = dmjson_get_value(ieee1905_neighbors, 1, "neighbor_device_id");
 			curr_ieee1905_neighbors_args.num_metrics = dmjson_get_value(ieee1905_neighbors, 1, "num_metrics");
-			curr_ieee1905_neighbors_args.dev_obj = ieee1905_neighbors;
+
+			curr_data.json_object = ieee1905_neighbors;
+			curr_data.additional_data = (void *)&curr_ieee1905_neighbors_args;
+
 			inst = handle_instance_without_section(dmctx, parent_node, ++id);
-			if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)&curr_ieee1905_neighbors_args, inst) == DM_STOP)
+			if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 				break;
 		}
 	}
@@ -326,13 +356,15 @@ end:
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.BridgingTuple.{i}.!UBUS:ieee1905/info//topology.device[@i-1].bridge_tuples*/
 static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceBridgingTupleInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
-	json_object *arrobj = NULL, *bridge_tuple = NULL, *device = (json_object *)prev_data;
+	json_object *arrobj = NULL, *bridge_tuple = NULL;
+	struct dm_data curr_data = {0};
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	dmjson_foreach_obj_in_array(device, arrobj, bridge_tuple, i, 1, "bridge_tuples") {
+	dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, arrobj, bridge_tuple, i, 1, "bridge_tuples") {
+		curr_data.json_object = bridge_tuple;
 		inst = handle_instance_without_section(dmctx, parent_node, ++id);
-		if (DM_LINK_INST_OBJ(dmctx, parent_node, (void *)bridge_tuple, inst) == DM_STOP)
+		if (DM_LINK_INST_OBJ(dmctx, parent_node, &curr_data, inst) == DM_STOP)
 			break;
 	}
 	return 0;
@@ -341,21 +373,21 @@ static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceBridgingTupleInst(struct
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric*/
 static int browseIEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetricInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
-	struct ieee1905_device_ieee1905neighbor_args *ieee1905neighbor_arg = (struct ieee1905_device_ieee1905neighbor_args *)prev_data;
-	json_object *arrobj = NULL, *metric = NULL, *ieee1905_neighbors = ieee1905neighbor_arg->dev_obj;
+	struct ieee1905_device_ieee1905neighbor_args *ieee1905neighbor_arg = (struct ieee1905_device_ieee1905neighbor_args *)((struct dm_data *)prev_data)->additional_data;
+	json_object *arrobj = NULL, *metric = NULL;
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	json_object_object_get_ex(ieee1905_neighbors, "metric", &metric);
+	json_object_object_get_ex(((struct dm_data *)prev_data)->json_object, "metric", &metric);
 	if (metric && json_object_get_type(metric) == json_type_array) { // Discovered 1905 Devices in the network
-		dmjson_foreach_obj_in_array(ieee1905_neighbors, arrobj, metric, i, 1, "metric") {
+		dmjson_foreach_obj_in_array(((struct dm_data *)prev_data)->json_object, arrobj, metric, i, 1, "metric") {
 			ieee1905neighbor_arg->neighbor_macaddress = dmjson_get_value(metric, 1, "neighbor_macaddress");
 			inst = handle_instance_without_section(dmctx, parent_node, ++id);
 			if (DM_LINK_INST_OBJ(dmctx, parent_node, prev_data, inst) == DM_STOP)
 				break;
 		}
 	} else { // Self node in the network
-		ieee1905neighbor_arg->neighbor_macaddress = dmjson_get_value(ieee1905_neighbors, 1, "macaddress");
+		ieee1905neighbor_arg->neighbor_macaddress = dmjson_get_value(((struct dm_data *)prev_data)->json_object, 1, "macaddress");
 		inst = handle_instance_without_section(dmctx, parent_node, ++id);
 		if (DM_LINK_INST_OBJ(dmctx, parent_node, prev_data, inst) == DM_STOP)
 			goto end;
@@ -525,14 +557,14 @@ static int get_IEEE1905AL_InterfaceNumberOfEntries(char *refparam, struct dmctx 
 /*#Device.IEEE1905.AL.Interface.{i}.InterfaceId!UBUS:ieee1905/info//interface[@i-1].macaddress*/
 static int get_IEEE1905ALInterface_InterfaceId(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "macaddress");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "macaddress");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Status!UBUS:ieee1905/info//interface[@i-1].status*/
 static int get_IEEE1905ALInterface_Status(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *status = dmjson_get_value((json_object *)data, 1, "status");
+	char *status = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "status");
 	*value = !strcasecmp(status, "up") ? "Up" : "Down";
 	return 0;
 }
@@ -541,7 +573,7 @@ static int get_IEEE1905ALInterface_Status(char *refparam, struct dmctx *ctx, voi
 static int get_IEEE1905ALInterface_LowerLayers(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
 	char buf[256] = {0};
-	char *linker = dmjson_get_value((json_object *)data, 1, "ifname");
+	char *linker = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "ifname");
 
 	bbfdm_get_references(ctx, MATCH_FIRST, "Device.Ethernet.Interface.", "Name", linker, buf, sizeof(buf));
 
@@ -566,8 +598,8 @@ static int get_IEEE1905ALInterface_InterfaceStackReference(char *refparam, struc
 /*#Device.IEEE1905.AL.Interface.{i}.MediaType!UBUS:ieee1905/info//interface[@i-1].media*/
 static int get_IEEE1905ALInterface_MediaType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *media = dmjson_get_value((json_object *)data, 1, "media");
-	char *band = dmjson_get_value((json_object *)data, 1, "band");
+	char *media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "media");
+	char *band = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "band");
 
 	*value = get_datamodel_media_type(media, band);
 	return 0;
@@ -577,21 +609,21 @@ static int get_IEEE1905ALInterface_MediaType(char *refparam, struct dmctx *ctx, 
 /*#Device.IEEE1905.AL.Interface.{i}.GenericPhyOUI!UBUS:ieee1905/info//interface[@i-1].genphy_oui*/
 static int get_IEEE1905ALInterface_GenericPhyOUI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_oui");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_oui");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.GenericPhyVariant!UBUS:ieee1905/info//interface[@i-1].genphy_variant*/
 static int get_IEEE1905ALInterface_GenericPhyVariant(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_variant");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_variant");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.GenericPhyURL!UBUS:ieee1905/info//interface[@i-1].genphy_url*/
 static int get_IEEE1905ALInterface_GenericPhyURL(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_url");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_url");
 	return 0;
 }
 #endif
@@ -621,7 +653,7 @@ static int set_IEEE1905ALInterface_SetIntfPowerStateEnabled(char *refparam, stru
 /*#Device.IEEE1905.AL.Interface.{i}.PowerState!UBUS:ieee1905/info//interface[@i-1].power*/
 static int get_IEEE1905ALInterface_PowerState(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *power = dmjson_get_value((json_object *)data, 1, "power");
+	char *power = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "power");
 	*value = !strcasecmp(power, "on") ? "On" : "Off";
 	return 0;
 }
@@ -645,50 +677,50 @@ static int set_IEEE1905ALInterface_PowerState(char *refparam, struct dmctx *ctx,
 /*#Device.IEEE1905.AL.Interface.{i}.VendorPropertiesNumberOfEntries!UBUS:ieee1905/info//interface[@i-1].num_vendor_properties*/
 static int get_IEEE1905ALInterface_VendorPropertiesNumberOfEntries(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "num_vendor_properties");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "num_vendor_properties");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.LinkNumberOfEntries!UBUS:ieee1905/info//interface[@i-1].num_links*/
 static int get_IEEE1905ALInterface_LinkNumberOfEntries(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "num_links");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "num_links");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.VendorProperties.{i}.OUI!UBUS:ieee1905/info//interface[@i-1].properties[@i-1].oui*/
 static int get_IEEE1905ALInterfaceVendorProperties_OUI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "oui");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "oui");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.VendorProperties.{i}.Information!UBUS:ieee1905/info//interface[@i-1].properties[@i-1].data*/
 static int get_IEEE1905ALInterfaceVendorProperties_Information(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "data");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "data");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.InterfaceId!UBUS:ieee1905/info//interface[@i-1].links[@i-1].macaddress*/
 static int get_IEEE1905ALInterfaceLink_InterfaceId(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "macaddress");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "macaddress");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.IEEE1905Id!UBUS:ieee1905/info//interface[@i-1].links[@i-1].ieee1905id*/
 static int get_IEEE1905ALInterfaceLink_IEEE1905Id(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "ieee1905id");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "ieee1905id");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.MediaType!UBUS:ieee1905/info//interface[@i-1].links[@i-1].media*/
 static int get_IEEE1905ALInterfaceLink_MediaType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *media = dmjson_get_value((json_object *)data, 1, "media");
-	char *band = dmjson_get_value((json_object *)data, 1, "band");
+	char *media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "media");
+	char *band = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "band");
 
 	*value = get_datamodel_media_type(media, band);
 	return 0;
@@ -698,7 +730,7 @@ static int get_IEEE1905ALInterfaceLink_MediaType(char *refparam, struct dmctx *c
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.GenericPhyOUI!UBUS:ieee1905/info//interface[@i-1].links[@i-1].genphy_oui*/
 static int get_IEEE1905ALInterfaceLink_GenericPhyOUI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_oui");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_oui");
 	return 0;
 }
 
@@ -706,14 +738,14 @@ static int get_IEEE1905ALInterfaceLink_GenericPhyOUI(char *refparam, struct dmct
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.GenericPhyVariant!UBUS:ieee1905/info//interface[@i-1].links[@i-1].genphy_variant*/
 static int get_IEEE1905ALInterfaceLink_GenericPhyVariant(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_variant");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_variant");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.GenericPhyURL!UBUS:ieee1905/info//interface[@i-1].links[@i-1].genphy_url*/
 static int get_IEEE1905ALInterfaceLink_GenericPhyURL(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_url");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_url");
 	return 0;
 }
 #endif
@@ -721,42 +753,42 @@ static int get_IEEE1905ALInterfaceLink_GenericPhyURL(char *refparam, struct dmct
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.IEEE802dot1Bridge!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.has_bridge*/
 static int get_IEEE1905ALInterfaceLinkMetric_IEEE802dot1Bridge(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "has_bridge");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "has_bridge");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.PacketErrors!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.tx_errors*/
 static int get_IEEE1905ALInterfaceLinkMetric_PacketErrors(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "tx_errors");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "tx_errors");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.PacketErrorsReceived!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.rx_errors*/
 static int get_IEEE1905ALInterfaceLinkMetric_PacketErrorsReceived(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "rx_errors");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rx_errors");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.TransmittedPackets!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.tx_packets*/
 static int get_IEEE1905ALInterfaceLinkMetric_TransmittedPackets(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "tx_packets");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "tx_packets");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.PacketsReceived!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.rx_packets*/
 static int get_IEEE1905ALInterfaceLinkMetric_PacketsReceived(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "rx_packets");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rx_packets");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.MACThroughputCapacity!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.max_macrate*/
 static int get_IEEE1905ALInterfaceLinkMetric_MACThroughputCapacity(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "max_macrate");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "max_macrate");
 	return 0;
 }
 
@@ -771,14 +803,14 @@ static int get_IEEE1905ALInterfaceLinkMetric_LinkAvailability(char *refparam, st
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.PHYRate!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.max_phyrate*/
 static int get_IEEE1905ALInterfaceLinkMetric_PHYRate(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "max_phyrate");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "max_phyrate");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.RSSI!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.rssi*/
 static int get_IEEE1905ALInterfaceLinkMetric_RSSI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 2, "metric", "rssi");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rssi");
 	return 0;
 }
 
@@ -1183,14 +1215,14 @@ static int get_IEEE1905ALNetworkTopologyChangeLog_NeighborId(char *refparam, str
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Id!UBUS:ieee1905/info//topology.device[@i-1].ieee1905id*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_IEEE1905Id(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "ieee1905id");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "ieee1905id");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Version!UBUS:ieee1905/info//topology.device[@i-1].version*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_Version(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "version");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "version");
 	return 0;
 }
 
@@ -1205,28 +1237,28 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905Device_RegistrarFreqBand(char *r
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.FriendlyName!UBUS:ieee1905/info//topology.device[@i-1].name*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_FriendlyName(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "name");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "name");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.ManufacturerName!UBUS:ieee1905/info//topology.device[@i-1].manufacturer*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_ManufacturerName(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "manufacturer");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "manufacturer");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.ManufacturerModel!UBUS:ieee1905/info//topology.device[@i-1].model*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_ManufacturerModel(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "model");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "model");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.ControlURL!UBUS:ieee1905/info//topology.device[@i-1].url*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_ControlURL(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "url");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "url");
 	return 0;
 }
 #if 0
@@ -1288,70 +1320,70 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905Device_IEEE1905NeighborNumberOfE
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.L2NeighborNumberOfEntries!UBUS:ieee1905/info//topology.device[@i-1].num_neighbor_l2*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_L2NeighborNumberOfEntries(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "num_neighbor_l2");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "num_neighbor_l2");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.BridgingTupleNumberOfEntries!UBUS:ieee1905/info//topology.device[@i-1].num_bridge_tuple*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_BridgingTupleNumberOfEntries(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "num_bridge_tuple");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "num_bridge_tuple");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv4Address.{i}.MACAddress!UBUS:ieee1905/info//topology.device[@i-1].ipv4_address[@i-1].macaddress*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv4Address_MACAddress(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = ((struct ieee1905_device_args *)data)->mac_addr;
+	*value = (char *)((struct dm_data *)data)->additional_data;
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv4Address.{i}.IPv4Address!UBUS:ieee1905/info//topology.device[@i-1].ipv4_address[@i-1].ip*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv4Address_IPv4Address(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_args *)data)->dev_obj, 1, "ip");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "ip");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv4Address.{i}.IPv4AddressType!UBUS:ieee1905/info//topology.device[@i-1].ipv4_address[@i-1].type*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv4Address_IPv4AddressType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_args *)data)->dev_obj, 1, "type");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "type");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv4Address.{i}.DHCPServer!UBUS:ieee1905/info//topology.device[@i-1].ipv4_address[@i-1].dhcpserver*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv4Address_DHCPServer(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_args *)data)->dev_obj, 1, "dhcpserver");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "dhcpserver");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv6Address.{i}.MACAddress!UBUS:ieee1905/info//topology.device[@i-1].ipv6_address[@i-1].macaddress*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv6Address_MACAddress(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = ((struct ieee1905_device_args *)data)->mac_addr;
+	*value = (char *)((struct dm_data *)data)->additional_data;
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv6Address.{i}.IPv6Address!UBUS:ieee1905/info//topology.device[@i-1].ipv6_address[@i-1].ip*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv6Address_IPv6Address(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_args *)data)->dev_obj, 1, "ip");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "ip");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv6Address.{i}.IPv6AddressType!UBUS:ieee1905/info//topology.device[@i-1].ipv6_address[@i-1].type*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv6Address_IPv6AddressType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_args *)data)->dev_obj, 1, "type");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "type");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IPv6Address.{i}.IPv6AddressOrigin!UBUS:ieee1905/info//topology.device[@i-1].ipv6_address[@i-1].dhcpserver*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIPv6Address_IPv6AddressOrigin(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_args *)data)->dev_obj, 1, "dhcpserver");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "dhcpserver");
 	return 0;
 }
 #if 0
@@ -1365,29 +1397,29 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceVendorProperties_MessageTy
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.VendorProperties.{i}.OUI!UBUS:ieee1905/info//topology.device[@i-1].vendor_properties[@i-1].oui*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceVendorProperties_OUI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "oui");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "oui");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.VendorProperties.{i}.Information!UBUS:ieee1905/info//topology.device[@i-1].vendor_properties[@i-1].data*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceVendorProperties_Information(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "data");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "data");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.InterfaceId!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].macaddress*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_InterfaceId(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "macaddress");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "macaddress");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.MediaType!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].media*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_MediaType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *media = dmjson_get_value((json_object *)data, 1, "media");
-	char *band = dmjson_get_value((json_object *)data, 1, "band");
+	char *media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "media");
+	char *band = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "band");
 
 	*value = get_datamodel_media_type(media, band);
 	return 0;
@@ -1396,7 +1428,7 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_MediaType(char *
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.PowerState!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].power*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_PowerState(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *power = dmjson_get_value((json_object *)data, 1, "power");
+	char *power = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "power");
 	*value = !strcasecmp(power, "on") ? "On" : "Off";
 	return 0;
 }
@@ -1405,21 +1437,21 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_PowerState(char 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.GenericPhyOUI!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].genphy_oui*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_GenericPhyOUI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_oui");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_oui");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.GenericPhyVariant!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].genphy_variant*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_GenericPhyVariant(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_variant");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_variant");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.GenericPhyURL!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].genphy_url*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_GenericPhyURL(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "genphy_url");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "genphy_url");
 	return 0;
 }
 #endif
@@ -1427,14 +1459,14 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_GenericPhyURL(ch
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.NetworkMembership!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].bssid*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_NetworkMembership(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value((json_object *)data, 1, "bssid");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "bssid");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.Role!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].role*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_Role(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *role = dmjson_get_value((json_object *)data, 1, "role");
+	char *role = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "role");
 
 	if (!DM_LSTRCMP(role, "ap"))
 		*value = "AP";
@@ -1455,7 +1487,7 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_Role(char *refpa
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.APChannelBand!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].bandwidth*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_APChannelBand(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *val = dmjson_get_value((json_object *)data, 1, "bandwidth");
+	char *val = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "bandwidth");
 	int bw = DM_STRTOL(val);
 
 	switch (bw) {
@@ -1484,7 +1516,7 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_APChannelBand(ch
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.FrequencyIndex1!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].freq_seg0_idx*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_FrequencyIndex1(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *val = dmjson_get_value((json_object *)data, 1, "freq_seg0_idx");
+	char *val = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "freq_seg0_idx");
 	char freq_str[3] = {0};
 	int freq = DM_STRTOL(val);
 
@@ -1498,7 +1530,7 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_FrequencyIndex1(
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.FrequencyIndex2!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].freq_seg1_idx*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_FrequencyIndex2(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *val = dmjson_get_value((json_object *)data, 1, "freq_seg1_idx");
+	char *val = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "freq_seg1_idx");
 	char freq_str[3] = {0};
 	int freq = DM_STRTOL(val);
 
@@ -1511,14 +1543,16 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_FrequencyIndex2(
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.NonIEEE1905Neighbor.{i}.LocalInterface!UBUS:ieee1905/info//topology.device[@i-1].non1905_neighbors[@i-1].interface_macaddress*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceNonIEEE1905Neighbor_LocalInterface(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	_bbfdm_get_references(ctx, "Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.*.Interface.", "InterfaceId", ((struct ieee1905_device_nonieee1905neighbor_args *)data)->mac_addr, value);
+	char *mac_addr = ((struct ieee1905_device_nonieee1905neighbor_args *)((struct dm_data *)data)->additional_data)->mac_addr;
+	_bbfdm_get_references(ctx, "Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.*.Interface.", "InterfaceId", mac_addr, value);
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.NonIEEE1905Neighbor.{i}.NeighborInterfaceId!UBUS:ieee1905/info//topology.device[@i-1].non1905_neighbors[@i-1].neighbors*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceNonIEEE1905Neighbor_NeighborInterfaceId(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = (data && ((struct ieee1905_device_nonieee1905neighbor_args *)data)->neighbor) ? ((struct ieee1905_device_nonieee1905neighbor_args *)data)->neighbor : "";
+	char *neighbor = ((struct ieee1905_device_nonieee1905neighbor_args *)((struct dm_data *)data)->additional_data)->neighbor;
+	*value = neighbor ? neighbor : "";
 	return 0;
 }
 
@@ -1545,7 +1579,7 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceL2Neighbor_BehindInterface
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.LocalInterface!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].macaddress*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905Neighbor_LocalInterface(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *linker = ((struct ieee1905_device_ieee1905neighbor_args *)data)->mac_addr;
+	char *linker = ((struct ieee1905_device_ieee1905neighbor_args *)((struct dm_data *)data)->additional_data)->mac_addr;
 	_bbfdm_get_references(ctx, "Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.*.Interface.", "InterfaceId", linker, value);
 	return 0;
 }
@@ -1553,84 +1587,84 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905Neighbor_LocalInte
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.NeighborDeviceId!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].neighbor_device_id*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905Neighbor_NeighborDeviceId(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = ((struct ieee1905_device_ieee1905neighbor_args *)data)->neighbor_device_id;
+	*value = ((struct ieee1905_device_ieee1905neighbor_args *)((struct dm_data *)data)->additional_data)->neighbor_device_id;
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.MetricNumberOfEntries!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].num_metrics*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905Neighbor_MetricNumberOfEntries(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = ((struct ieee1905_device_ieee1905neighbor_args *)data)->num_metrics;
+	*value = ((struct ieee1905_device_ieee1905neighbor_args *)((struct dm_data *)data)->additional_data)->num_metrics;
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.NeighborMACAddress!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].neighbor_macaddress*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_NeighborMACAddress(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = ((struct ieee1905_device_ieee1905neighbor_args *)data)->neighbor_macaddress;
+	*value = ((struct ieee1905_device_ieee1905neighbor_args *)((struct dm_data *)data)->additional_data)->neighbor_macaddress;
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.IEEE802dot1Bridge!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].has_bridge*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_IEEE802dot1Bridge(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "has_bridge");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "has_bridge");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.PacketErrors!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].tx_errors*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_PacketErrors(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "tx_errors");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "tx_errors");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.PacketErrorsReceived!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].rx_errors*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_PacketErrorsReceived(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "rx_errors");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rx_errors");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.TransmittedPackets!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].tx_packets*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_TransmittedPackets(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "tx_packets");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "tx_packets");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.PacketsReceived!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].rx_packets*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_PacketsReceived(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "rx_packets");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rx_packets");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.MACThroughputCapacity!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].max_macrate*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_MACThroughputCapacity(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "max_macrate");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "max_macrate");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.LinkAvailability!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].link_available*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_LinkAvailability(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "link_available");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "link_available");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.PHYRate!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].max_phyrate*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_PHYRate(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "max_phyrate");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "max_phyrate");
 	return 0;
 }
 
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.RSSI!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].rssi*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_RSSI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct ieee1905_device_ieee1905neighbor_args *)data)->dev_obj, 2, "metric", "rssi");
+	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rssi");
 	return 0;
 }
 
@@ -1642,7 +1676,7 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceBridgingTuple_InterfaceLis
 	char buf[4096] = {0};
 	int idx = 0;
 
-	dmjson_foreach_value_in_array((json_object *)data, json_obj, mac_addr, idx, 1, "tuple") {
+	dmjson_foreach_value_in_array(((struct dm_data *)data)->json_object, json_obj, mac_addr, idx, 1, "tuple") {
 		bbfdm_get_references(ctx, MATCH_ALL, "Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.*.Interface.", "InterfaceId", mac_addr, buf, sizeof(buf));
 	}
 
