@@ -321,12 +321,16 @@ void neigh_queue_flush(void *nq)
 		if (hlist_empty(&q->table[idx]))
 			continue;
 
-		hlist_for_each_entry_safe(e, tmp, &q->table[idx], hlist)
+		hlist_for_each_entry_safe(e, tmp, &q->table[idx], hlist) {
+			hlist_del(&e->hlist, &q->table[idx]);
+			q->pending_cnt--;
 			neigh_entry_delete(e);
+		}
 
 		q->table[idx].first = NULL;
 	}
 
+	warn_on(q->pending_cnt != 0);
 	q->pending_cnt = 0;
 }
 

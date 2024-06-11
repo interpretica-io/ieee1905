@@ -20,8 +20,19 @@
 #include "cmdu_ackq.h"
 
 #define err(...)	log_stderr(0, __VA_ARGS__)
+#define warn(...)	log_stderr(1, __VA_ARGS__)
 #define dbg(...)	log_stderr(3, __VA_ARGS__)
 #define loud(...)	log_stderr(5, __VA_ARGS__)
+
+#ifndef warn_on
+#define warn_on(condition)					\
+({								\
+	int __rc = !!(condition);				\
+	if (__rc)						\
+		warn("%s: WARN '%s'\n", __func__, #condition);	\
+	__rc;							\
+})
+#endif
 
 static int timeradd_msecs(struct timeval *a, unsigned long msecs,
 			  struct timeval *res)
@@ -102,10 +113,12 @@ static void cmdu_ackq_delete_msg(struct cmdu_ackq *st, struct cmdu_ackq_entry *m
 		return;
 
 	if (msg->cookie) {
-		if (st->delete_cb)
+		if (st->delete_cb) {
 			st->delete_cb(st, msg);
-		else
+		} else {
 			free(msg->cookie);
+			msg->cookie = NULL;
+		}
 	}
 
 	free(msg);
@@ -241,15 +254,23 @@ void cmdu_ackq_flush(void *cmdu_q)
 {
 	struct cmdu_ackq *q = (struct cmdu_ackq *)cmdu_q;
 	struct cmdu_ackq_entry *msg = NULL;
+	struct hlist_node *tmp;
 	int idx = 0;
 
 	for (idx = 0; idx < CMDU_BACKLOG_MAX; idx++) {
-		hlist_for_each_entry(msg, &q->table[idx], hlist)
+		if (hlist_empty(&q->table[idx]))
+			continue;
+
+		hlist_for_each_entry_safe(msg, tmp, &q->table[idx], hlist) {
+			hlist_del(&msg->hlist, &q->table[idx]);
+			q->pending_cnt--;
 			cmdu_ackq_delete_msg(q, msg);
+		}
 
 		q->table[idx].first = NULL;
 	}
 
+	warn_on(q->pending_cnt != 0);
 	q->pending_cnt = 0;
 }
 

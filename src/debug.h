@@ -41,6 +41,15 @@ void log_cmdu(uint8_t *buf, size_t len, const char *ifname, bool is_rx);
 #define dbg7(fmt, ...)        log_message(7, nocl fmt nocl, ## __VA_ARGS__)
 
 #define logcmdu(b,l,i,t)      log_cmdu(b,l,i,t)
+
+#define warn_on(condition)					\
+({								\
+	int __rc = !!(condition);				\
+	if (__rc)						\
+		warn("%s: WARN '%s'\n", __func__, #condition);	\
+	__rc;							\
+})
+
 #else
 
 #define err(...)	log_message(0, __VA_ARGS__)
@@ -54,6 +63,7 @@ void log_cmdu(uint8_t *buf, size_t len, const char *ifname, bool is_rx);
 #define dbg7(fmt, ...)  log_message(7, __VA_ARGS__)
 
 #define logcmdu(b,l,i,t)
+#define warn_on(condition)
 #endif /* DEBUG_COLOR */
 
 #endif /* DEBUG_H */
