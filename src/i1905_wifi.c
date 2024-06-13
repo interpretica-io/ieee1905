@@ -79,6 +79,45 @@ int is_wifi_interface(const char *ifname)
 	return 0;
 }
 
+int is_wifi_interface_mld(const char *ifname, int *num_links, void **links)
+{
+	struct wifi_mlo_link link[4] = {0};
+	int num = ARRAY_SIZE(link);
+	int ret;
+
+	*num_links = 0;
+	*links = NULL;
+
+	ret = wifi_get_mlo_links(ifname, BAND_ANY, link, &num);
+	if (ret)
+		return -1;
+
+	if (num > 0) {
+		struct ieee80211_info *winfo = calloc(num, sizeof(*winfo));
+
+		if (!winfo)
+			return -1;
+
+		for (int i = 0; i < num; i++) {
+			memcpy(winfo[i].bssid, link[i].macaddr, 6);
+
+			if (link[i].mode == WIFI_MODE_AP)
+				winfo[i].role = IEEE80211_ROLE_AP;
+			else if (link[i].mode == WIFI_MODE_STA)
+				winfo[i].role = IEEE80211_ROLE_STA;
+
+			winfo[i].ap_bandwidth = link[i].bandwidth;
+			winfo[i].ap_channel_seg0_idx = link[i].ccfs0;
+			winfo[i].ap_channel_seg1_idx = link[i].ccfs1;
+		}
+
+		*links = winfo;
+		*num_links = num;
+	}
+
+	return 0;
+}
+
 int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr,
 				       struct i1905_metric *metric)
 {
@@ -134,33 +173,42 @@ int platform_wifi_get_channel(const char *ifname, uint32_t *channel,
 			      uint32_t *bandwidth, uint32_t *channel_seg0_idx,
 			      uint32_t *channel_seg1_idx)
 {
-	enum wifi_bw bw = BW20;
+	struct wifi_channel ch = {0};
 	int ret;
-
 
 	*channel = 0;
 	*channel_seg0_idx = 0;
 	*channel_seg1_idx = 0;
-	ret = wifi_get_channel(ifname, channel, &bw);
+	ret = wifi_interface_get_channel(ifname, &ch);
 	if (!ret) {
-		*bandwidth = bw;
-		*channel_seg0_idx = *channel;
-		dbg("%s: channel = %u, bw = %u\n", ifname, *channel, *bandwidth);
+		*channel = ch.channel;
+		*bandwidth = ch.bandwidth;
+		*channel_seg0_idx = ch.ccfs0;
+		*channel_seg1_idx = ch.ccfs1;
+
+		dbg("%s: channel = %u, bandwidth = %u\n",
+		    ifname, *channel, *bandwidth);
 	}
+
 	return ret;
 }
 
 int platform_wifi_get_freqband(const char *ifname, uint32_t *band)
 {
+	struct wifi_channel ch = {0};
 	enum wifi_band b;
 	int ret;
 
 	*band = 0;
-	ret = wifi_get_oper_band(ifname, &b);
+	ret = wifi_interface_get_channel(ifname, &ch);
 	if (ret)
 		return -1;
 
-	info("Oper-band: 0x%x\n", b);
+	b = wifi_freq_to_band(ch.freq);
+	if (b == BAND_UNKNOWN)
+		return -1;
+
+	info("%s: Oper-band: 0x%x\n", ifname, b);
 	switch (b) {
 	case BAND_2:
 		*band = 2;
@@ -184,55 +232,50 @@ int platform_wifi_get_freqband(const char *ifname, uint32_t *band)
 
 int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 {
-	int ret;
+	struct wifi_channel ch = {0};
+	enum wifi_band b;
 	uint8_t s = 0;
-	uint32_t channel;
-	enum wifi_bw bw;
-	enum wifi_band band;
+	int ret;
 
-
-	ret = wifi_get_channel(ifname, &channel, &bw);
+	ret = wifi_interface_get_channel(ifname, &ch);
 	if (ret)
 		return -1;
 
-	ret = wifi_get_oper_band(ifname, &band);
-	if (ret)
+	b = wifi_freq_to_band(ch.freq);
+	if (b == BAND_UNKNOWN)
 		return -1;
 
-	info("Oper-band: %d\n", band);
 	ret = wifi_get_oper_stds(ifname, &s);
 	if (ret)
 		return -1;
 
-	info("Oper-Standards: 0x%02x\n", s);
+	info("%s: Oper-Standards: 0x%02x\n", ifname, s);
 
 #ifdef WIFI_EASYMESH
 	/* report the highest supported standard from current oper stds */
 	if (!!(s & WIFI_BE)) {
-		info("802.11be\n");
+		info("%s: 802.11be\n", ifname);
 		*std = I1905_802_11BE;
 	} else if (!!(s & WIFI_AX)) {
-		info("802.11ax\n");
+		info("%s: 802.11ax\n", ifname);
 		*std = I1905_802_11AX;
 	} else
 #endif
 	if (!!(s & WIFI_AC)) {
 		*std = I1905_802_11AC_5_GHZ;
-		info("802.11ac\n");
+		info("%s: 802.11ac\n", ifname);
 	} else if (!!(s & WIFI_N)) {
-		*std = band == BAND_2 ?
-				I1905_802_11N_2_4_GHZ :
-				I1905_802_11N_5_GHZ;
-		info("802.11n\n");
+		*std = b == BAND_2 ? I1905_802_11N_2_4_GHZ : I1905_802_11N_5_GHZ;
+		info("%s: 802.11n\n", ifname);
 	} else if (!!(s & WIFI_A)) {
 		*std = I1905_802_11A_5_GHZ;
-		info("802.11a\n");
+		info("%s: 802.11a\n", ifname);
 	} else if (!!(s & WIFI_G)) {
 		*std = I1905_802_11G_2_4_GHZ;
-		info("802.11g\n");
+		info("%s: 802.11g\n", ifname);
 	} else {
 		*std = I1905_802_11B_2_4_GHZ;
-		info("802.11b\n");
+		info("%s: 802.11b\n", ifname);
 	}
 
 	return 0;

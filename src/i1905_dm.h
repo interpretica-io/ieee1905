@@ -234,6 +234,7 @@ struct i1905_interface {
 	int band;			/**< freq-band in GHz */
 	enum i1905_mediatype media;	/**< media type of this interface */
 	uint8_t *mediainfo;		/**< ieee80211_info, ieee1901_info etc. depending on media type */
+	int num_mlo_links;		/**< greater than zero for Wi-Fi Multi-Link device */
 
 	struct i1905_genphy genphy;	/**< generic phy information when no defined mediatype is identified */
 

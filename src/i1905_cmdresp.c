@@ -326,12 +326,31 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 
 		blobmsg_add_string(bb, "media", media_type2str(iface->media));
 		blobmsg_add_u32(bb, "band", iface->band);
+		blobmsg_add_u32(bb, "num_mlo_links", iface->num_mlo_links);
 		if (IS_MEDIA_WIFI(iface->media)) {
-			struct ieee80211_info *winfo;
-			char bssidstr[18] = {0};
+			if (iface->num_mlo_links > 0) {
+				a = blobmsg_open_array(bb, "mlo_links");
+				for (int i = 0; i < iface->num_mlo_links; i++) {
+					struct ieee80211_info *winfo;
+					char bssidstr[18] = {0};
+					void *t;
 
-			winfo = (struct ieee80211_info *)iface->mediainfo;
-			if (winfo) {
+					winfo = (struct ieee80211_info *)iface->mediainfo + i;
+					hwaddr_ntoa(winfo->bssid, bssidstr);
+					t = blobmsg_open_table(bb, "");
+					blobmsg_add_string(bb, "bssid", bssidstr);
+					blobmsg_add_string(bb, "role", role_type2str(winfo->role));
+					blobmsg_add_u32(bb, "bandwidth", wifi_bw_enum2MHz(winfo->ap_bandwidth));
+					blobmsg_add_u32(bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
+					blobmsg_add_u32(bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
+					blobmsg_close_table(bb, t);
+				}
+				blobmsg_close_array(bb, a);
+			} else {
+				struct ieee80211_info *winfo;
+				char bssidstr[18] = {0};
+
+				winfo = (struct ieee80211_info *)iface->mediainfo;
 				hwaddr_ntoa(winfo->bssid, bssidstr);
 				blobmsg_add_string(bb, "bssid", bssidstr);
 				blobmsg_add_string(bb, "role", role_type2str(winfo->role));
