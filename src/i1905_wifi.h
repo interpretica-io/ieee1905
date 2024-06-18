@@ -23,7 +23,6 @@ enum I1905_WPS_STATUS {
 
 #ifdef HAS_WIFI
 int is_wifi_interface(const char *ifname);
-int is_wifi_interface_mld(const char *ifname, int *num_links, void **links);
 int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr, struct i1905_metric *metric);
 int platform_wifi_get_interface_metric(const char *ifname, struct i1905_metric *metric);
 int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std);
@@ -35,13 +34,11 @@ int platform_wifi_get_role(const char *ifname, uint32_t *role);
 int platform_wifi_get_assoclist(const char *ifname, uint8_t *sta_macaddrs, int *num);
 int platform_wifi_get_4addr_parent(const char *ifname, char *parent);
 
+int platform_wifi_get_mediainfo(const char *ifname, enum i1905_mediatype *media,
+				int *num_mediainfo, void **mediainfo);
+
 #else
 static inline int is_wifi_interface(const char *ifname)
-{
-	return -1;
-}
-
-static inline int is_wifi_interface_mld(const char *ifname, int *num_links, void **links)
 {
 	return -1;
 }
@@ -92,6 +89,12 @@ static inline int platform_wifi_get_assoclist(const char *ifname, uint8_t *sta_m
 }
 
 static inline int platform_wifi_get_4addr_parent(const char *ifname, char *parent)
+{
+	return -1;
+}
+
+static inline int platform_wifi_get_mediainfo(const char *ifname, enum i1905_mediatype *media,
+					      int *num_mediainfo, void **mediainfo)
 {
 	return -1;
 }

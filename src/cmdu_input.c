@@ -39,14 +39,13 @@
 #include "config.h"
 #include "cmdu.h"
 #include "cmdu_ackq.h"
+#include "1905_tlvs.h"
+#include "i1905_extension.h"
 #include "cmdufrag.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 
 
-#include "1905_tlvs.h"
-
-#include "i1905_extension.h"
 
 
 
@@ -623,15 +622,15 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 	/* Send WSC-M1 for each unconfigured 1905 WiFi radios */
 	list_for_each_entry(ifs, &self->iflist, list) {
-		if (!IS_MEDIA_WIFI(ifs->media)) {
+		if (ifs->mediatype != IF_MEDIA_WIFI) {
 			dbg("Skip sending WSC-M1 for non-wifi interface %s\n", ifs->ifname);
 			continue;
 		}
 
-		dbg("WiFi interface %s  media = %u\n", ifs->ifname, ifs->media);
-
-		if ((IS_MEDIA_WIFI_2GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) ||
-		    (IS_MEDIA_WIFI_5GHZ(ifs->media) && freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ)) {
+		if ((i1905_interface_supports_freqband(ifs, 2) &&
+		     freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) ||
+		    (i1905_interface_supports_freqband(ifs, 5) &&
+		     freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ)) {
 
 			if (!((struct i1905_interface_private *)ifs->priv)->configured) {
 				ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from);
@@ -723,7 +722,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 	}
 
 	list_for_each_entry(ifs, &self->iflist, list) {
-		if (IS_MEDIA_WIFI(ifs->media)) {
+		if (ifs->mediatype == IF_MEDIA_WIFI) {
 			//TODO: check band in supported-bands
 			ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from); //FIXME priv
 			if (ret) {
@@ -969,14 +968,14 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 		if (!ifs->pbc_supported)
 			continue;
 
-		if (IS_MEDIA_WIFI(ifs->media)) {
-			struct ieee80211_info *wifi =
-				(struct ieee80211_info *)ifs->mediainfo;
+		if (ifs->mediatype == IF_MEDIA_WIFI) {
+			struct i1905_wifi_mediainfo *wifi =
+				(struct i1905_wifi_mediainfo *)ifs->mediainfo;
 
-			if (wifi->role != IEEE80211_ROLE_AP)
+			if (wifi->info.role != IEEE80211_ROLE_AP)
 				continue;
 
-			if (wifi->role == IEEE80211_ROLE_AP && !ifs->is_registrar)
+			if (wifi->info.role == IEEE80211_ROLE_AP && !ifs->is_registrar)
 				continue;
 
 			if (has_wifi_info)

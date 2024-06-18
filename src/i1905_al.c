@@ -39,9 +39,9 @@
 #include "cmdu.h"
 #include "cmdu_ackq.h"
 #include "cmdufrag.h"
+#include "1905_tlvs.h"
 #include "i1905_dm.h"
 #include "i1905.h"
-#include "1905_tlvs.h"
 #include "i1905_wifi.h"
 
 
@@ -292,95 +292,31 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
 	if_getmediatype(iface->ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
-		struct ieee80211_info *wifi;
-		enum i1905_mediatype std = I1905_MEDIA_UNKNOWN;
-		uint32_t role = IEEE80211_ROLE_UNKNOWN;
-		uint32_t seg0_idx, seg1_idx;
-		uint32_t bandwidth;
-		uint32_t channel;
-		uint32_t band = 0;
-
-
 		if (iface->mediainfo) {
 			free(iface->mediainfo);
 			iface->mediainfo = NULL;
+			iface->num_mediainfo = 0;
 			iface->media = I1905_MEDIA_UNKNOWN;
 		}
 
-		ret = is_wifi_interface_mld(iface->ifname,
-					    &iface->num_mlo_links,
-					    (void **)&iface->mediainfo);
-
-		if (!ret && iface->num_mlo_links > 0) {
-#ifdef WIFI_EASYMESH
-			iface->media = I1905_802_11BE;
-#endif
-		} else {
-			iface->mediainfo = calloc(1, sizeof(struct ieee80211_info));
-			if (!iface->mediainfo) {
-				fprintf(stderr, "-ENOMEM\n");
-				return -1;
-			}
-
-			wifi = (struct ieee80211_info *)iface->mediainfo;
-
-			/* get operating band */
-			ret = platform_wifi_get_freqband(iface->ifname, &band);
-			if (!ret)
-				iface->band = band;
-
-			/* get channel and bandwidth */
-			ret = platform_wifi_get_channel(iface->ifname, &channel,
-							&bandwidth,
-							&seg0_idx,
-							&seg1_idx);
-			if (!ret) {
-				wifi->ap_channel_seg0_idx = seg0_idx;
-				wifi->ap_channel_seg1_idx = seg1_idx;
-				wifi->ap_bandwidth = bandwidth;
-
-				if (band == 0) {
-					if (channel > 0 && channel <= 14)
-						band = 2;
-					else if (channel >= 36 && channel < 200)
-						band = 5;
-				}
-			}
-
-			/* get standard */
-			ret = platform_wifi_get_standard(iface->ifname, &std);
-			if (!ret)
-				iface->media = std;
-
-			/* if cannot determine media, assume based on band */
-			if (iface->media == I1905_MEDIA_UNKNOWN) {
-				iface->media = band == 2 ?
-					I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
-			}
-
-			/* get bssid */
-			ret = platform_wifi_get_bssid(iface->ifname, wifi->bssid);
-			if (ret)
-				warn("error platform_wifi_get_bssid()\n");
-
-			/* get role */
-			ret = platform_wifi_get_role(iface->ifname, &role);
-			if (!ret)
-				wifi->role = role;
-		}
+		iface->mediatype = IF_MEDIA_WIFI;
+		ret = platform_wifi_get_mediainfo(iface->ifname,
+						  &iface->media,
+						  &iface->num_mediainfo,
+						  (void **)&iface->mediainfo);
 	} else {
-
 		if (iface->mediainfo) {
 			free(iface->mediainfo);
 			iface->mediainfo = NULL;
+			iface->num_mediainfo = 0;
 		}
 
+		iface->mediatype = IF_MEDIA_ETH;
 		iface->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET; //FIXME
 		iface->mediainfo = NULL;
 	}
 
 	i1905_dm_update_interface_linkmetrics(p, iface);
-
 
 	return 0;
 }

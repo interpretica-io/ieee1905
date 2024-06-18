@@ -41,15 +41,11 @@
 #include "cmdu.h"
 #include "cmdu_ackq.h"
 #include "cmdufrag.h"
+#include "1905_tlvs.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 #include "i1905_extension.h"
-
-
-#include "1905_tlvs.h"
-
 #include "i1905_wifi.h"
-
 
 static int signal_pending;
 
@@ -330,131 +326,77 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 	if_getmediatype(ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
-		struct ieee80211_info *wifi;
-		uint32_t role = IEEE80211_ROLE_UNKNOWN;
-		enum i1905_mediatype std = I1905_MEDIA_UNKNOWN;
 		enum I1905_WPS_STATUS wpsstatus = I1905_WPS_STATUS_IDLE;
-		uint32_t seg0_idx, seg1_idx;
-		uint32_t bandwidth;
-		uint32_t channel;
-		uint32_t band = 0;
+		enum i1905_mediatype i1905_media = I1905_MEDIA_UNKNOWN;
+		uint32_t role = IEEE80211_ROLE_UNKNOWN;
 		int ret;
 
 		info("%s: is WiFi\n", ifname);
-		ret = is_wifi_interface_mld(ifname, &n->num_mlo_links,
-					    (void **)&n->mediainfo);
+		n->mediatype = IF_MEDIA_WIFI;
+		ret = platform_wifi_get_mediainfo(ifname, &i1905_media,
+						  &n->num_mediainfo,
+						  (void **)&n->mediainfo);
 
-		if (!ret && n->num_mlo_links > 0) {
-#ifdef WIFI_EASYMESH
-			n->media = I1905_802_11BE;
-#endif
-		} else {
-			n->mediainfo = calloc(1, sizeof(struct ieee80211_info));
-			if (!n->mediainfo) {
-				err("-ENOMEM\n");
-				free(n);
-				return NULL;
-			}
-			n->media = I1905_MEDIA_UNKNOWN;
-
-			wifi = (struct ieee80211_info *)n->mediainfo;
-
-			/* get operating band */
-			ret = platform_wifi_get_freqband(ifname, &band);
-			if (!ret)
-				n->band = band;
-
-			/* get channel and bandwidth */
-			ret = platform_wifi_get_channel(ifname, &channel, &bandwidth,
-							&seg0_idx, &seg1_idx);
-			if (!ret) {
-				wifi->ap_channel_seg0_idx = seg0_idx;
-				wifi->ap_channel_seg1_idx = seg1_idx;
-				wifi->ap_bandwidth = bandwidth;
-
-				if (band == 0) {
-					if (channel > 0 && channel <= 14)
-						band = 2;
-					else if (channel >= 36 && channel < 200)
-						band = 5;
-
-					n->band = band;
-				}
-			}
-
-			/* get standard */
-			ret = platform_wifi_get_standard(ifname, &std);
-			if (!ret)
-				n->media = std;
-
-			/* if cannot determine media, assume based on band */
-			if (n->media == I1905_MEDIA_UNKNOWN) {
-				n->media = band == 2 ?
-					I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
-			}
-
-			/* get role */
-			ret = platform_wifi_get_role(ifname, &role);
-			if (!ret)
-				wifi->role = role;
-
-
-			/* get bssid */
-			ret = platform_wifi_get_bssid(ifname, wifi->bssid);
-			if (ret)
-				warn("error platform_wifi_get_bssid()\n");
-
-			if (wifi->role == IEEE80211_ROLE_AP ||
-			    (wifi->role == IEEE80211_ROLE_STA && !hwaddr_is_zero(wifi->bssid)))
-				n->authenticated = true;
-
-			trace("%s is %sauthenticated\n", ifname, n->authenticated ? "": "not-");
-
-			if (wifi->role == IEEE80211_ROLE_AP) {
-				if (i1905_is_registrar(priv)) {
-					n->is_registrar = true;
-				} else if (IS_MEDIA_WIFI_2GHZ(n->media) &&
-					   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ)) {
-					n->is_registrar = true;
-				} else if (IS_MEDIA_WIFI_5GHZ(n->media) &&
-					   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_5_GHZ)) {
-					n->is_registrar = true;
-				}
-			}
-
-			/* get associated STAs */
-			if (wifi->role == IEEE80211_ROLE_AP) {
-				uint8_t stas[768] = {0};
-				int num = 128;
-
-				dbg("%s: role = AP\n", ifname);
-				ret = platform_wifi_get_assoclist(ifname, stas, &num);
-				if (!ret) {
-					int i;
-
-					for (i = 0; i < num; i++) {
-						neigh_enqueue(&priv->neigh_q,
-							      &stas[i*6],
-							      NEIGH_STATE_UNKNOWN,
-							      ifname,
-							      NEIGH_TYPE_WIFI,
-							      NULL,
-							      NEIGH_AGEOUT_DEFAULT,
-							      NULL);
-					}
-				}
-			}
-
-			n->pbc_supported = true;
-			n->pbc_ongoing = false;
-			platform_wifi_get_wps_status(ifname, &wpsstatus);
-			if (wpsstatus == I1905_WPS_STATUS_PROCESSING)
-				n->pbc_ongoing = true;
+		if (ret) {
+			err("%s: %s - error getting wifi mediainfo.\n", __func__, ifname);
+			return NULL;
 		}
+
+		n->media = i1905_media;
+		role = i1905_interface_get_role(n);
+		if (role == IEEE80211_ROLE_AP || (role == IEEE80211_ROLE_STA &&
+		    !hwaddr_is_zero(i1905_interface_get_bssid(n)))) {
+				n->authenticated = true;
+		}
+
+		trace("%s is %sauthenticated\n", ifname, n->authenticated ? "": "not-");
+
+		if (role == IEEE80211_ROLE_AP) {
+			if (i1905_is_registrar(priv)) {
+				n->is_registrar = true;
+			} else if (IS_MEDIA_WIFI_2GHZ(n->media) &&
+				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ)) {
+				n->is_registrar = true;
+			} else if (IS_MEDIA_WIFI_5GHZ(n->media) &&
+				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_5_GHZ)) {
+				n->is_registrar = true;
+			}
+		}
+
+		/* get associated STAs */
+		if (role == IEEE80211_ROLE_AP) {
+			uint8_t stas[768] = {0};
+			int num = 128;
+
+			dbg("%s: role = AP\n", ifname);
+			ret = platform_wifi_get_assoclist(ifname, stas, &num);
+			if (!ret) {
+				int i;
+
+				for (i = 0; i < num; i++) {
+					neigh_enqueue(&priv->neigh_q,
+						      &stas[i*6],
+						      NEIGH_STATE_UNKNOWN,
+						      ifname,
+						      NEIGH_TYPE_WIFI,
+						      NULL,
+						      NEIGH_AGEOUT_DEFAULT,
+						      NULL);
+				}
+			}
+		}
+
+		n->pbc_supported = true;
+		n->pbc_ongoing = false;
+		platform_wifi_get_wps_status(ifname, &wpsstatus);
+		if (wpsstatus == I1905_WPS_STATUS_PROCESSING)
+			n->pbc_ongoing = true;
 	} else {
 		info("%s: is Ethernet\n", ifname);
+		n->mediatype = IF_MEDIA_ETH;
 		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
 		n->mediainfo = NULL;
+		n->num_mediainfo = 0;
 		n->authenticated = true;
 		n->pbc_supported = false;
 		n->pbc_ongoing = false;
@@ -497,6 +439,7 @@ static void i1905_free_interface(struct i1905_private *priv,
 	if (IS_MEDIA_WIFI(iface->media) && iface->mediainfo) {
 		free(iface->mediainfo);
 		iface->mediainfo = NULL;
+		iface->num_mediainfo = 0;
 	}
 
 	if (iface->num_ipaddrs && iface->ipaddrs)
@@ -529,6 +472,35 @@ struct i1905_interface *i1905_ifname_to_interface(struct i1905_private *priv,
 	}
 
 	return NULL;
+}
+
+bool i1905_interface_supports_freqband(struct i1905_interface *iface, uint8_t band)
+{
+	for (int i = 0; i < iface->num_mediainfo; i++) {
+		struct i1905_wifi_mediainfo *w =
+			(struct i1905_wifi_mediainfo *)iface->mediainfo + i;
+
+		if (w->band == band)
+			return true;
+	}
+
+	return false;
+}
+
+uint32_t i1905_interface_get_role(struct i1905_interface *iface)
+{
+	struct i1905_wifi_mediainfo *w =
+				(struct i1905_wifi_mediainfo *)iface->mediainfo;
+
+	return w->info.role;
+}
+
+uint8_t *i1905_interface_get_bssid(struct i1905_interface *iface)
+{
+	struct i1905_wifi_mediainfo *w =
+				(struct i1905_wifi_mediainfo *)iface->mediainfo;
+
+	return w->info.bssid;
 }
 
 int i1905_get_fragment_scheme(struct i1905_private *priv, uint8_t *dst)
@@ -1281,15 +1253,16 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	//wifi_get_supp_security(n->ifname, &auth, &enc);
 	//wifi_get_wps_device_info(n->ifname, struct wps_device *info);
 
-	if (n->band == 2)
+	if (i1905_interface_supports_freqband(n, 2))
 		band = WPS_RF_24GHZ;
-	else if (n->band == 5)
+	else if (i1905_interface_supports_freqband(n, 5))
 		band = WPS_RF_50GHZ;
-	else if (n->band == 60)
+	else if (i1905_interface_supports_freqband(n, 60))
 		band = WPS_RF_60GHZ;
+#if 0	//FIXME
 	else
 		band = n->band;
-
+#endif
 
 	ret = i1905_get_apsettings_for_band(priv, band, &wsc->cred);
 	if (ret) {

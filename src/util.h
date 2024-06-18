@@ -98,4 +98,11 @@ do {									\
 
 char *strstr_exact(char *haystack, const char *needle);
 
+#define blobmsg_add_macaddr(b, f, v)	\
+do {					\
+	char _vstr[18] = {0};		\
+	hwaddr_ntoa(v, _vstr);		\
+	blobmsg_add_string(b, f, _vstr);\
+} while (0)
+
 #endif /* UTIL_H */

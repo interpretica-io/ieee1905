@@ -39,11 +39,11 @@
 #include "cmdu.h"
 #include "cmdu_ackq.h"
 #include "cmdufrag.h"
-#include "config.h"
+#include "1905_tlvs.h"
 #include "i1905_dm.h"
+#include "config.h"
 #include "i1905.h"
 
-#include "1905_tlvs.h"
 
 #define I1905_IFLINK_AGEOUT                     65000	/* msecs */
 #define I1905_NEIGHBOR_AGEOUT                   70000	/* msecs */

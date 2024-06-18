@@ -35,12 +35,12 @@
 #include "cmdu.h"
 #include "cmdu_ackq.h"
 #include "cmdufrag.h"
+#include "1905_tlvs.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 #include "neigh.h"
 #include "i1905_extension.h"
 
-#include "1905_tlvs.h"
 #include "i1905_wifi.h"
 
 

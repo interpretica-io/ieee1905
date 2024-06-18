@@ -419,4 +419,11 @@ int i1905_do_apconfig(struct i1905_private *priv, void *args, void *out);
 int i1905_interface_add(struct i1905_private *priv, void *args, void *out);
 int i1905_interface_del(struct i1905_private *priv, void *args, void *out);
 
+
+bool i1905_interface_supports_freqband(struct i1905_interface *iface, uint8_t band);
+bool i1905_interface_supports_role(struct i1905_interface *iface, uint8_t role);
+uint32_t i1905_interface_get_role(struct i1905_interface *iface);
+uint8_t *i1905_interface_get_bssid(struct i1905_interface *iface);
+
+
 #endif /* I1905_H */

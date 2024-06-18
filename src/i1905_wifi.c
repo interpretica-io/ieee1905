@@ -38,6 +38,7 @@
 
 #include "1905_tlvs.h"
 
+
 uint8_t wifi_rssi_to_rcpi(int rssi)
 {
 	if (!rssi)
@@ -50,6 +51,24 @@ uint8_t wifi_rssi_to_rcpi(int rssi)
 		return 220;
 
 	return (rssi + 110) * 2;
+}
+
+uint8_t wifi_band_to_mhz(enum wifi_band band)
+{
+	switch (band) {
+	case BAND_2:
+		return 2;
+	case BAND_5:
+		return 5;
+	case BAND_6:
+		return 6;
+	case BAND_60:
+		return 60;
+	default:
+		break;
+	}
+
+	return 0;
 }
 
 int is_wifi_interface(const char *ifname)
@@ -79,41 +98,108 @@ int is_wifi_interface(const char *ifname)
 	return 0;
 }
 
-int is_wifi_interface_mld(const char *ifname, int *num_links, void **links)
+int platform_wifi_get_mediainfo(const char *ifname, enum i1905_mediatype *media,
+				int *num_mediainfo, void **mediainfo)
 {
+	enum i1905_mediatype std = I1905_MEDIA_UNKNOWN;
+	uint32_t role = IEEE80211_ROLE_UNKNOWN;
+	struct i1905_wifi_mediainfo *winfo;
 	struct wifi_mlo_link link[4] = {0};
 	int num = ARRAY_SIZE(link);
+	uint32_t bandwidth;
+	uint32_t band = 0;
+	uint32_t seg0_idx;
+	uint32_t seg1_idx;
+	uint32_t channel;
 	int ret;
 
-	*num_links = 0;
-	*links = NULL;
+	*num_mediainfo = 0;
+	*mediainfo = NULL;
 
 	ret = wifi_get_mlo_links(ifname, BAND_ANY, link, &num);
 	if (ret)
-		return -1;
+		num = 0;
 
 	if (num > 0) {
-		struct ieee80211_info *winfo = calloc(num, sizeof(*winfo));
-
+		winfo = calloc(num, sizeof(*winfo));
 		if (!winfo)
 			return -1;
 
 		for (int i = 0; i < num; i++) {
-			memcpy(winfo[i].bssid, link[i].macaddr, 6);
+#ifdef WIFI_EASYMESH
+			winfo[i].media = I1905_802_11BE;
+#endif
+			memcpy(winfo[i].info.bssid, link[i].macaddr, 6);
 
 			if (link[i].mode == WIFI_MODE_AP)
-				winfo[i].role = IEEE80211_ROLE_AP;
+				winfo[i].info.role = IEEE80211_ROLE_AP;
 			else if (link[i].mode == WIFI_MODE_STA)
-				winfo[i].role = IEEE80211_ROLE_STA;
+				winfo[i].info.role = IEEE80211_ROLE_STA;
 
-			winfo[i].ap_bandwidth = link[i].bandwidth;
-			winfo[i].ap_channel_seg0_idx = link[i].ccfs0;
-			winfo[i].ap_channel_seg1_idx = link[i].ccfs1;
+			winfo[i].info.ap_bandwidth = link[i].bandwidth;
+			winfo[i].info.ap_channel_seg0_idx = link[i].ccfs0;
+			winfo[i].info.ap_channel_seg1_idx = link[i].ccfs1;
+			winfo[i].band = wifi_band_to_mhz(link[i].band);
 		}
 
-		*links = winfo;
-		*num_links = num;
+		*media = winfo[0].media;
+		*num_mediainfo = num;
+		*mediainfo = winfo;
+		return 0;
 	}
+
+	/* pre-ML legacy case */
+	winfo = calloc(1, sizeof(*winfo));
+	if (!winfo)
+		return -1;
+
+	winfo->media = I1905_MEDIA_UNKNOWN;
+
+	/* get operating band */
+	ret = platform_wifi_get_freqband(ifname, &band);
+	if (!ret)
+		winfo->band = band;
+
+	/* get channel and bandwidth */
+	ret = platform_wifi_get_channel(ifname, &channel,
+					&bandwidth,
+					&seg0_idx,
+					&seg1_idx);
+	if (!ret) {
+		winfo->info.ap_channel_seg0_idx = seg0_idx;
+		winfo->info.ap_channel_seg1_idx = seg1_idx;
+		winfo->info.ap_bandwidth = bandwidth;
+
+		if (band == 0) {
+			if (channel > 0 && channel <= 14)
+				band = 2;
+			else if (channel >= 36 && channel < 200)
+				band = 5;
+		}
+	}
+
+	/* get standard */
+	ret = platform_wifi_get_standard(ifname, &std);
+	if (!ret)
+		winfo->media = std;
+
+	/* if cannot determine media, assume based on band */
+	if (winfo->media == I1905_MEDIA_UNKNOWN)
+		winfo->media = band == 2 ? I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
+
+	/* get bssid */
+	ret = platform_wifi_get_bssid(ifname, winfo->info.bssid);
+	if (ret)
+		warn("error platform_wifi_get_bssid()\n");
+
+	/* get role */
+	ret = platform_wifi_get_role(ifname, &role);
+	if (!ret)
+		winfo->info.role = role;
+
+	*media = winfo->media;
+	*num_mediainfo = 1;
+	*mediainfo = winfo;
 
 	return 0;
 }

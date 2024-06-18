@@ -21,6 +21,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
+#include "1905_tlvs.h"
 
 enum i1905_version {
 	I1905_VERSION_DOT_1,
@@ -144,6 +145,18 @@ enum i1905_mediatype {
 	 (m) == I1905_802_11G_2_4_GHZ ||	\
 	 (m) == I1905_802_11N_2_4_GHZ)
 
+
+struct i1905_wifi_mediainfo {
+	uint8_t band;			/* in GHz - 2, 5, 6 etc. */
+	enum i1905_mediatype media;
+	struct ieee80211_info info;
+};
+
+struct i1905_plc_mediainfo {
+	enum i1905_mediatype media;
+	struct ieee1901_info info;
+};
+
 struct i1905_fwdrule {
 	struct list_head iflist;	/* list of ifnames/macaddres FIXME */
 	uint32_t mask;			/* bitmap of I1905_FWDRULE_* */
@@ -231,10 +244,11 @@ struct i1905_interface {
 
 	void *device;			/**< points to struct 1905_device it belongs to */
 
-	int band;			/**< freq-band in GHz */
-	enum i1905_mediatype media;	/**< media type of this interface */
-	uint8_t *mediainfo;		/**< ieee80211_info, ieee1901_info etc. depending on media type */
-	int num_mlo_links;		/**< greater than zero for Wi-Fi Multi-Link device */
+	enum if_mediatype mediatype;
+
+	enum i1905_mediatype media;
+	uint8_t *mediainfo;		/**< i1905_wifi_mediainfo, i1905_plc_info etc. depending on media type */
+	int num_mediainfo;		/**< can be greater than zero for Wi-Fi Multi-Link device */
 
 	struct i1905_genphy genphy;	/**< generic phy information when no defined mediatype is identified */
 

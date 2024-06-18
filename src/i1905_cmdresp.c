@@ -34,12 +34,12 @@
 #include "cmdu.h"
 #include "cmdu_ackq.h"
 #include "cmdufrag.h"
+#include "1905_tlvs.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 #include "neigh.h"
 #include "i1905_extension.h"
 
-#include "1905_tlvs.h"
 #include "i1905_wifi.h"
 
 
@@ -324,40 +324,32 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		blobmsg_add_string(bb, "status", !!(iface->ifstatus & IFF_UP) ?
 				   "up" : "down");
 
-		blobmsg_add_string(bb, "media", media_type2str(iface->media));
-		blobmsg_add_u32(bb, "band", iface->band);
-		blobmsg_add_u32(bb, "num_mlo_links", iface->num_mlo_links);
-		if (IS_MEDIA_WIFI(iface->media)) {
-			if (iface->num_mlo_links > 0) {
-				a = blobmsg_open_array(bb, "mlo_links");
-				for (int i = 0; i < iface->num_mlo_links; i++) {
-					struct ieee80211_info *winfo;
-					char bssidstr[18] = {0};
+		blobmsg_add_u32(bb, "num_mediainfo", iface->num_mediainfo);
+		if (iface->mediatype == IF_MEDIA_WIFI) {
+			struct i1905_wifi_mediainfo *w;
+
+			if (iface->num_mediainfo> 0) {
+				a = blobmsg_open_array(bb, "mediainfo");
+				for (int i = 0; i < iface->num_mediainfo; i++) {
 					void *t;
 
-					winfo = (struct ieee80211_info *)iface->mediainfo + i;
-					hwaddr_ntoa(winfo->bssid, bssidstr);
+					w = (struct i1905_wifi_mediainfo *)iface->mediainfo + i;
+
 					t = blobmsg_open_table(bb, "");
-					blobmsg_add_string(bb, "bssid", bssidstr);
-					blobmsg_add_string(bb, "role", role_type2str(winfo->role));
-					blobmsg_add_u32(bb, "bandwidth", wifi_bw_enum2MHz(winfo->ap_bandwidth));
-					blobmsg_add_u32(bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
-					blobmsg_add_u32(bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
+					blobmsg_add_string(bb, "media", media_type2str(w->media));
+					blobmsg_add_u32(bb, "band", w->band);
+					blobmsg_add_macaddr(bb, "bssid", w->info.bssid);
+					blobmsg_add_string(bb, "role", role_type2str(w->info.role));
+					blobmsg_add_u32(bb, "bandwidth", wifi_bw_enum2MHz(w->info.ap_bandwidth));
+					blobmsg_add_u32(bb, "freq_seg0_idx", w->info.ap_channel_seg0_idx);
+					blobmsg_add_u32(bb, "freq_seg1_idx", w->info.ap_channel_seg1_idx);
 					blobmsg_close_table(bb, t);
 				}
 				blobmsg_close_array(bb, a);
-			} else {
-				struct ieee80211_info *winfo;
-				char bssidstr[18] = {0};
-
-				winfo = (struct ieee80211_info *)iface->mediainfo;
-				hwaddr_ntoa(winfo->bssid, bssidstr);
-				blobmsg_add_string(bb, "bssid", bssidstr);
-				blobmsg_add_string(bb, "role", role_type2str(winfo->role));
-				blobmsg_add_u32(bb, "bandwidth", wifi_bw_enum2MHz(winfo->ap_bandwidth));
-				blobmsg_add_u32(bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
-				blobmsg_add_u32(bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
 			}
+		} else {
+			blobmsg_add_string(bb, "media", media_type2str(iface->media));
+			blobmsg_add_u32(bb, "band", 0);
 		}
 
 		sprintf(ouistring, "%02x%02x%02x", iface->genphy.oui[0],

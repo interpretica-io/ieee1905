@@ -33,7 +33,6 @@
 #include <libubox/ustream.h>
 #include <libubox/utils.h>
 
-
 #include "debug.h"
 #include "util.h"
 #include "timer.h"
@@ -41,13 +40,11 @@
 #include "cmdu.h"
 #include "cmdu_ackq.h"
 #include "cmdufrag.h"
+#include "1905_tlvs.h"
+#include "i1905_extension.h"
 #include "i1905_dm.h"
 #include "i1905.h"
 
-
-#include "1905_tlvs.h"
-
-#include "i1905_extension.h"
 
 
 int i1905_send_bridge_discovery(struct i1905_interface *iface)
@@ -325,12 +322,23 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 
 		snprintf(local_ifnames + strlen(local_ifnames), lsz - strlen(local_ifnames), ",%s", ifs->ifname);
 		memcpy(liface->macaddr, ifs->macaddr, 6);
+		dbg("%s: %s - media = 0x%04x, macaddr = " MACFMT "\n", __func__,
+		    ifs->ifname, ifs->media, MAC2STR(ifs->macaddr));
+
 		BUF_PUT_BE16(liface->mediatype, ifs->media);
-		if (IS_MEDIA_WIFI(ifs->media)) {
+		if (ifs->mediatype == IF_MEDIA_WIFI) {
 			liface->sizeof_mediainfo = sizeof(struct ieee80211_info);
 #ifdef WIFI_EASYMESH
-			if (ifs->media == I1905_802_11AX || ifs->media == I1905_802_11BE)
+			if (ifs->num_mediainfo > 0 && ifs->mediainfo) {
+				/* for 11ax and 11be, ieee80211_info is not included */
+				if (((struct i1905_wifi_mediainfo *)ifs->mediainfo)->media == I1905_802_11AX ||
+				    ((struct i1905_wifi_mediainfo *)ifs->mediainfo)->media == I1905_802_11BE) {
+					liface->sizeof_mediainfo = 0;
+				}
+			} else {
+				warn_on(ifs->mediainfo == NULL);
 				liface->sizeof_mediainfo = 0;
+			}
 #endif
 		} else
 			liface->sizeof_mediainfo = 0;
@@ -346,6 +354,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		i++;
 	}
 	devinfo->num_interface = i;
+	dbg("%s: num-interface = %d\n", __func__, i);
 
 	/* include all local interfaces as per al-iface config */
 	i = 0;
