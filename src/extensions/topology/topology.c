@@ -24,6 +24,7 @@
 #include <libubus.h>
 
 #include <easy/easy.h>
+#include <wifiutils.h>
 
 #include "util.h"
 #include "timer.h"
@@ -71,7 +72,7 @@ struct non1905_device {
 struct node_interface {
 	uint8_t macaddr[6];
 	uint16_t mediatype;
-	uint8_t mediainfo[32];
+	uint8_t mediainfo[64];
 	struct list_head list;
 };
 
@@ -1623,7 +1624,8 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 				hwaddr_ntoa(winfo->bssid, ifs_bssidstr);
 				blobmsg_add_string(&bb, "bssid", ifs_bssidstr);
 				blobmsg_add_string(&bb, "role", role_type2str(winfo->role));
-				blobmsg_add_u32(&bb, "bandwidth", winfo->ap_bandwidth);
+				blobmsg_add_u32(&bb, "bandwidth", winfo->ap_bandwidth < 20 ?
+						wifi_bw_enum2MHz(winfo->ap_bandwidth) : winfo->ap_bandwidth);
 				blobmsg_add_u32(&bb, "freq_seg0_idx", winfo->ap_channel_seg0_idx);
 				blobmsg_add_u32(&bb, "freq_seg1_idx", winfo->ap_channel_seg1_idx);
 			}
