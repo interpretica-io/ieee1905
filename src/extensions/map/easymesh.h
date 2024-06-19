@@ -1710,6 +1710,36 @@ struct tlv_bsta_mld_config {
 		uint8_t rsvd[19];
 	} __attribute__ ((packed)) bsta[];
 } __attribute__ ((packed));
+
+
+/** TLV: Affiliated AP Metrics */
+struct tlv_affiliated_ap_metrics {
+	uint8_t bssid[6];
+	uint32_t tx_packets;
+	uint32_t rx_packets;
+	uint32_t tx_err_packets;
+	uint32_t tx_bytes_ucast;
+	uint32_t rx_bytes_ucast;
+	uint32_t tx_bytes_mcast;
+	uint32_t rx_bytes_mcast;
+	uint32_t tx_bytes_bcast;
+	uint32_t rx_bytes_bcast;
+	uint8_t rsvd[];
+} __attribute__ ((packed));
+
+
+/** TLV: Affiliated STA Metrics */
+struct tlv_affiliated_sta_metrics {
+	uint8_t macaddr[6];
+	uint32_t tx_bytes;
+	uint32_t rx_bytes;
+	uint32_t tx_packets;
+	uint32_t rx_packets;
+	uint32_t tx_err_packets;
+	uint8_t rsvd[];
+} __attribute__ ((packed));
+
+
 #endif /* >= 6 */
 #endif /* >= 4 */
 #endif /* >= 3 */
