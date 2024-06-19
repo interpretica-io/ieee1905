@@ -98,10 +98,12 @@ struct i1905_ifneighbor {
 	} __attribute__ ((packed)) link[];
 } __attribute__ ((packed));
 
+#define MAX_NUM_MEDIAINFO	4
+
 struct i1905_local_interface {
 	uint8_t if_macaddr[6];
 	uint16_t mediatype;	/* One of the MEDIA_TYPE_* values */
-	uint8_t mediainfo[32];	/* ieee80211_info, ieee1901_info etc. */
+	uint8_t mediainfo[64];	/* array of ieee80211_info, ieee1901_info etc. */
 };
 
 int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz);

@@ -646,10 +646,25 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 		memcpy(ent->if_macaddr, lif->macaddr, 6);
 		ent->mediatype = lif->media;
 		if (lif->mediainfo) {
-			if (IS_MEDIA_WIFI(ent->mediatype))
-				memcpy(ent->mediainfo, lif->mediainfo, sizeof(struct ieee80211_info));
-			else if (IS_MEDIA_1901(ent->mediatype))
-				memcpy(ent->mediainfo, lif->mediainfo, sizeof(struct ieee1901_info));
+			int k;
+
+			if (IS_MEDIA_WIFI(ent->mediatype)) {
+				for (k = 0; k < MAX_NUM_MEDIAINFO && k < lif->num_mediainfo; k++) {
+					struct i1905_wifi_mediainfo *wi =
+						(struct i1905_wifi_mediainfo *)lif->mediainfo + k;
+
+					memcpy(&ent->mediainfo[k * sizeof(struct ieee80211_info)],
+					       &wi->info, sizeof(struct ieee80211_info));
+				}
+			} else if (IS_MEDIA_1901(ent->mediatype)) {
+				for (k = 0; k < MAX_NUM_MEDIAINFO && k < lif->num_mediainfo; k++) {
+					struct i1905_plc_mediainfo *pi =
+						(struct i1905_plc_mediainfo *)lif->mediainfo + k;
+
+					memcpy(&ent->mediainfo[k * sizeof(struct ieee1901_info)],
+					       &pi->info, sizeof(struct ieee1901_info));
+				}
+			}
 		}
 
 		i++;
@@ -662,10 +677,11 @@ int ieee1905_get_local_interfaces(void *ieee1905, void *buf, size_t *sz)
 		ent = (struct i1905_local_interface *)buf + i;
 		memcpy(ent->if_macaddr, ifl->macaddr, 6);
 		ent->mediatype = ifl->mediatype;
-		if (IS_MEDIA_WIFI(ent->mediatype))
+		if (IS_MEDIA_WIFI(ent->mediatype)) {
 			memcpy(ent->mediainfo, ifl->mediainfo, sizeof(struct ieee80211_info));
-		else if (IS_MEDIA_1901(ent->mediatype))
+		} else if (IS_MEDIA_1901(ent->mediatype)) {
 			memcpy(ent->mediainfo, ifl->mediainfo, sizeof(struct ieee1901_info));
+		}
 
 		i++;
 	}
