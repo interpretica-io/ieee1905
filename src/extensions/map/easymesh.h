@@ -1739,6 +1739,22 @@ struct tlv_affiliated_sta_metrics {
 	uint8_t rsvd[];
 } __attribute__ ((packed));
 
+/** TLV: Associated STA MLD Configuration Report TLV */
+struct tlv_associated_sta_mld_config {
+	uint8_t sta_mld_macaddr[6];
+	uint8_t ap_mld_macaddr[6];
+	uint8_t flag;
+#define STA_MLD_CONFIG_STR                       BIT(7)
+#define STA_MLD_CONFIG_NSTR                      BIT(6)
+#define STA_MLD_CONFIG_EMLSR                     BIT(5)
+#define STA_MLD_CONFIG_EMLMR                     BIT(4)
+	uint8_t rsvd1[18];
+	uint8_t num_affiliated_sta;
+	uint8_t affiliated_ap_bssid[6];
+	uint8_t affiliated_sta_macaddr[6];
+	uint8_t rsvd2[];
+
+} __attribute__ ((packed));
 
 #endif /* >= 6 */
 #endif /* >= 4 */
