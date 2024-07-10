@@ -1680,6 +1680,7 @@ struct tlv_ap_mld_config {
 		uint8_t num_ap;
 		struct _ap_mld_config_affiliated_ap {
 			uint8_t flag;
+#define AP_MLD_CONF_AFF_AP_ADDR_VALID   BIT(7)
 			uint8_t ruid[6];
 			uint8_t macaddr[6];
 			uint8_t linkid;
