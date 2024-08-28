@@ -5,4 +5,7 @@ echo "compile warns stage"
 pwd
 
 cd src/
-CFLAGS="-DHAS_UBUS -DEXTENSION_ALLOWED" make
+for v in {2..6}; do {
+	CFLAGS="-DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=$v" make;
+	CFLAGS="-DHAS_UBUS -DEXTENSION_ALLOWED -DEASYMESH_VERSION=$v" make clean;
+}; done
