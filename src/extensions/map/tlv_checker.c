@@ -1106,7 +1106,7 @@ int FUNC(MAP_TLV_CHANNEL_SCAN_RES)(const uint8_t *data, size_t datalen)
 	consumed_length = sizeof(struct tlv_channel_scan_result);
 	status = data[8];
 
-	if (status == 0) {
+	if (status == CH_SCAN_STATUS_SUCCESS) {
 		while (consumed_length < datalen) {
 			uint16_t num_neighbor;
 

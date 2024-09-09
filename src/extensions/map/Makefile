@@ -18,6 +18,7 @@ OBJS += aes-siv.o \
 endif
 
 UTIL-OBJS = maputil.o \
+	    tlv_checker.o \
 	    cmduchecker.o \
 	    policy.o
 
