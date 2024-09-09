@@ -88,7 +88,9 @@ ieee1905d: $(OBJS)
 
 
 $(TR181_PLUGIN):
+ifneq (,$(findstring BUILD_TR181_PLUGIN,$(CFLAGS)))
 	$(MAKE) -C ../tr181
+endif
 
 extmods:
 ifneq (,$(findstring EXTENSION_ALLOWED,$(CFLAGS)))
