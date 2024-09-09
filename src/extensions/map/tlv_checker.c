@@ -11,8 +11,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <json-c/json.h>
 #include <easy/easy.h>
 
+#include "1905_tlvs.h"
 #include "easymesh.h"
 #include "tlv_checker.h"
 
@@ -27,6 +29,53 @@ struct tlv_validator {
 	}
 
 #define FUNC(t) validate_##t
+
+
+int FUNC(TLV_TYPE_WSC)(const uint8_t *data, size_t datalen)
+{
+#define WSC_ATTR_MSG_TYPE       0x1022
+#define WSC_MSG_TYPE_M1         0x04
+#define WSC_MSG_TYPE_M2         0x05
+
+	const uint8_t *pos;
+	const uint8_t *mx_end;
+	int ret = -1;
+
+	if (!data || !datalen)
+		return -1;
+
+	pos = data;
+	mx_end = data + datalen;
+
+	while ((pos - data) < datalen - 4) {
+		uint16_t attr_type;
+		uint16_t attr_len;
+
+		attr_type = buf_get_be16(pos);
+		pos += 2;
+		attr_len = buf_get_be16(pos);
+		pos += 2;
+
+		if (pos + attr_len > mx_end) {
+			ret = -1;
+			break;
+		}
+
+		if (attr_type == WSC_ATTR_MSG_TYPE) {
+			if (attr_len != 1) {
+				ret = -1;
+				break;
+			}
+
+			if (*pos == WSC_MSG_TYPE_M1 || *pos == WSC_MSG_TYPE_M2)
+				ret = 0;
+		}
+
+		pos += attr_len;
+	}
+
+	return ret;
+}
 
 int FUNC(MAP_TLV_SUPPORTED_SERVICE)(const uint8_t *data, size_t datalen)
 {
@@ -621,7 +670,6 @@ int FUNC(MAP_TLV_AP_METRIC_QUERY)(const uint8_t *data, size_t datalen)
 	size_t remaining_len;
 	const uint8_t *ptr;
 	uint8_t num_bss;
-	uint8_t i;
 
 	ptr = data;
 	remaining_len = datalen;
@@ -1050,7 +1098,7 @@ int FUNC(MAP_TLV_CHANNEL_SCAN_RES)(const uint8_t *data, size_t datalen)
 {
 	size_t consumed_length;
 	uint8_t status;
-	int i, j;
+	int i;
 
 	if (datalen < sizeof(struct tlv_channel_scan_result))
 		return -1;
@@ -1666,13 +1714,47 @@ int FUNC(MAP_TLV_PROFILE2_ERR_CODE)(const uint8_t *data, size_t datalen)
 
 int FUNC(MAP_TLV_BSS_CONFIGURATION_REQUEST)(const uint8_t *data, size_t datalen)
 {
-	return datalen < sizeof(struct tlv_bss_configuration) ? -1 : 0;
+	json_object *jsobj;
+	json_tokener *tok;
+	int res = 0;
+
+	if (datalen < sizeof(struct tlv_bss_configuration))
+		return -1;
+
+	/* contains one or more JSON encoded DPP config objects */
+	tok = json_tokener_new();
+	if (!tok)
+		return -1;
+
+	jsobj = json_tokener_parse_ex(tok, (const char *)data, datalen);
+	if (!jsobj || !json_object_is_type(jsobj, json_type_object))
+		res = -1;
+
+	json_tokener_free(tok);
+	return res;
 }
 
 int FUNC(MAP_TLV_BSS_CONFIGURATION_RESPONSE)(const uint8_t *data,
 					     size_t datalen)
 {
-	return datalen < sizeof(struct tlv_bss_configuration) ? -1 : 0;
+	json_object *jsobj;
+	json_tokener *tok;
+	int res = 0;
+
+	if (datalen < sizeof(struct tlv_bss_configuration))
+		return -1;
+
+	/* contains one or more JSON encoded DPP config objects */
+	tok = json_tokener_new();
+	if (!tok)
+		return -1;
+
+	jsobj = json_tokener_parse_ex(tok, (const char *)data, datalen);
+	if (!jsobj || !json_object_is_type(jsobj, json_type_object))
+		res = -1;
+
+	json_tokener_free(tok);
+	return res;
 }
 
 int FUNC(MAP_TLV_AP_RADIO_ADV_CAPABILITY)(const uint8_t *data, size_t datalen)
@@ -1811,6 +1893,7 @@ int FUNC(MAP_TLV_EHT_OPERATIONS)(const uint8_t *data, size_t datalen)
 
 /* List of TLV validators */
 struct tlv_validator tlv_validators[] = {
+	DEFINE_VALIDATOR(TLV_TYPE_WSC),
 	DEFINE_VALIDATOR(MAP_TLV_SUPPORTED_SERVICE),
 	DEFINE_VALIDATOR(MAP_TLV_SEARCHED_SERVICE),
 	DEFINE_VALIDATOR(MAP_TLV_AP_RADIO_IDENTIFIER),
