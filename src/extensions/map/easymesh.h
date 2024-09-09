@@ -305,8 +305,8 @@ struct tlv_ap_oper_bss {
 			uint8_t bssid[6];
 			uint8_t ssidlen;
 			char ssid[];
-		} bss[];
-	} radiolist[];
+		} __attribute__((packed)) bss[];
+	} __attribute__((packed)) radiolist[];
 } __attribute__((packed));
 
 
@@ -319,8 +319,8 @@ struct tlv_assoc_client {
 		struct assoc_client_sta {
 			uint8_t macaddr[6];
 			uint16_t conntime;
-		} sta[];
-	} bss[];
+		} __attribute__((packed)) sta[];
+	} __attribute__((packed)) bss[];
 } __attribute__((packed));
 
 
@@ -418,7 +418,7 @@ struct tlv_steering_policy {
 #define STEER_ALLOW	0x02
 		uint8_t util_threshold;
 		uint8_t rcpi_threshold;
-	} policy[];
+	} __attribute__((packed)) policy[];
 } __attribute__((packed));
 
 
@@ -435,7 +435,7 @@ struct tlv_metric_report_policy {
 #define INCLUDE_STA_LINK_METRICS	0x40
 #define INCLUDE_STA_STATUS_REPORT	0x20
 		uint8_t include;
-	} policy[];
+	} __attribute__((packed)) policy[];
 } __attribute__((packed));
 
 
@@ -467,7 +467,7 @@ struct tlv_channel_pref {
 #define CHANNEL_PREF_REASON_DFS_CLEAR_INDICATION	0xb	/* 1011 */
 #define CHANNEL_PREF_REASON_REG_DISALLOWED		0xc	/* 1100 */
 		uint8_t preference;
-	} opclass[];
+	} __attribute__((packed)) opclass[];
 } __attribute__((packed));
 
 
@@ -477,7 +477,7 @@ struct channel_restrictlist {
 	struct {
 		uint8_t channel;
 		uint8_t min_freq_sep;
-	} channels[];
+	} __attribute__((packed)) channels[];
 } __attribute__((packed));
 
 struct tlv_radio_oper_restrict {
@@ -486,7 +486,7 @@ struct tlv_radio_oper_restrict {
 	struct {
 		uint8_t classid;
 		struct channel_restrictlist chs;
-	} opclass[];
+	} __attribute__((packed)) opclass[];
 } __attribute__((packed));
 
 
@@ -509,7 +509,7 @@ struct oper_channel_report {
 	struct {
 		uint8_t classid;
 		uint8_t channel;
-	} opclass[];
+	} __attribute__((packed)) opclass[];
 } __attribute__((packed));
 
 struct tlv_oper_channel_report {
@@ -545,7 +545,7 @@ struct tlv_ap_metric_query {
 	uint8_t num_bss;
 	struct {
 		uint8_t bssid[6];
-	} bss[];
+	} __attribute__((packed)) bss[];
 } __attribute__((packed));
 
 
@@ -594,8 +594,8 @@ struct tlv_unassoc_sta_link_metrics_query {
 		uint8_t num_sta;
 		struct {
 			uint8_t macaddr[6];
-		} sta[];
-	} ch[];
+		} __attribute__((packed)) sta[];
+	} __attribute__((packed)) ch[];
 } __attribute__((packed));
 
 /** TLV: Unssociated STA Link Metrics Response */
@@ -654,14 +654,14 @@ struct steer_target_bss {
 		uint8_t bssid[6];
 		uint8_t opclass;
 		uint8_t channel;
-	} bss[];
+	} __attribute__((packed)) bss[];
 } __attribute__((packed));
 
 struct steer_sta_request {
 	uint8_t num;
 	struct {
 		uint8_t macaddr[6];
-	} sta[];
+	} __attribute__((packed)) sta[];
 } __attribute__((packed));
 
 struct tlv_steer_request {
@@ -698,7 +698,7 @@ struct tlv_client_assoc_ctrl_request {
 	uint8_t num_sta;
 	struct {
 		uint8_t macaddr[6];
-	} sta[];
+	} __attribute__((packed)) sta[];
 } __attribute__((packed));
 
 
@@ -793,8 +793,8 @@ struct tlv_channel_scan_request {
 			uint8_t classid;
 			uint8_t num_channel;
 			uint8_t channel[];
-		} opclass[];
-	} radio[];
+		} __attribute__((packed)) opclass[];
+	} __attribute__((packed)) radio[];
 } __attribute__((packed));
 
 
@@ -833,7 +833,7 @@ struct scan_result_neighbor {
 		uint8_t rcpi;
 		struct scan_result_bandwidth bw;
 		struct scan_result_bssload bssload;
-	} neighbor[];
+	} __attribute__((packed)) neighbor[];
 } __attribute__((packed));
 
 struct scan_result_detail {
@@ -879,7 +879,7 @@ struct tlv_cac_request {
 #define CAC_REQUEST_METHOD		0xe0
 #define CAC_REQUEST_COMPLETE_ACTION	0x18
 		uint8_t mode;
-	} radio[];
+	} __attribute__((packed)) radio[];
 } __attribute__((packed));
 
 
@@ -890,7 +890,7 @@ struct tlv_cac_termination {
 		uint8_t radio[6];
 		uint8_t opclass;
 		uint8_t channel;
-	} radio[];
+	} __attribute__((packed)) radio[];
 } __attribute__((packed));
 
 
@@ -912,8 +912,8 @@ struct tlv_cac_complete_report {
 		struct {
 			uint8_t opclass;
 			uint8_t channel;
-		} pair[];
-	} radio[];
+		} __attribute__((packed)) pair[];
+	} __attribute__((packed)) radio[];
 } __attribute__((packed));
 
 
@@ -924,7 +924,7 @@ struct cac_status_available {
 		uint8_t opclass;
 		uint8_t channel;
 		uint16_t since;		/* in minutes */
-	} ch[];
+	} __attribute__((packed)) ch[];
 } __attribute__((packed));
 
 struct cac_status_noop {
@@ -933,7 +933,7 @@ struct cac_status_noop {
 		uint8_t opclass;
 		uint8_t channel;
 		uint16_t remain;	/* in seconds */
-	} ch[];
+	} __attribute__((packed)) ch[];
 } __attribute__((packed));
 
 struct cac_status_cac {
@@ -942,7 +942,7 @@ struct cac_status_cac {
 		uint8_t opclass;
 		uint8_t channel;
 		uint16_t remain;	/* in seconds */
-	} ch[];
+	} __attribute__((packed)) ch[];
 } __attribute__((packed));
 
 struct tlv_cac_status_report {
@@ -1081,7 +1081,7 @@ struct tlv_assoc_status_notif {
 		uint8_t allowance;
 #define STA_ASSOC_NOT_ALLOWED	0x00
 #define STA_ASSOC_ALLOWED	0x01
-	} bss[];
+	} __attribute__((packed)) bss[];
 } __attribute__((packed));
 
 
@@ -1112,7 +1112,7 @@ struct profile2_sta_steer {
 	uint8_t num_sta;
 	struct {
 		uint8_t macaddr[6];
-	} sta[];
+	} __attribute__((packed)) sta[];
 } __attribute__((packed));
 
 struct tlv_profile2_steer_request {
@@ -1130,7 +1130,7 @@ struct tlv_profile2_steer_request {
 		uint8_t opclass;
 		uint8_t channel;
 		uint8_t reason;
-	} target[];
+	} __attribute__((packed)) target[];
 } __attribute__((packed));
 
 /** TLV: Unsuccessful association policy */
@@ -1324,6 +1324,10 @@ struct tlv_assoc_wifi6_sta_status_report {
 	} __attribute__ ((packed)) queue[];
 } __attribute__ ((packed));
 
+/** TLV: BSSID */
+struct tlv_bssid {
+	uint8_t bssid[6];
+} __attribute__ ((packed));
 
 /** TLV: BSS configuration report */
 struct tlv_bss_configuration_report {
@@ -1476,6 +1480,17 @@ struct tlv_dscp_pcp {
 } __attribute__((packed));
 
 #if (EASYMESH_VERSION >= 4)
+
+/** TLV: QoS Management Policy */
+struct _qos_mgmt_policy {
+	uint8_t num;
+	macaddr_t macaddr[];
+} __attribute__ ((packed));
+
+struct tlv_qos_mgmt_policy {
+	struct _qos_mgmt_policy disallowed_mscs;
+	struct _qos_mgmt_policy disallowed_scs;
+} __attribute__ ((packed));
 
 /** TLV: QoS management descriptor (WiFi EasyMesh Specification 17.2.93) */
 struct tlv_qos_mgmt_desc {
