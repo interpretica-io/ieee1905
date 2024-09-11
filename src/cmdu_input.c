@@ -1225,9 +1225,23 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 	case CMDU_OK:
 	case CMDU_DONE:
 	case CMDU_DROP:
+	case CMDU_RELAY:
 		rxf->flags = 1;
 	default:
 		break;
+	}
+
+	if (res == CMDU_RELAY) {
+		ret = i1905_relay_cmdu(priv,
+				       rxf->dev_ifname,
+				       MCAST_1905,
+				       src,
+				       ETHERTYPE_1905,
+				       rxf);
+		if (ret)
+			err("%s: Error relaying cmdu 0x%04X\n", __func__, type);
+
+		return ret;
 	}
 
 	if (type >= CMDU_TYPE_1905_END) {

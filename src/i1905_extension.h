@@ -49,6 +49,7 @@ typedef enum cmdu_process_result {
 	CMDU_DONE,	/* done processing */
 	CMDU_DROP,	/* discard */
 	CMDU_SKIP,
+	CMDU_RELAY,	/* relay multicast */
 } cmdu_res_t;
 
 
