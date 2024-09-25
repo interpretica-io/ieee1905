@@ -233,6 +233,7 @@ struct i1905_interface {
 	bool is_registrar;
 	bool upstream;			/**< true when points towards the registrar */
 	bool no_tag;			/**< true when untagged */
+	bool exclude;			/**< not a 1905 interface */
 
 	bool lo;			/** for cmdu loopback to localhost */
 	bool invalid;

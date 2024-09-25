@@ -652,6 +652,9 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 		if (ifname && !strncmp(ifname, ifs->ifname, 16))
 			continue;
 
+		if (ifs->exclude)
+			continue;
+
 		ret = i1905_cmdu_tx(ifpriv, ifs->vid, dst, src, type, &mid,
 				     frm->data, frm->datalen, lo);
 		lo = false;
@@ -693,6 +696,9 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 		struct i1905_interface_private *ifpriv = ifs->priv;
 
 		if (ifs->lo)
+			continue;
+
+		if (ifs->exclude)
 			continue;
 
 		/* skip sending out through the receiving interface */
@@ -931,6 +937,14 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 
 		dbg("%s: Rx 1905 CMDU ifname = %s (len = %d)\n", __func__, iface->ifname, res);
 		logcmdu(rxf->head, res, iface->ifname, 1);
+
+		if (iface->exclude) {
+			dbg("%s: Drop 1905 frame received via %s\n",
+			    __func__, iface->ifname);
+
+			cmdu_free(rxf);
+			continue;
+		}
 
 		if (memcmp(iface->aladdr, rxf->head, 6) &&
 		    memcmp(iface->macaddr, rxf->head, 6) &&
@@ -1293,25 +1307,25 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 {
 	struct i1905_interface_private *p =
 			(struct i1905_interface_private *)iface->priv;
-
-	int ret;
-
+	int ret = 0;
 
 	p->iface = iface;
 	p->i1905private = priv;
+	p->wsc = NULL;
 	p->sock_1905 = -1;
 	p->sock_lldp = -1;
 
-	cmdufrag_queue_init(&p->rxfrag_queue);
+	if (!iface->exclude) {
+		cmdufrag_queue_init(&p->rxfrag_queue);
 
-	if (IS_MEDIA_WIFI(iface->media))
-		i1905_init_interface_private_wsc(iface);
+		if (IS_MEDIA_WIFI(iface->media))
+			i1905_init_interface_private_wsc(iface);
 
-	ret = i1905_init_interface_socket_1905(iface, p);
-	ret |= i1905_init_interface_socket_lldp(iface, p);
+		ret = i1905_init_interface_socket_1905(iface, p);
+		ret |= i1905_init_interface_socket_lldp(iface, p);
+	}
 
 	dbg("%s: ret = %d\n", __func__, ret);
-
 	return ret;
 }
 
@@ -1321,15 +1335,16 @@ static void i1905_free_interface_priv(struct i1905_private *priv,
 	struct i1905_interface_private *p =
 			(struct i1905_interface_private *)iface->priv;
 
+	if (!iface->exclude) {
+		i1905_free_interface_socket_1905(iface, p);
+		i1905_free_interface_socket_lldp(iface, p);
+		p->i1905private = NULL;
 
-	i1905_free_interface_socket_1905(iface, p);
-	i1905_free_interface_socket_lldp(iface, p);
-	p->i1905private = NULL;
+		if (IS_MEDIA_WIFI(iface->media))
+			i1905_free_interface_private_wsc(iface);
 
-	if (IS_MEDIA_WIFI(iface->media))
-		i1905_free_interface_private_wsc(iface);
-
-	cmdufrag_queue_free(&p->rxfrag_queue);
+		cmdufrag_queue_free(&p->rxfrag_queue);
+	}
 }
 
 static int i1905_init_interface(struct i1905_private *priv,
@@ -1573,19 +1588,25 @@ static int i1905_init_interfaces(struct i1905_private *p)
 
 			for (i = 0; i < n; i++) {
 				iface = i1905_alloc_interface(p, ifnames[i],
-						sizeof(struct i1905_interface_private));
+							      sizeof(struct i1905_interface_private));
 
-				i1905_init_interface(p, iface, i1905_setup_interface_priv);
+				if (!iface)
+					return -1;
+
+				if (i1905_config_interface_excluded(cfg, iface->ifname))
+					iface->exclude = true;
+
 				iface->is_brif = true;
 				iface->brport = if_brportnum(ifnames[i]);
 				iface->br_ifindex = br_ifindex;
 				iface->nomaster = 0;
+				i1905_init_interface(p, iface, i1905_setup_interface_priv);
+
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
 
 				i1905_bypass_bridge_flow(iface->macaddr);
 				i1905_interface_untagged(p, iface);
-
 			}
 
 			i1905_bypass_bridge_flow(cfg->macaddr);
@@ -1600,8 +1621,11 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				continue;
 
 			iface = i1905_alloc_interface(p, f->ifname,
-					sizeof(struct i1905_interface_private));
+						      sizeof(struct i1905_interface_private));
 			if (iface) {
+				if (i1905_config_interface_excluded(cfg, iface->ifname))
+					iface->exclude = true;
+
 				i1905_init_interface(p, iface, i1905_setup_interface_priv);
 				iface->is_brif = false;
 				iface->brport = 0xffffffff;

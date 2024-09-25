@@ -685,6 +685,9 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 	dbg("%s: name = %s\n", __func__, name);
 	n = calloc(1, sizeof(*n));
 	if (n) {
+		n->is_regex = false;
+		n->exclude = false;
+
 		if (name[0] == '/' || name[0] == ':' ) {
 			if (strlen(name) == 1) {
 				free(n);
@@ -702,14 +705,16 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 
 int i1905_config_add_interface(struct i1905_config *cfg, const char *ifname)
 {
-	struct i1905_iface_config *p;
+	struct i1905_iface_config *p = NULL;
 
 	if (!ifname || ifname[0] == '\0')
 		return -1;
 
 	list_for_each_entry(p, &cfg->iflist, list) {
-		if (!strncmp(p->ifname, ifname, strlen(ifname)))
+		if ((p->is_regex && regex_match(p->ifname, &ifname[1])) ||
+		    regex_match(p->ifname, ifname)) {
 			return -1;
+		}
 	}
 
 	p = i1905_config_alloc_iface(ifname);
@@ -721,6 +726,49 @@ int i1905_config_add_interface(struct i1905_config *cfg, const char *ifname)
 		p->is_bridge = true;
 
 	return 0;
+}
+
+int i1905_config_exclude_interface(struct i1905_config *cfg, const char *ifname)
+{
+	struct i1905_iface_config *p = NULL;
+
+	if (!ifname || ifname[0] == '\0')
+		return -1;
+
+	list_for_each_entry(p, &cfg->iflist, list) {
+		if ((p->is_regex && regex_match(p->ifname, &ifname[1])) ||
+		    regex_match(p->ifname, ifname)) {
+			p->exclude = true;
+			return 0;
+		}
+	}
+
+	p = i1905_config_alloc_iface(ifname);
+	if (!p)
+		return -1;
+
+	p->exclude = true;
+	list_add_tail(&p->list, &cfg->iflist);
+	if (if_isbridge(ifname))
+		p->is_bridge = true;
+
+	return 0;
+}
+
+bool i1905_config_interface_excluded(struct i1905_config *cfg, const char *ifname)
+{
+	struct i1905_iface_config *f = NULL;
+	bool exclude = false;
+
+	list_for_each_entry(f, &cfg->iflist, list) {
+		if ((f->is_regex && regex_match(f->ifname, &ifname[1])) ||
+		    regex_match(f->ifname, ifname)) {
+			if (f->exclude)
+				exclude = true;
+		}
+	}
+
+	return exclude;
 }
 
 #if 0
@@ -737,11 +785,13 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 				    struct uci_section *s)
 {
 	enum {
-		I1905_IFACE_NAME,
+		I1905_IFNAME,
+		I1905_EXCLUDE_IFNAME,
 		NUM_IFACE_ATTRS,
 	};
 	const struct blobmsg_policy aliface_attrs[NUM_IFACE_ATTRS] = {
-		[I1905_IFACE_NAME] = { .name = "ifname", .type = BLOBMSG_TYPE_ARRAY },
+		[I1905_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_ARRAY },
+		[I1905_EXCLUDE_IFNAME] = { .name = "exclude_ifname", .type = BLOBMSG_TYPE_ARRAY },
 	};
 	const struct uci_blob_param_list aliface_list = {
 		.n_params = NUM_IFACE_ATTRS,
@@ -760,35 +810,64 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 		return 0;
 	}
 
-	fprintf(stderr, "Interface list: ");
+	fprintf(stderr, "Interface list: \n");
 	blobmsg_for_each_attr(attr, ctb, rem) {
 		if (blobmsg_type(attr) == BLOBMSG_TYPE_ARRAY) {
-			struct blob_attr *x;
-			int rem1;
+			if (!strncmp(blobmsg_name(attr), "ifname", 6)) {
+				struct blob_attr *x;
+				int rem1;
 
-			blobmsg_for_each_attr(x, attr, rem1) {
-				if (blobmsg_type(x) != BLOBMSG_TYPE_STRING)
-					continue;
+				fprintf(stderr, "Include = ");
+				blobmsg_for_each_attr(x, attr, rem1) {
+					if (blobmsg_type(x) != BLOBMSG_TYPE_STRING)
+						continue;
 
-				char *in = strdup(blobmsg_data(x));
-				const char delim[] = ", ";
-				char *token, *tmp;
+					char *in = strdup(blobmsg_data(x));
+					const char delim[] = ", ";
+					char *token, *tmp;
 
-				token = strtok_r(in, delim, &tmp);
-				while (token != NULL) {
-					struct i1905_iface_config *ifcfg = NULL;
+					token = strtok_r(in, delim, &tmp);
+					while (token != NULL) {
+						struct i1905_iface_config *ifcfg = NULL;
 
-					fprintf(stderr, "%s ", token);
-					ifcfg = i1905_config_alloc_iface(token);
-					if (ifcfg) {
-						list_add_tail(&ifcfg->list, &cfg->iflist);
-						if (if_isbridge(token))
-							ifcfg->is_bridge = true;
+						fprintf(stderr, "%s ", token);
+						ifcfg = i1905_config_alloc_iface(token);
+						if (ifcfg) {
+							ifcfg->exclude = false;
+							list_add_tail(&ifcfg->list, &cfg->iflist);
+							if (if_isbridge(token))
+								ifcfg->is_bridge = true;
+						}
+
+						token = strtok_r(NULL, delim, &tmp);
 					}
-
-					token = strtok_r(NULL, delim, &tmp);
+					free(in);
 				}
-				free(in);
+				fprintf(stderr, "\n");
+				fflush(stderr);
+			} else if (!strncmp(blobmsg_name(attr), "exclude_ifname", 14)) {
+				struct blob_attr *x;
+				int rem1;
+
+				fprintf(stderr, "Exclude = ");
+				blobmsg_for_each_attr(x, attr, rem1) {
+					if (blobmsg_type(x) != BLOBMSG_TYPE_STRING)
+						continue;
+
+					char *in = strdup(blobmsg_data(x));
+					const char delim[] = ", ";
+					char *token, *tmp;
+
+					token = strtok_r(in, delim, &tmp);
+					while (token != NULL) {
+						fprintf(stderr, "%s ", token);
+						i1905_config_exclude_interface(cfg, token);
+						token = strtok_r(NULL, delim, &tmp);
+					}
+					free(in);
+				}
+				fprintf(stderr, "\n");
+				fflush(stderr);
 			}
 		}
 	}
@@ -952,9 +1031,9 @@ int i1905_config_defaults(struct i1905_config *cfg, struct i1905_useropts *u)
 
 int i1905_dump_config(struct i1905_config *cfg)
 {
-	struct i1905_apconfig *ap;
-	struct i1905_iface_config *ifcfg;
+	struct i1905_iface_config *ifcfg = NULL;
 	struct i1905_exclude_tagging *excfg;
+	struct i1905_apconfig *ap;
 
 	if (!cfg)
 		return -1;
@@ -977,11 +1056,11 @@ int i1905_dump_config(struct i1905_config *cfg)
 	fprintf(stderr, " Control-URL  : %s\n", cfg->url ? cfg->url : "");
 	fprintf(stderr, " Interfaces   : ");
 	list_for_each_entry(ifcfg, &cfg->iflist, list) {
-		fprintf(stderr, "%s ", ifcfg->ifname);
+		fprintf(stderr, "%s%s, ", ifcfg->exclude ? "!" : "", ifcfg->ifname);
 	}
 	fprintf(stderr, "\n");
 
-	fprintf(stderr, " Exclude Tagging List   : ");
+	fprintf(stderr, " Untagged     : ");
 	list_for_each_entry(excfg, &cfg->extaglist, list) {
 		fprintf(stderr, "%s ", excfg->ifname);
 	}

@@ -37,11 +37,11 @@
 #include "tlv_checker.h"
 
 #ifdef EASYMESH_DEBUG
-#define err(fmt, args...)		fprintf(stderr, fmt, ##args)
-#define warn(fmt, args...)		fprintf(stderr, fmt, ##args_)
-#define info(fmt, args...)		fprintf(stderr, fmt, ##args)
-#define dbg(fmt, args...)		fprintf(stderr, fmt, ##args)
-#define trace(fmt, args...)		fprintf(stderr, "%s:" fmt, __func__, ##args)
+#define err(fmt, args...)		fprintf(stderr, fmt, ##args)	/* Flawfinder: ignore */
+#define warn(fmt, args...)		fprintf(stderr, fmt, ##args_)	/* Flawfinder: ignore */
+#define info(fmt, args...)		fprintf(stderr, fmt, ##args)	/* Flawfinder: ignore */
+#define dbg(fmt, args...)		fprintf(stderr, fmt, ##args)	/* Flawfinder: ignore */
+#define trace(fmt, args...)		fprintf(stderr, "%s:" fmt, __func__, ##args)	/* Flawfinder: ignore */
 #else
 #define err(fmt, args...)
 #define warn(fmt, args...)
@@ -177,28 +177,23 @@ bool DEFINE_FUNC(CMDU_TYPE_TOPOLOGY_RESPONSE)(struct cmdu_buff *cmdu,
 					      size_t num_tv,
 					      uint8_t profile)
 {
-	int ret = 0;
-
-#ifdef EASYMESH_VENDOR_EXT
+#ifdef EASYMESH_VENDOR_EXT	//FIXME
 	struct tlv_policy vendor_ext_policy[] = {
 			{ .type = TLV_TYPE_VENDOR_SPECIFIC,
 					.present = TLV_PRESENT_OPTIONAL_MORE,
 					.minlen = 3, /* tlv_vendor_bbss:oui+num_radios */
 			},
 	};
-#endif
+	int ret = 0;
 
-	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
-
-	//FIXME: EASYMESH_VENDOR_EXT
-#ifdef EASYMESH_VENDOR_EXT
 	ret = cmdu_parse_tlvs(cmdu, &tv[11], vendor_ext_policy, 1) << 1;
-#endif
 	if (ret) {
 		dbg("%s: cmdu_parse_tlvs( profile=%d) failed, err = (%d) '%s', %d\n",
 		    __func__, profile, map_error, map_strerror(map_error), ret);
 		return false;
 	}
+#endif
+	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
 
 	if (tlv_validate(MAP_TLV_SUPPORTED_SERVICE, tv[6][0]))
 		return false;

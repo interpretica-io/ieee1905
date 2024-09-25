@@ -963,7 +963,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 		strncpy(outifname, blobmsg_data(tb[CMDU_TX_IFNAME]), 16);
 		outifname[15] = '\0';
 		iface = i1905_ifname_to_interface(priv, outifname);
-		if (!iface) {
+		if (!iface || iface->exclude) {
 			dbg("%s: %s is not a 1905 interface\n", __func__, outifname);
 			return -EINVAL;
 		}
@@ -977,6 +977,9 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 
 		/* send out through all interfaces */
 		list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+			if (iface->exclude)
+				continue;
+
 			ifpriv = iface->priv;
 			ret &= i1905_cmdu_tx(ifpriv, vid, dst, src, type, &mid,
 					     data, data_len, lo);
@@ -1025,7 +1028,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 
 			if (ifname) {
 				iface = i1905_ifname_to_interface(priv, ifname);
-				if (iface) {
+				if (iface && !iface->exclude) {
 					ret = i1905_cmdu_tx(iface->priv, vid, dst,
 							    src, type, &mid,
 							    data, data_len, true);

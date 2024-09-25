@@ -26,6 +26,7 @@ struct i1905_iface_config {
 	char ifname[16];
 	bool is_bridge;			/* whether a bridged interface */
 	bool is_regex;			/* true if starts with '/' or ':' */
+	bool exclude;			/* whether to exclude from AL */
 	struct list_head list;
 };
 
@@ -109,6 +110,8 @@ void i1905_config_free(struct i1905_config *cfg);
 int i1905_config_update_ap(struct i1905_config *cfg, struct i1905_apconfig *ap);
 
 int i1905_config_add_interface(struct i1905_config *cfg, const char *ifname);
+int i1905_config_exclude_interface(struct i1905_config *cfg, const char *ifname);
+bool i1905_config_interface_excluded(struct i1905_config *cfg, const char *ifname);
 
 
 #endif /* CONFIG_H */

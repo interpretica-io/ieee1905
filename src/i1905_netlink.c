@@ -766,7 +766,7 @@ static void enum_interfaces_cb(struct nl_object *obj, void *arg)
 	}
 
 	strncpy(iface->ifname, rtnl_link_get_name(link), 16);
-	iface->exclude = 1;
+	iface->exclude = 1;	/* include when config al-iface:ifname matches */
 
 	a = rtnl_link_get_addr(link);
 	if (!a || nl_addr_get_len(a) != 6) {

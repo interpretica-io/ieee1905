@@ -726,6 +726,8 @@ int i1905_publish_interface_objects(struct i1905_private *p)
 
 
 	list_for_each_entry(iface, &p->dm.self.iflist, list) {
+		if (iface->exclude)
+			continue;
 
 		priv = (struct i1905_interface_private *)iface->priv;
 		snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, iface->ifname);
@@ -1094,6 +1096,9 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 
 	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
 		if (memcmp(iface->ifname, ifname, 16))
+			continue;
+
+		if (iface->exclude)
 			continue;
 
 		iface->invalid = false;
