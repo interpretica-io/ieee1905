@@ -103,6 +103,7 @@ void restart_logging(void *args)
 	logfile = opts->logfile;
 	logfile_isfifo = opts->logfile_isfifo;
 	loglevel = opts->loglevel;
+	features = opts->features;
 
 	if (syslogging)
 		openlog(PROG_NAME, 0, LOG_DAEMON);

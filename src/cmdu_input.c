@@ -47,9 +47,6 @@
 
 
 
-
-
-
 int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 				    struct cmdu_buff *rxf, void *priv,
 				    void *cookie)

@@ -279,6 +279,92 @@ int i1905_ubus_aladdr(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
+/* log policy */
+enum {
+	LOG_ATTR_FEATURE,
+	LOG_ATTR_LEVEL,
+	NUM_ATTRS_LOG,
+};
+
+static const struct blobmsg_policy log_policy[NUM_ATTRS_LOG] = {
+	[LOG_ATTR_FEATURE] = { .name = "feature", .type = BLOBMSG_TYPE_STRING },
+	[LOG_ATTR_LEVEL] = { .name = "level", .type = BLOBMSG_TYPE_INT32 },
+};
+
+int i1905_ubus_log(struct ubus_context *ctx, struct ubus_object *obj,
+		   struct ubus_request_data *req, const char *method,
+		   struct blob_attr *msg)
+{
+	struct i1905_private *priv = container_of(obj, struct i1905_private, obj);
+	struct blob_attr *tb[NUM_ATTRS_LOG];
+	struct blob_buf bb = {0};
+	int ret = 0;
+
+	blobmsg_parse(log_policy, NUM_ATTRS_LOG, tb, blob_data(msg), blob_len(msg));
+	blob_buf_init(&bb, 0);
+
+	/* return current log settings */
+	if (!tb[LOG_ATTR_FEATURE] && !tb[LOG_ATTR_LEVEL]) {
+		void *tt, *a;
+
+		tt = blobmsg_open_table(&bb, "");
+		blobmsg_add_u32(&bb, "loglevel", priv->uopts.loglevel);
+		a = blobmsg_open_array(&bb, "feature");
+		for (int i = 0; i <= LOG_DEFAULT; i++)  {
+			if (!(priv->uopts.features & BIT(i)))
+				continue;
+
+			blobmsg_add_string(&bb, "", logfeature_to_string(i));
+		}
+		blobmsg_close_array(&bb, a);
+		blobmsg_close_table(&bb, tt);
+
+		ubus_send_reply(ctx, req, bb.head);
+		blob_buf_free(&bb);
+		return 0;
+	}
+
+	if (tb[LOG_ATTR_LEVEL]) {
+		uint32_t loglevel = blobmsg_get_u32(tb[LOG_ATTR_LEVEL]);
+
+		if (loglevel <= LOGLEVEL_TRACE)
+			priv->uopts.loglevel = loglevel;
+	}
+
+	if (tb[LOG_ATTR_FEATURE]) {
+		const char *fstr = blobmsg_data(tb[LOG_ATTR_FEATURE]);
+		uint32_t feature_orig = priv->uopts.features;
+		uint32_t feature = feature_orig;
+		char *str, *s, *tmp;
+
+		str = strdup(fstr);
+		foreach_token_r(s, str, tmp, ", ") {
+			if (s[0] == '+') {
+				feature |= logfeature_to_enum(s+1);
+			} else if (s[0] == '-') {
+				feature &= ~logfeature_to_enum(s+1);
+			} else if (s[0] == '*' || !strncmp(s, "all", 3)) {
+				feature |= LOG_FEATURE_ALL;
+			} else {
+				ret = -1;
+				break;
+			}
+		}
+
+		free(str);
+		priv->uopts.features = ret ? feature_orig : feature;
+	}
+
+	if (tb[LOG_ATTR_LEVEL] || tb[LOG_ATTR_FEATURE])
+		restart_logging(&priv->uopts);
+
+	blobmsg_add_string(&bb, "status", !ret ? "ok" : "fail");
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
+	return ret == 0 ? UBUS_STATUS_OK : UBUS_STATUS_UNKNOWN_ERROR;
+}
+
 int i1905_ubus_iface_status(struct ubus_context *ctx, struct ubus_object *obj,
 			    struct ubus_request_data *req, const char *method,
 			    struct blob_attr *msg)
@@ -1011,8 +1097,9 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	struct ubus_object_type *obj_type;
 	struct ubus_method *obj_methods;
 	int ret;
-	struct ubus_method m[18] = {
+	struct ubus_method m[19] = {
 		UBUS_METHOD_NOARG("id", i1905_ubus_aladdr),
+		UBUS_METHOD("log", i1905_ubus_log, log_policy),
 		UBUS_METHOD_NOARG("start", i1905_ubus_start),
 		UBUS_METHOD_NOARG("stop", i1905_ubus_stop),
 		UBUS_METHOD_NOARG("status", i1905_ubus_status),

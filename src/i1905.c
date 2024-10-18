@@ -2152,6 +2152,7 @@ int i1905_init(void **priv, void *opts)
 	timer_set(&p->hbtimer, 1000);
 	timer_set(&p->topotimer, 1500);
 
+	memcpy(&p->uopts, uopts, sizeof(struct i1905_useropts));
 	*priv = p;
 	return 0;
 

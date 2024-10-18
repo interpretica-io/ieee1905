@@ -30,6 +30,7 @@
 #define IEEE1905_TOPOLOGY_CHANGED	0x10
 
 struct i1905_private {
+	struct i1905_useropts uopts;
 	struct i1905_config cfg;
 	atimer_t hbtimer;
 	atimer_t topotimer;
