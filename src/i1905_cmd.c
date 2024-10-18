@@ -114,7 +114,7 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		blob_buf_init(&bo, 0);
 		blob_buf_init(&bi, 0);
 		if (!blobmsg_add_json_from_string(&bi, args)) {
-			dbg("%s: blobmsg from json-string error\n", __func__);
+			i1905_dbg(LOG_CMD, "%s: blobmsg from json-string error\n", __func__);
 			blob_buf_free(&bi);
 			return -1;
 		}
@@ -151,7 +151,7 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		blob_buf_init(&bo, 0);
 		blob_buf_init(&bi, 0);
 		if (args && strlen(args) && !blobmsg_add_json_from_string(&bi, args)) {
-			dbg("%s: blobmsg from json-string error\n", __func__);
+			i1905_dbg(LOG_CMD, "%s: blobmsg from json-string error\n", __func__);
 			blob_buf_free(&bi);
 			return -1;
 		}
@@ -177,7 +177,7 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		blob_buf_init(&bo, 0);
 		blob_buf_init(&bi, 0);
 		if (args && strlen(args) && !blobmsg_add_json_from_string(&bi, args)) {
-			dbg("%s: blobmsg from json-string error\n", __func__);
+			i1905_dbg(LOG_CMD, "%s: blobmsg from json-string error\n", __func__);
 			blob_buf_free(&bi);
 			return -1;
 		}
@@ -203,7 +203,7 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		blob_buf_init(&bo, 0);
 		blob_buf_init(&bi, 0);
 		if (args && strlen(args) && !blobmsg_add_json_from_string(&bi, args)) {
-			dbg("%s: blobmsg from json-string error\n", __func__);
+			i1905_dbg(LOG_CMD, "%s: blobmsg from json-string error\n", __func__);
 			blob_buf_free(&bi);
 			return -1;
 		}
@@ -226,7 +226,7 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		blob_buf_init(&bo, 0);
 		blob_buf_init(&bi, 0);
 		if (!blobmsg_add_json_from_string(&bi, args)) {
-			dbg("%s: blobmsg from json-string error\n", __func__);
+			i1905_dbg(LOG_CMD, "%s: blobmsg from json-string error\n", __func__);
 			blob_buf_free(&bi);
 			return -1;
 		}
@@ -251,7 +251,7 @@ static int i1905_handle_command(struct i1905_private *priv, int cli,
 		blob_buf_init(&bo, 0);
 		blob_buf_init(&bi, 0);
 		if (!blobmsg_add_json_from_string(&bi, args)) {
-			dbg("%s: blobmsg from json-string error\n", __func__);
+			i1905_dbg(LOG_CMD, "%s: blobmsg from json-string error\n", __func__);
 			blob_buf_free(&bi);
 			return -1;
 		}
@@ -295,19 +295,19 @@ static void i1905_process_cmdline(struct i1905_private *priv, int cli, char *buf
 	cmdline = strdup(line);
 	cmdname = strtok_r(cmdline, " ", &args);
 	if (!cmdname) {
-		dbg("%s: No command name\n", __func__);
+		i1905_dbg(LOG_CMD, "%s: No command name\n", __func__);
 		goto out;
 	}
 
-	dbg("%s: cli command: %s\n", __func__, cmdname);
+	i1905_dbg(LOG_CMD, "%s: cli command: %s\n", __func__, cmdname);
 	if (args && strlen(args)) {
-		dbg("%s:        args: %s (len = %zu)\n", __func__, args, strlen(args));
+		i1905_dbg(LOG_CMD, "%s:        args: %s (len = %zu)\n", __func__, args, strlen(args));
 		while (i <= strlen(args) && args[i++] == ' ');
 		if (i <= strlen(args)) {
 			/* json validate the passed args */
 			jmsg = json_tokener_parse(args);
 			if (!jmsg) {
-				dbg("%s: Invalid json cmdline\n", __func__);
+				i1905_dbg(LOG_CMD, "%s: Invalid json cmdline\n", __func__);
 				goto out;
 			}
 
@@ -337,7 +337,7 @@ static void i1905_recv_cmd(struct uloop_fd *fd, unsigned int events)
 
 		cli = accept(priv->cmdsock, (struct sockaddr *)&cliaddr, &len);
 		if (cli < 0) {
-			//dbg("%s: accept() %s\n", __func__, strerror(errno));
+			//i1905_dbg(LOG_CMD, "%s: accept() %s\n", __func__, strerror(errno));
 			return;
 		}
 
@@ -377,19 +377,19 @@ int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u)
 	strncpy(sa.sun_path, cmdpath, strlen(cmdpath));
 	s = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (s < 0) {
-		warn("%s: socket() %s\n", __func__, strerror(errno));
+		i1905_warn(LOG_CMD, "%s: socket() %s\n", __func__, strerror(errno));
 		return -1;
 	}
 
 	unlink(u->cmdpath);
 	if (setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
-		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
+		i1905_warn(LOG_CMD, "%s: setsockopt() %s\n", __func__, strerror(errno));
 		close(s);
 		return -1;
 	}
 
 	if (bind(s, (struct sockaddr *)&sa, sizeof(sa)) != 0) {
-		warn("%s: bind() %s\n", __func__, strerror(errno));
+		i1905_warn(LOG_CMD, "%s: bind() %s\n", __func__, strerror(errno));
 		close(s);
 		return -1;
 	}
@@ -403,11 +403,11 @@ int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u)
 	if (ret) {
 		close(s);
 		priv->cmdsock = -1;
-		warn("%s: uloop_fd_add() %s\n", __func__, strerror(errno));
+		i1905_warn(LOG_CMD, "%s: uloop_fd_add() %s\n", __func__, strerror(errno));
 		return -1;
 	}
 
-	dbg("%s: listen for commands on '%s'\n", __func__, u->cmdpath);
+	i1905_dbg(LOG_CMD, "%s: listen for commands on '%s'\n", __func__, u->cmdpath);
 	return 0;
 }
 

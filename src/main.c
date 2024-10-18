@@ -14,6 +14,7 @@
 
 #include "version.h"
 #include "util.h"
+#include "debug.h"
 
 const char *PROG_NAME = "ieee1905d";
 extern int i1905_main(void *user_options);
@@ -26,11 +27,11 @@ static void usage(void)
 	fprintf(stderr, "options:\n");
 	fprintf(stderr, "   -h               usage\n");
 	fprintf(stderr, "   -v               print version\n");
-	fprintf(stderr, "   -s <socket path> ubus socket\n");
-	fprintf(stderr, "   -D               run as a daemon\n");
-	fprintf(stderr, "   -c <conf-file>   specify configuration file\n");
-	fprintf(stderr, "   -d               debug level; more 'd's mean more verbose\n");
-	fprintf(stderr, "   -p <pidfile>     pid file path\n");
+	fprintf(stderr, "   -s <socket path> UBUS socket path (default: NULL)\n");
+	fprintf(stderr, "   -D               run as a daemon (default: false)\n");
+	fprintf(stderr, "   -c <conf-file>   specify configuration file (default: /etc/config/ieee1905)\n");
+	fprintf(stderr, "   -d               debug level; more 'd's mean more verbose (default: LOG_INFO)\n");
+	fprintf(stderr, "   -p <pidfile>     pid file path (default: /var/run/ieee1905.pid)\n");
 	fprintf(stderr, "   -o <file>        log to file\n");
 	fprintf(stderr, "   -f               treat above file as fifo\n");
 	fprintf(stderr, "\n");
@@ -51,7 +52,8 @@ int main(int argc, char **argv)
 		.daemonize = false,
 		.conffile = IEEE1905_CONFFILE,
 		.confpath = IEEE1905_CONFFILE_PATH,
-		.debug_level = 2,
+		.loglevel = DEFAULT_LOGLEVEL,
+		.features = LOG_FEATURE_ALL,
 		.syslogging = false,
 		.logfile = NULL,
 		.logfile_isfifo = false,
@@ -110,7 +112,7 @@ int main(int argc, char **argv)
 			usage();
 			exit(0);
 		case 'd':
-			opts.debug_level++;
+			opts.loglevel++;
 			break;
 		case 's':
 			opts.ubus_sockpath = optarg;

@@ -992,15 +992,15 @@ int i1905_publish_extension_object(struct i1905_private *p, const char *objname)
 
 	ret = ubus_add_object(p->ctx, obj);
 	if (ret) {
-		fprintf(stderr, "Failed to add '%s' err = %s\n",
-			ubus_strerror(ret), objname);
+		i1905_dbg(LOG_DM, "Failed to add '%s' err = %s\n",
+			  ubus_strerror(ret), objname);
 		free(obj_methods);
 		free(obj_type);
 
 		return ret;
 	}
 
-	fprintf(stderr, "Added object '%s'\n", objname);
+	i1905_dbg(LOG_DM, "Added object '%s'\n", objname);
 
 	return 0;
 }
@@ -1034,10 +1034,10 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	int num_methods = ARRAY_SIZE(m);
 
 	if (!p->ctx) {
-		fprintf(stderr, "%s: connect to ubus!\n", __func__);
+		dbg("%s: connect to ubus!\n", __func__);
 		p->ctx = ubus_connect(NULL);
 		if (!p->ctx) {
-			fprintf(stderr, "Failed to connect to ubus\n");
+			dbg("Failed to connect to ubus\n");
 			return -1;
 		}
 		ubus_add_uloop(p->ctx);
@@ -1113,10 +1113,10 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 
 		ret = ubus_add_object(priv->ctx, &ifpriv->obj);
 		if (ret) {
-			fprintf(stderr, "Failed to publish '%s', err = %s\n",
-				objname, ubus_strerror(ret));
+			dbg("Failed to publish '%s', err = %s\n", objname,
+			    ubus_strerror(ret));
 		} else {
-			fprintf(stderr, "Added object '%s'\n", objname);
+			dbg("Added object '%s'\n", objname);
 		}
 		break;
 	}
@@ -1144,10 +1144,11 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 			free_iface_methods(&ifpriv->obj);
 			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
 			if (ret) {
-				fprintf(stderr, "Failed to delete; err = %s\n",
-					ubus_strerror(ret));
+				dbg("Failed to delete '%s', err = %s\n",
+				    ifpriv->obj.name, ubus_strerror(ret));
+			} else {
+				dbg("Removed object '%s'\n", ifpriv->obj.name);
 			}
-			dbg("%s: Removed %s\n", __func__, ifpriv->obj.name);
 			ifpriv->obj.id = OBJECT_INVALID;
 			free((void *)ifpriv->obj.name);
 			break;

@@ -165,8 +165,8 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 		struct neigh_entry *t;
 		char *ifname = NULL;
 
-		dbg7("FDB[%d] : " MACFMT "  port = %hu\n", i,
-		    MAC2STR(fdbs[i].macaddr), fdbs[i].port);
+		i1905_dbg(LOG_NEIGH, "FDB[%d] : " MACFMT "  port = %hu\n", i,
+			  MAC2STR(fdbs[i].macaddr), fdbs[i].port);
 
 		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
 		ifname = i1905_brport_to_ifname(priv, fdbs[i].port);
@@ -225,7 +225,8 @@ static int i1905_neigh_is_wifi_type(struct i1905_private *priv, char *ifname,
 
 
 	if (if_isbridge(ifname)) {
-		dbg("%s: '%s' is not allowed here\n", __func__, ifname);
+		i1905_dbg(LOG_NEIGH, "%s: '%s' is not allowed here\n",
+			  __func__, ifname);
 		return 0;
 	}
 
@@ -267,7 +268,7 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 		return 0;
 
 	if (!add) {
-		dbg("%s: NOP\n", __func__);
+		i1905_dbg(LOG_NEIGH, "%s: NOP\n", __func__);
 		return 0;
 	}
 
@@ -300,8 +301,8 @@ static int i1905_handle_neigh_tbl_change(struct i1905_private *priv, bool add,
 	}
 
 	if (type == NEIGH_TYPE_WIFI && !neigh_lookup(&priv->neigh_q, macaddr)) {
-		dbg("Do not create WiFi neigh " MACFMT " from RTM_NEWNEIGH event\n",
-		    MAC2STR(macaddr));
+		i1905_dbg(LOG_NEIGH, "Do not create WiFi neigh " MACFMT " from RTM_NEWNEIGH event\n",
+			  MAC2STR(macaddr));
 		return 0;
 	}
 
@@ -332,7 +333,7 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 	char state[128] = {0};
 
 
-	trace("%s: ------------->\n", __func__);
+	i1905_trace(LOG_NEIGH, "%s: ------------->\n", __func__);
 	if (!nlmsg_valid_hdr(hdr, sizeof(*ndm)))
 		return NL_SKIP;
 
@@ -355,9 +356,9 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 
 	if_indextoname(ndm->ndm_ifindex, ifname);
 
-	dbg("%s: [ %s ] Neigh " MACFMT " ip = %s on %s, state = %s\n",
-	     __func__, add ? "NEW" : "DEL", MAC2STR(macaddr), ipbuf, ifname,
-		rtnl_neigh_state2str(ndm->ndm_state, state, sizeof(state)));
+	i1905_dbg(LOG_NEIGH, "%s: [ %s ] Neigh " MACFMT " ip = %s on %s, state = %s\n",
+		  __func__, add ? "NEW" : "DEL", MAC2STR(macaddr), ipbuf, ifname,
+		  rtnl_neigh_state2str(ndm->ndm_state, state, sizeof(state)));
 
 	i1905_handle_neigh_tbl_change(priv, add, ifname, macaddr, &ip,
 				      ndm->ndm_state);
@@ -377,7 +378,8 @@ static int i1905_is_interface_ours(struct i1905_private *priv, const char *ifnam
 	list_for_each_entry(f, &priv->cfg.iflist, list) {
 		if (f->is_bridge && if_isbridge(f->ifname) &&
 		    if_nametoindex(f->ifname) == br_ifindex) {
-			dbg("%s belongs to %s managed by us\n", ifname, f->ifname);
+			i1905_dbg(LOG_MAIN, "%s belongs to %s managed by us\n",
+				  ifname, f->ifname);
 			return 1;
 		}
 	}
@@ -404,7 +406,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	int master = -1;
 
 
-	trace("%s: ------------->\n", __func__);
+	i1905_trace(LOG_MAIN, "%s: ------------->\n", __func__);
 
 	if (!nlmsg_valid_hdr(hdr, sizeof(*ifi)))
 		return NL_SKIP;
@@ -414,7 +416,9 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		return NL_SKIP;
 
 	nla_memcpy(ifname, nla[IFLA_IFNAME], 15);
-	dbg("%s: %s ifname = %s\n", __func__, add ? "NEWLINK" : "DELLINK", ifname);
+	i1905_dbg(LOG_MAIN, "%s: %s ifname = %s\n", __func__,
+		  add ? "NEWLINK" : "DELLINK", ifname);
+
 	if (!strncmp(ifname, "lo", 2))
 		return NL_SKIP;
 
@@ -471,9 +475,10 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		iface->carrier = carrier;
 	}
 
-	dbg("%s: %s (%d) family = %d, flags = 0x%x %s, opstate = %d, carrier = %d, master (%d) --->\n",
-	    add ? "NEWLINK" : "DELLINK", ifname, ifi->ifi_index,
-	    ifi->ifi_family, ifi->ifi_flags, flagstr, operstate, carrier, master);
+	i1905_dbg(LOG_MAIN, "%s: %s (%d) family = %d, flags = 0x%x %s, opstate = %d, carrier = %d, master (%d) --->\n",
+		  add ? "NEWLINK" : "DELLINK", ifname, ifi->ifi_index,
+		  ifi->ifi_family, ifi->ifi_flags, flagstr, operstate,
+		  carrier, master);
 
 	if (if_isbridge(ifname)) {
 		//TODO
@@ -497,8 +502,8 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	 * ifup: operstate = IF_OPER_UP
 	 */
 	if (operstate_xchg == -1 || carrier_xchg == -1 || delif) {
-		err("%s: %s either went down, link-lost or removed from bridge.\n",
-		    __func__, ifname);
+		i1905_dbg(LOG_MAIN, "%s: %s either went down, link-lost or removed from bridge.\n",
+			  __func__, ifname);
 
 		if (delif) {
 			i1905_remove_interface_object(priv, ifname);
@@ -508,7 +513,7 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 		neigh_set_unreachable(&priv->neigh_q, ifname);
 
 	} else if (operstate_xchg == 1 || carrier_xchg == 1 || addif) {
-		err("%s: %s is up or added to bridge\n", __func__, ifname);
+		i1905_dbg(LOG_MAIN, "%s: %s is up or added to bridge\n", __func__, ifname);
 		/* addif case is handled above */
 
 		neigh_probe_unreachable(&priv->neigh_q, ifname);
@@ -734,9 +739,9 @@ int i1905_get_known_neighbors(struct i1905_private *priv, char *ifname)
 	}
 
 #if 0
-	fprintf(stderr, "-------------------------------\n");
+	i1905_dbg(LOG_NEIGH, "-------------------------------\n");
 	neigh_queue_print(&priv->neigh_q);
-	fprintf(stderr, "-------------------------------\n");
+	i1905_dbg(LOG_NEIGH, "-------------------------------\n");
 #endif
 
 	return 0;

@@ -265,7 +265,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		if (num > 0) {
 			iface->ipaddrs = calloc(num, sizeof(struct ip_address));
 			if (!iface->ipaddrs) {
-				fprintf(stderr, "-ENOMEM!\n");
+				err("%s\n", "-ENOMEM!");
 				return -1;
 			}
 
@@ -291,7 +291,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	if (!iface->upstream)
 		i1905_dm_update_interface_non1905_nbrs(p, iface);
 
-	//fprintf(stderr, "Updating mediainfo for '%s'\n", iface->ifname);
+	i1905_dbg(LOG_DM, "Updating mediainfo for '%s'\n", iface->ifname);
 	if_getmediatype(iface->ifname, &mtype);
 	if (mtype == IF_MEDIA_WIFI) {
 		if (iface->mediainfo) {

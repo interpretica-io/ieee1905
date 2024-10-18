@@ -30,7 +30,7 @@ static struct cmdu_frag *alloc_frag(struct cmdu_buff *cmdu, size_t len)
 
 	frag = calloc(1, len + sizeof(*frag));
 	if (!frag) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -47,7 +47,7 @@ static struct cmdu_buff *alloc_cmdu(size_t size)
 
 	cmdu = cmdu_alloc_frame(size);
 	if (!cmdu) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -80,7 +80,7 @@ struct cmdu_buff *cmdu_fragment_octet(uint8_t *data, int datalen)
 
 		frag = alloc_frag(cmdu, sz);
 		if (!frag) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			dbg("%s: -ENOMEM\n", __func__);
 			goto out_free;
 		}
 		memcpy(frag->data, pos, sz);
@@ -137,7 +137,7 @@ struct cmdu_buff *cmdu_fragment_tlv(uint8_t *data, int datalen)
 		if (tlen < FRAG_DATA_SIZE_TLV) {
 			nextfrag = alloc_frag(cmdu, FRAG_DATA_SIZE_TLV);
 			if (!nextfrag) {
-				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				dbg("%s: -ENOMEM\n", __func__);
 				goto out_free;
 			}
 			rem = FRAG_DATA_SIZE_TLV;
@@ -158,7 +158,7 @@ struct cmdu_buff *cmdu_fragment_tlv(uint8_t *data, int datalen)
 		} else {
 			nextfrag = alloc_frag(cmdu, FRAG_DATA_SIZE_TLV);
 			if (!nextfrag) {
-				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				dbg("%s: -ENOMEM\n", __func__);
 				goto out_free;
 			}
 			rem = FRAG_DATA_SIZE_TLV;
@@ -175,7 +175,7 @@ struct cmdu_buff *cmdu_fragment_tlv(uint8_t *data, int datalen)
 		while (flen >= FRAG_DATA_SIZE) {
 			nextfrag = alloc_frag(cmdu, FRAG_DATA_SIZE_TLV);
 			if (!nextfrag) {
-				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				dbg("%s: -ENOMEM\n", __func__);
 				goto out_free;
 			}
 
@@ -192,7 +192,7 @@ struct cmdu_buff *cmdu_fragment_tlv(uint8_t *data, int datalen)
 		/* residue */
 		nextfrag = alloc_frag(cmdu, FRAG_DATA_SIZE_TLV);
 		if (!nextfrag) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			dbg("%s: -ENOMEM\n", __func__);
 			goto out_free;
 		}
 
@@ -313,7 +313,7 @@ static struct cmdu_frag_rx *cmdu_create_rxfrag(struct cmdu_buff *cmdu,
 
 	frag = calloc(1, sizeof(*frag));
 	if (!frag) {
-		fprintf(stderr, "calloc failed. err = NOMEM\n");
+		dbg("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -331,16 +331,16 @@ static struct cmdu_frag_rx *cmdu_create_rxfrag(struct cmdu_buff *cmdu,
 	frag->ageing_time = timeout;
 	timeradd_msecs(&tsp, frag->ageing_time, &frag->ageing_tmo);
 	frag->ageing_tmo.tv_usec = (frag->ageing_tmo.tv_usec / 1000) * 1000;
-	fprintf(stderr,
-		"CREATE frag: type = 0x%04x  mid = %hu (%d) datalen = %d  origin = " MACFMT " timeout = { %u (%jd:%jd) }\n",
-		cmdu_get_type(cmdu),
-		cmdu_get_mid(cmdu),
-		cmdu_get_fid(cmdu),
-		frag->tlen,
-		MAC2STR(cmdu_get_origin(cmdu)),
-		frag->ageing_time,
-		(intmax_t) frag->ageing_tmo.tv_sec,
-		(intmax_t) frag->ageing_tmo.tv_usec / 1000);
+	i1905_dbg(LOG_FRAG,
+		  "CREATE frag: type = 0x%04x  mid = %hu (%d) datalen = %d  origin = " MACFMT " timeout = { %u (%jd:%jd) }\n",
+		  cmdu_get_type(cmdu),
+		  cmdu_get_mid(cmdu),
+		  cmdu_get_fid(cmdu),
+		  frag->tlen,
+		  MAC2STR(cmdu_get_origin(cmdu)),
+		  frag->ageing_time,
+		  (intmax_t) frag->ageing_tmo.tv_sec,
+		  (intmax_t) frag->ageing_tmo.tv_usec / 1000);
 
 	return frag;
 }
@@ -362,9 +362,9 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 
 	frag = cmdufrag_lookup(rxfq, type, mid, fid, origin);
 	if (frag) {
-		fprintf(stderr,
-			"DROP duplicate: type = 0x%04x mid = %hu fid = %d origin = " MACFMT "\n",
-			type, mid, fid, MAC2STR(origin));
+		i1905_dbg(LOG_FRAG,
+			  "DROP duplicate: type = 0x%04x mid = %hu fid = %d origin = " MACFMT "\n",
+			  type, mid, fid, MAC2STR(origin));
 		cmdu_free(cmdu);
 		return -1;
 	}
@@ -375,17 +375,17 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 
 		q->pending_cnt++;
 
-		fprintf(stderr,
-			"ENQ: type = 0x%04x  mid = %hu fid = %d  origin = " MACFMT "\n",
-			type, mid, fid, MAC2STR(origin));
+		i1905_dbg(LOG_FRAG,
+			  "ENQ: type = 0x%04x  mid = %hu fid = %d  origin = " MACFMT "\n",
+			  type, mid, fid, MAC2STR(origin));
 
 		if (fid > 0) {
 			struct cmdu_frag_rx *firstfrag = NULL;
 
 			firstfrag = cmdufrag_lookup(rxfq, type, mid, 0, origin);
 			if (!firstfrag) {
-				fprintf(stderr,
-					"First fragment missing for mid = %hu\n", mid);
+				i1905_dbg(LOG_FRAG,
+					  "First fragment missing for mid = %hu\n", mid);
 				cmdu_fragqueue_free_entry(frag);
 				return -1;
 			}
@@ -394,8 +394,8 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 			firstfrag->last = frag;
 			firstfrag->tlen += frag->cmdu->datalen;
 			firstfrag->numfrags++;
-			fprintf(stderr, "%s: tlen = %d   numfrags = %d\n", __func__,
-				firstfrag->tlen, firstfrag->numfrags);
+			i1905_dbg(LOG_FRAG, "%s: tlen = %d   numfrags = %d\n",
+				  __func__, firstfrag->tlen, firstfrag->numfrags);
 
 			/* do not ageout fragments other than the first.
 			 * If the first one ages-out, then all the related
@@ -440,8 +440,8 @@ static void cmdu_frag_ageout(struct cmdufrag_queue *st, struct hlist_head *head,
 		if (!timercmp(&frag->ageing_tmo, &now, >)) {
 			st->pending_cnt--;
 			hlist_del(&frag->hlist, head);
-			fprintf(stderr, "Fragments from " MACFMT " aged out.\n",
-				MAC2STR(frag->origin));
+			i1905_dbg(LOG_FRAG, "Fragments from " MACFMT " aged out.\n",
+				  MAC2STR(frag->origin));
 			cmdu_fragqueue_delete_chain(frag);
 		} else {
 			struct timeval new_next_tmo = { 0 };
@@ -465,8 +465,8 @@ static void cmdu_fragqueue_ageing_timer_run(atimer_t *t)
 
 	getcurrtime(&nu);
 
-	fprintf(stderr, "\n Timer now = %jd.%jd   cnt = %d\n",
-		(intmax_t) nu.tv_sec, (intmax_t) nu.tv_usec, st->pending_cnt);
+	i1905_dbg(LOG_FRAG, "\n Timer now = %jd.%jd   cnt = %d\n",
+		  (intmax_t) nu.tv_sec, (intmax_t) nu.tv_usec, st->pending_cnt);
 
 	for (i = 0; i < NUM_FRAGMENTS; i++) {
 		if (hlist_empty(&st->table[i]))
@@ -503,7 +503,7 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	int idx;
 
 
-	fprintf(stderr, "%s() >>>>>>>>\n", __func__);
+	i1905_dbg(LOG_FRAG, "%s() Enter\n", __func__);
 	if (!lastfrag || !lastfrag->cdata)
 		return NULL;
 
@@ -522,9 +522,9 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		if (frag->type == type && frag->mid == mid &&
 			!memcmp(frag->origin, origin, 6)) {
 
-			fprintf(stderr, "DEFRAG: type: 0x%04x mid = %hu  fid = %d " \
-					"numfrags: %d\n", frag->type, frag->mid,
-					frag->fid, frag->numfrags);
+			i1905_dbg(LOG_FRAG, "DEFRAG: type: 0x%04x mid = %hu  fid = %d " \
+				  "numfrags: %d\n", frag->type, frag->mid,
+				  frag->fid, frag->numfrags);
 
 			hlist_del(&frag->hlist, &q->table[idx]);
 			q->pending_cnt -= frag->numfrags;
@@ -538,12 +538,12 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	/* alloc unfragmented cmdu */
 	cmdu = cmdu_alloc_frame(frag->tlen + 3);  /* including EOM if missing */
 	if (!cmdu) {
-		fprintf(stderr, "-ENOMEM\n");
+		dbg("-ENOMEM\n");
 		cmdu_fragqueue_delete_chain(frag);
 		return NULL;
 	}
 
-	fprintf(stderr, "%s: reassembled CMDU datalen = %d\n", __func__, frag->tlen);
+	i1905_dbg(LOG_FRAG, "%s: reassembled CMDU datalen = %d\n", __func__, frag->tlen);
 	cmdu_set_type(cmdu, type);
 	cmdu_set_mid(cmdu, mid);
 	memcpy(cmdu->origin, origin, 6);
@@ -557,18 +557,19 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 		cmdu->datalen += e->cmdu->datalen;
 		cmdu->tail += e->cmdu->datalen;
 	}
-	fprintf(stderr, "%s: reassembled CMDU datalen (%d), expected len (%d)\n", __func__, cmdu->datalen, frag->tlen);
+	i1905_dbg(LOG_FRAG, "%s: reassembled CMDU datalen (%d), expected len (%d)\n",
+		  __func__, cmdu->datalen, frag->tlen);
 
 	cmdu_fragqueue_delete_chain(frag);
 
-	fprintf(stderr, "frags sum = %d\n", fidsum);
+	i1905_dbg(LOG_FRAG, "frags sum = %d\n", fidsum);
 	if (fid * (fid + 1) != 2 * fidsum) {
-		fprintf(stderr, "Defrag Failure!\n");
+		i1905_dbg(LOG_FRAG, "Defrag Failure!\n");
 		cmdu_free(cmdu);
 		return NULL;
 	}
 
-	bufprintf(cmdu->data, cmdu->datalen, "=== DEFRAG CMDU ===");
+	bufprintf(cmdu->data, cmdu->datalen, "DEFRAG CMDU");
 
 	return cmdu;
 }

@@ -29,7 +29,8 @@ struct i1905_useropts {
 	bool daemonize;
 	const char *conffile;
 	const char *confpath;
-	int debug_level;
+	uint32_t features;
+	int loglevel;
 	const char *logfile;
 	bool logfile_isfifo;
 	bool syslogging;

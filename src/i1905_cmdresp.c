@@ -964,7 +964,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 		outifname[15] = '\0';
 		iface = i1905_ifname_to_interface(priv, outifname);
 		if (!iface || iface->exclude) {
-			dbg("%s: %s is not a 1905 interface\n", __func__, outifname);
+			i1905_dbg(LOG_CMD, "%s: %s is not a 1905 interface\n", __func__, outifname);
 			return -EINVAL;
 		}
 	}
@@ -1107,7 +1107,7 @@ int i1905_do_cmdu_rx(struct i1905_private *priv, void *args, void *out)
 		      blob_data(msg), blob_len(msg));
 
 	if (!tb[CMDU_RX_IFNAME]) {
-		dbg("%s: interface name is mandatory\n", __func__);
+		i1905_dbg(LOG_CMD, "%s: interface name is mandatory\n", __func__);
 		return -EINVAL;
 	}
 
@@ -1115,7 +1115,7 @@ int i1905_do_cmdu_rx(struct i1905_private *priv, void *args, void *out)
 	ifname[15] = '\0';
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
+		i1905_dbg(LOG_CMD, "%s: %s is not a 1905 interface\n", __func__, ifname);
 		return -EINVAL;
 	}
 

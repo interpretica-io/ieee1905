@@ -28,24 +28,81 @@
 
 extern const char *PROG_NAME;
 
+static int loglevel;
+static uint32_t features;
 static const char *logfile;
 static FILE *outfile;
 static int ffd = -1;
 static int ofd = -1;
-static int verbose;
 static bool syslogging;
 static bool logfile_isfifo;
 static const int syslog_level[] = { LOG_ERR, LOG_WARNING, LOG_INFO, LOG_DEBUG };
 
-void start_logging(void *args)
+uint32_t logfeature_to_enum(const char *s)
+{
+	if (!strncmp(s, "main", 4))
+		return BIT(LOG_MAIN);
+
+	if (!strncmp(s, "timer", 5))
+		return BIT(LOG_TIMER);
+
+	if (!strncmp(s, "neigh", 5))
+		return BIT(LOG_NEIGH);
+
+	if (!strncmp(s, "wsc", 3))
+		return BIT(LOG_WSC);
+
+	if (!strncmp(s, "cmd", 3))
+		return BIT(LOG_CMD);
+
+	if (!strncmp(s, "tx", 2))
+		return BIT(LOG_TX);
+
+	if (!strncmp(s, "rx", 2))
+		return BIT(LOG_RX);
+
+	if (!strncmp(s, "frag", 4))
+		return BIT(LOG_FRAG);
+
+	if (!strncmp(s, "dm", 2))
+		return BIT(LOG_DM);
+
+	if (!strncmp(s, "default", 7))
+		return BIT(LOG_DEFAULT);
+
+	if (!strncmp(s, "all", 3))
+		return LOG_FEATURE_ALL;
+
+	return 0;
+}
+
+const char *logfeature_to_string(uint32_t e)
+{
+	switch (e) {
+	case LOG_MAIN:    return "main";
+	case LOG_TIMER:   return "timer";
+	case LOG_NEIGH:   return "neigh";
+	case LOG_CMDU:    return "cmdu";
+	case LOG_WSC:     return "wsc";
+	case LOG_CMD:     return "cmd";
+	case LOG_TX:      return "tx";
+	case LOG_RX:      return "rx";
+	case LOG_FRAG:    return "frag";
+	case LOG_DM:      return "dm";
+	case LOG_DEFAULT: return "default";
+	}
+
+	return "";
+}
+
+void restart_logging(void *args)
 {
 	struct i1905_useropts *opts = args;
-
 
 	syslogging = opts->syslogging;
 	logfile = opts->logfile;
 	logfile_isfifo = opts->logfile_isfifo;
-	verbose = opts->debug_level;
+	loglevel = opts->loglevel;
 
 	if (syslogging)
 		openlog(PROG_NAME, 0, LOG_DAEMON);
@@ -111,12 +168,15 @@ static void log_timestamp(int fd)
 		tm_now->tm_sec);
 }
 
-void log_message(int level, const char *fmt, ...)
+void log_message(int feature, int level, const char *fmt, ...)
 {
 	va_list args;
 	int fd = -1;
 
-	if (level != 0x10 && level > verbose)
+	if (!(BIT(feature) & features))
+		return;
+
+	if (level > loglevel)
 		return;
 
 	va_start(args, fmt);
@@ -160,5 +220,5 @@ void log_cmdu(uint8_t *buf, size_t buflen, const char *ifname, bool is_rx)
 		 ifname ? ifname : "",
 		 buf ? cmdu : "");
 
-	log_message(0x10, "%s\n", jdata);
+	log_message(LOG_CMDU, LOG_ERR, "%s\n", jdata);
 }

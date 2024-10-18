@@ -25,6 +25,7 @@
 #include <libubox/utils.h>
 
 #include "timer.h"
+#include "debug.h"
 #include "util.h"
 #include "config.h"
 #include "cmdu.h"
@@ -52,7 +53,7 @@ static int extmodule_load(const char *path, const char *name, void **handle)
 
 	h = dlopen(abspath, flags);
 	if (!h) {
-		fprintf(stderr, "%s: Error: %s\n", __func__, dlerror());
+		i1905_err(LOG_MAIN, "%s: Error: %s\n", __func__, dlerror());
 		return -1;
 	}
 
@@ -77,9 +78,8 @@ int i1905_unload_extmodule(struct i1905_extmodule *mod)
 			mod->exit(mod->priv);
 
 		ret = extmodule_unload(mod->handle);
-		fprintf(stderr, "%s: ret = %d\n", __func__, ret);
 		list_del(&mod->list);
-		fprintf(stderr, "Unloaded extension\n");
+		i1905_info(LOG_MAIN, "Unloaded extension\n");
 
 		return ret;
 	}
@@ -107,7 +107,7 @@ struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 
 	pp = dlsym(handle, name);
 	if (!pp) {
-		fprintf(stderr, "Symbol '%s' not found\n", name);
+		i1905_err(LOG_MAIN, "Symbol '%s' not found\n", name);
 		return NULL;
 	}
 
@@ -123,7 +123,7 @@ struct i1905_extmodule *i1905_load_extmodule(struct i1905_private *priv,
 	if (p->init)
 		p->init(&p->priv, &i1905ctx);
 
-	fprintf(stderr, "Loaded extension %s (priv = 0x%p)\n", name, p->priv);
+	i1905_dbg(LOG_MAIN, "Loaded extension %s (priv = 0x%p)\n", name, p->priv);
 
 	return p;
 }
@@ -146,7 +146,7 @@ int extmodules_load(int argc, char *argv[], struct list_head *extensions)
 
 		pp = dlsym(handle, argv[i]);
 		if (!pp) {
-			fprintf(stderr, "Symbol '%s' not found\n", argv[i]);
+			i1905_dbg(LOG_MAIN, "Symbol '%s' not found\n", argv[i]);
 			continue;
 		}
 
@@ -1005,11 +1005,11 @@ int ieee1905_get_neighbor_info(void *ieee1905, uint8_t *aladdr, void *buf, size_
 			break;
 	}
 
-	fprintf(stderr, "Nbr " MACFMT" data ---\n", MAC2STR(dev->aladdr));
+	i1905_dbg(LOG_DM, "Nbr " MACFMT" data ---\n", MAC2STR(dev->aladdr));
 	for (i = 0; i < rsz; i++) {
-		fprintf(stderr, "%02x ", ((uint8_t *)buf)[i] & 0xff);
+		i1905_dbg(LOG_DM, "%02x ", ((uint8_t *)buf)[i] & 0xff);
 	}
-	fprintf(stderr, "\n");
+	i1905_dbg(LOG_DM, "\n");
 
 	return 0;
 }

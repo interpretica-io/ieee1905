@@ -61,7 +61,7 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 2);
 	if (ret)
@@ -92,7 +92,7 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -141,7 +141,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 1);
 	if (ret)
@@ -149,7 +149,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Discard topo notification from aladdr = 0!\n",
 			__func__);
 
@@ -158,7 +158,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -169,7 +169,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 
 	ret = i1905_dm_neighbor_changed(iface, aladdr_origin);
 	if (ret) {
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Error handling neighbor " MACFMT" change notification\n",
 			__func__, MAC2STR(aladdr_origin));
 	}
@@ -180,7 +180,7 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, iface->aladdr,
 			       ETHERTYPE_1905, rxf);
 	if (ret)
-		fprintf(stderr, "Error sending relaying TOPOLOGY_CHANGE\n");
+		i1905_dbg(LOG_RX, "Error sending relaying TOPOLOGY_CHANGE\n");
 
 	//TODO: processed by extensions; use meaningful flag
 	if (rxf->flags == 1)
@@ -205,7 +205,7 @@ int i1905_handle_topology_query(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -224,11 +224,11 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -367,7 +367,7 @@ int i1905_handle_link_metric_query(const char *ifname, uint8_t *from,
 
 		memcpy(nbr, lq->nbr_macaddr, 6);
 		if (hwaddr_is_zero(nbr)) {
-			fprintf(stderr, "%s: Discard link query for nbr-aladdr = 0!\n",
+			i1905_dbg(LOG_RX, "%s: Discard link query for nbr-aladdr = 0!\n",
 				__func__);
 
 			return -1;
@@ -376,7 +376,7 @@ int i1905_handle_link_metric_query(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -399,7 +399,7 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -414,7 +414,7 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 		if (hwaddr_is_zero(txl->aladdr) ||
 			hwaddr_is_zero(txl->neighbor_aladdr)) {
 
-			fprintf(stderr, "%s: Discard Tx-link response (aladdr = 0!)\n",
+			i1905_dbg(LOG_RX, "%s: Discard Tx-link response (aladdr = 0!)\n",
 				__func__);
 
 			return -1;
@@ -434,7 +434,7 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 		if (hwaddr_is_zero(rxl->aladdr) ||
 			hwaddr_is_zero(rxl->neighbor_aladdr)) {
 
-			fprintf(stderr, "%s: Discard Rx-link response\n",
+			i1905_dbg(LOG_RX, "%s: Discard Rx-link response\n",
 				__func__);
 
 			return -1;
@@ -462,16 +462,16 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard ap-autoconfig search from localhost\n");
+		i1905_dbg(LOG_RX, "Discard ap-autoconfig search from localhost\n");
 		return 0;
 	}
 
@@ -512,7 +512,7 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, rxf->origin,
 			       ETHERTYPE_1905, rxf);
 	if (ret)
-		fprintf(stderr, "Error sending AP_AUTOCONFIG_SEARCH\n");
+		i1905_dbg(LOG_RX, "Error sending AP_AUTOCONFIG_SEARCH\n");
 
 	/* processed by extensions; don't proceed further */
 	if (rxf->flags == 1)
@@ -557,12 +557,12 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard ap-autoconfig response from localhost\n");
+		i1905_dbg(LOG_RX, "Discard ap-autoconfig response from localhost\n");
 		return 0;
 	}
 
@@ -588,12 +588,12 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	if (!hwaddr_is_zero(self->netregistrar[freq->band]) &&
 	    !hwaddr_equal(self->netregistrar[freq->band], from)) {
 		//TODO: notify another registrar or duplicate found
-		fprintf(stderr, "WARN! Multiple registrars for band = %d detected!\n",
+		i1905_dbg(LOG_RX, "WARN! Multiple registrars for band = %d detected!\n",
 			freq->band);
 	} else {
 		memcpy(self->netregistrar[freq->band], from, 6);
 		//TODO: notify discovered registrar
-		fprintf(stderr, "INFO! Registrar for band = %d detected!\n",
+		i1905_dbg(LOG_RX, "INFO! Registrar for band = %d detected!\n",
 			freq->band);
 
 		/* (re)set upstream interface */
@@ -618,7 +618,7 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		return 0;
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	/* Send WSC-M1 for each unconfigured 1905 WiFi radios */
 	list_for_each_entry(ifs, &self->iflist, list) {
@@ -635,7 +635,7 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 			if (!((struct i1905_interface_private *)ifs->priv)->configured) {
 				ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from);
 				if (ret) {
-					fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
+					i1905_dbg(LOG_RX, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 					break;
 				}
 				dbg("Sending WSC-M1 for %s\n", ifs->ifname);
@@ -665,16 +665,16 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard ap-autoconfig renew from localhost\n");
+		i1905_dbg(LOG_RX, "Discard ap-autoconfig renew from localhost\n");
 		return 0;
 	}
 
@@ -700,7 +700,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 			       ETHERTYPE_1905, rxf);
 	}
 	if (ret)
-		fprintf(stderr, "Error relaying AP_AUTOCONFIG_RENEW\n");
+		i1905_dbg(LOG_RX, "Error relaying AP_AUTOCONFIG_RENEW\n");
 
 
 	//TODO: processed by extensions; use meaningful flag
@@ -709,7 +709,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 
 
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Discard ap-autoconfig renew for role != registrar\n",
 			__func__);
 		return -1;
@@ -717,7 +717,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 
 	freq = (struct tlv_supported_band *)tv[2][0]->data;
 	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Discard ap-autoconfig renew for invalid WiFi band\n",
 			__func__);
 		return -1;
@@ -728,7 +728,7 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 			//TODO: check band in supported-bands
 			ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from); //FIXME priv
 			if (ret) {
-				fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
+				i1905_dbg(LOG_RX, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 				break;
 			}
 		}
@@ -750,13 +750,13 @@ static int i1905_wsc_process_m1(struct i1905_interface_private *pif,
 
 	ret = wsc_msg_get_attr(msg, msglen, ATTR_RF_BANDS, &band, &attrlen);
 	if (ret) {
-		fprintf(stderr, "Error getting band from wsc msg\n");
+		i1905_dbg(LOG_RX, "Error getting band from wsc msg\n");
 		return ret;
 	}
 
 	ret = i1905_get_apsettings_for_band(priv, band, &cred);
 	if (ret) {
-		fprintf(stderr, "No registrar config for band %u found\n", band);
+		i1905_dbg(LOG_RX, "No registrar config for band %u found\n", band);
 		return -1;
 	}
 
@@ -780,8 +780,8 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	int ret;
 
 
-	trace("%s: Process M2. ingress ifname = %s (cookie = %s)\n",
-	      __func__, iface->ifname, ifname);
+	i1905_trace(LOG_RX, "%s: Process M2. ingress ifname = %s (cookie = %s)\n",
+		    __func__, iface->ifname, ifname);
 
 	if (!cookie) {
 		dbg("cookie = NULL! Valid cookie expected for WSC-M2\n");
@@ -812,11 +812,11 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	ifpriv->configured = true;
 
 #if 1	// TESTING
-	fprintf(stderr, "####################################################\n");
-	fprintf(stderr, "Ssid : %s   (len = %zu)\n", out.ssid, out.ssidlen);
-	fprintf(stderr, "Key  : %s   (len = %zu)\n", out.key, out.keylen);
-	fprintf(stderr, "Band : %d\n", wsc->cred.band == WPS_RF_24GHZ ? 2 : 5);
-	fprintf(stderr, "####################################################\n");
+	i1905_dbg(LOG_RX, "####################################################\n");
+	i1905_dbg(LOG_RX, "Ssid : %s   (len = %zu)\n", out.ssid, out.ssidlen);
+	i1905_dbg(LOG_RX, "Key  : %s   (len = %zu)\n", out.key, out.keylen);
+	i1905_dbg(LOG_RX, "Band : %d\n", wsc->cred.band == WPS_RF_24GHZ ? 2 : 5);
+	i1905_dbg(LOG_RX, "####################################################\n");
 #endif
 
 	/* prepare ap settings and update config */
@@ -856,11 +856,11 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 		return 0;
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -877,11 +877,11 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 	wsc_msgtype = wsc_get_message_type(msg, msglen);
 	switch (wsc_msgtype) {
 	case WPS_M1:
-		fprintf(stderr, "Received WPS M1\n");
+		i1905_dbg(LOG_RX, "Received WPS M1\n");
 		ret = i1905_wsc_process_m1(iface->priv, msg, msglen, mid, from);
 		break;
 	case WPS_M2:
-		fprintf(stderr, "Received WPS M2\n");
+		i1905_dbg(LOG_RX, "Received WPS M2\n");
 
 		ret = cmdu_ackq_dequeue(&p->txack_q,
 					CMDU_TYPE_AP_AUTOCONFIGURATION_WSC,
@@ -891,14 +891,14 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 						   mid, from, m1_cookie);
 			free(m1_cookie);
 		} else {
-			fprintf(stderr,
+			i1905_dbg(LOG_RX,
 				"%s: drop unexpected WSC-M2 CMDU (mid = %d)\n",
 				__func__, mid);
 			return -1;
 		}
 		break;
 	default:
-		fprintf(stderr, "Received WPS msgtype %u\n", wsc_msgtype);
+		i1905_dbg(LOG_RX, "Received WPS msgtype %u\n", wsc_msgtype);
 		return -1;
 	}
 
@@ -926,7 +926,7 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Discard PBC event from aladdr = 0!\n",
 			__func__);
 
@@ -943,12 +943,12 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard pbc notification from localhost\n");
+		i1905_dbg(LOG_RX, "Discard pbc notification from localhost\n");
 		return 0;
 	}
 
@@ -1008,7 +1008,7 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Discard PBC event from aladdr = 0!\n",
 			__func__);
 
@@ -1036,11 +1036,11 @@ int i1905_handle_higherlayer_query(const char *ifname, uint8_t *from,
 		return 0;
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
@@ -1059,7 +1059,7 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	trace("%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 6);
 	if (ret)
@@ -1067,7 +1067,7 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Discard higherlayer response from aladdr = 0!\n",
 			__func__);
 
@@ -1078,7 +1078,7 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 	if (profile->version != PROFILE_1905_1 &&
 	    profile->version != PROFILE_1905_1A) {
 
-		fprintf(stderr,
+		i1905_dbg(LOG_RX,
 			"%s: Discard higherlayer response (invalid profile)!\n",
 				__func__);
 		return -1;
@@ -1086,12 +1086,12 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		fprintf(stderr, "Error! ifname_to_interface(%s)\n", ifname);
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
 		return -1;
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		fprintf(stderr, "Discard higher-layer response from localhost\n");
+		i1905_dbg(LOG_RX, "Discard higher-layer response from localhost\n");
 		return 0;
 	}
 

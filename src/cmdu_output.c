@@ -60,7 +60,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 
 	frm = cmdu_alloc_default();
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -73,7 +73,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 	lldpbuf = calloc(1, 256 * sizeof(uint8_t));
 	if (!lldpbuf) {
 		cmdu_free(frm);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -84,7 +84,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 
 	ret = cmdu_put(frm, lldpbuf, 9);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put()\n", __func__);
 		cmdu_free(frm);
 		free(lldpbuf);
 		return -1;
@@ -98,7 +98,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 
 	ret = cmdu_put(frm, lldpbuf, 9);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put()\n", __func__);
 		cmdu_free(frm);
 		free(lldpbuf);
 		return -1;
@@ -111,7 +111,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 
 	ret = cmdu_put(frm, lldpbuf, 4);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put()\n", __func__);
 		cmdu_free(frm);
 		free(lldpbuf);
 		return -1;
@@ -120,7 +120,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 	ret = i1905_send_cmdu(iface->priv, iface->vid, MCAST_LLDP, iface->aladdr,
 			      ETHERTYPE_LLDP, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending BRIDGE DISCOVERY\n");
+		i1905_dbg(LOG_TX, "Error sending BRIDGE DISCOVERY\n");
 	}
 
 	free(lldpbuf);
@@ -142,7 +142,7 @@ struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_DISCOVERY, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -150,7 +150,7 @@ struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 	t = cmdu_reserve_tlv(frm, 6);
 	if (!t) {
 		cmdu_free(frm);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -159,7 +159,7 @@ struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 	memcpy(t->data, iface->aladdr, 6);
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -179,7 +179,7 @@ struct cmdu_buff *i1905_build_topology_discovery(struct i1905_interface *iface)
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -207,7 +207,7 @@ int i1905_send_topology_discovery(struct i1905_interface *iface)
 	ret = i1905_send_cmdu(iface->priv, iface->vid, MCAST_1905, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending TOPOLOGY_DISCOVERY\n");
+		i1905_dbg(LOG_TX, "Error sending TOPOLOGY_DISCOVERY\n");
 	}
 
 	cmdu_free(frm);
@@ -233,7 +233,7 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_QUERY, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -242,7 +242,7 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending TOPOLOGY QUERY\n");
+		i1905_dbg(LOG_TX, "Error sending TOPOLOGY QUERY\n");
 	}
 
 	cmdu_free(frm);
@@ -292,7 +292,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	memset(local_ifnames, 0, lsz);
 	resp = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_RESPONSE, &mid);
 	if (!resp) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -390,12 +390,12 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	}
 	devinfo->num_interface += i;
 
-	dbg7("%s: TOPOLOGY_RESPONSE num-interfaces = %d\n", __func__,
+	dbg("%s: TOPOLOGY_RESPONSE num-interfaces = %d\n", __func__,
 	     devinfo->num_interface);
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -435,7 +435,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 			}
 			ret = cmdu_put_tlv(resp, t);
 			if (ret) {
-				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
 				return NULL;
 			}
@@ -456,7 +456,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		if (lif->lo || hwaddr_is_zero(lif->macaddr))
 			continue;
 
-		dbg7("%s: Adding non-1905nbr for iface %s (" MACFMT ")\n", __func__,
+		dbg("%s: Adding non-1905nbr for iface %s (" MACFMT ")\n", __func__,
 		     lif->ifname, MAC2STR(lif->macaddr));
 
 		t = cmdu_reserve_tlv(resp, rem);
@@ -478,14 +478,14 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 			if (rem >= sizeof(*non)) {
 				t->len += sizeof(*non);
 				memcpy(non->macaddr, nnbr->macaddr, 6);
-				dbg7(MACFMT"\n", MAC2STR(non->macaddr));
+				dbg(MACFMT"\n", MAC2STR(non->macaddr));
 				rem -= sizeof(*non);
 			}
 		}
 
 		ret = cmdu_put_tlv(resp, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(resp);
 			return NULL;
 		}
@@ -511,7 +511,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 		if (!has_neighbor)
 			continue;
 
-		dbg7("%s: Adding 1905nbr for iface %s (" MACFMT ")\n", __func__,
+		dbg("%s: Adding 1905nbr for iface %s (" MACFMT ")\n", __func__,
 		     lif->ifname, MAC2STR(lif->macaddr));
 
 		t = cmdu_reserve_tlv(resp, rem);
@@ -537,7 +537,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 				t->len += sizeof(*nbr);
 				memcpy(nbr->aladdr, nif->aladdr, 6);
 				nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
-				dbg7(MACFMT"\n", MAC2STR(nbr->aladdr));
+				dbg(MACFMT"\n", MAC2STR(nbr->aladdr));
 				rem -= sizeof(*nbr);
 				i++;
 			}
@@ -545,7 +545,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 
 		ret = cmdu_put_tlv(resp, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(resp);
 			return NULL;
 		}
@@ -597,7 +597,7 @@ struct cmdu_buff *i1905_build_link_metric_query(struct i1905_interface *iface)
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_QUERY, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -615,7 +615,7 @@ struct cmdu_buff *i1905_build_link_metric_query(struct i1905_interface *iface)
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -690,7 +690,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_RESPONSE, &mid);
 	if (!resp) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -716,7 +716,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 
 			ret = cmdu_put_tlv(resp, t);
 			if (ret) {
-				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
 				return NULL;
 			}
@@ -787,7 +787,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 
 			ret = cmdu_put_tlv(resp, t);
 			if (ret) {
-				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
 				return NULL;
 			}
@@ -858,7 +858,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 
 			ret = cmdu_put_tlv(resp, t);
 			if (ret) {
-				fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+				i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 				cmdu_free(resp);
 				return NULL;
 			}
@@ -910,7 +910,7 @@ struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *ifac
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_TOPOLOGY_NOTIFICATION, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -926,7 +926,7 @@ struct cmdu_buff *i1905_build_topology_notification(struct i1905_interface *ifac
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -1145,7 +1145,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_renew(struct i1905_interface *iface,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -1162,7 +1162,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_renew(struct i1905_interface *iface,
 	t->data[0] = 0x00;
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -1180,7 +1180,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_renew(struct i1905_interface *iface,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -1247,7 +1247,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_response(struct i1905_interface *ifa
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE, &mid);
 	if (!resp) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1262,7 +1262,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_response(struct i1905_interface *ifa
 	t->data[0] = 0x00;
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -1280,7 +1280,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_response(struct i1905_interface *ifa
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -1337,7 +1337,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 
 	ret = wsc_build_m1(&pif->wsc->cred, &m1, &m1_size, &key);
 	if (ret) {
-		fprintf(stderr, "Failed to build WSC M1 frame!\n");
+		i1905_dbg(LOG_TX, "Failed to build WSC M1 frame!\n");
 		return ret;
 	}
 
@@ -1363,7 +1363,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -1378,7 +1378,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 	memcpy(t->data, m1, m1_size);
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return -1;
 	}
@@ -1390,7 +1390,7 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 
 	ret = i1905_send_cmdu(out_pif, iface->vid, dest, iface->aladdr, ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M1\n");
+		i1905_dbg(LOG_TX, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 	}
 
 	cmdu_free(frm);
@@ -1420,7 +1420,7 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 
 	ret = wsc_build_m2(m1, m1_size, cred, NULL, 0, &m2, &m2_size);
 	if (ret) {
-		fprintf(stderr, "Error building WSC M2 for '%s'\n", iface->ifname);
+		i1905_dbg(LOG_TX, "Error building WSC M2 for '%s'\n", iface->ifname);
 		return ret;
 	}
 
@@ -1429,7 +1429,7 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -1444,7 +1444,7 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 	memcpy(t->data, m2, m2_size);
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return -1;
 	}
@@ -1456,7 +1456,7 @@ int i1905_send_ap_autoconfig_wsc_m2(struct i1905_interface_private *out_pif,
 
 	ret = i1905_send_cmdu(out_pif, iface->vid, dest, iface->aladdr, ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending AP_AUTOCONFIG_WSC_M2\n");
+		i1905_dbg(LOG_TX, "Error sending AP_AUTOCONFIG_WSC_M2\n");
 	}
 
 	cmdu_free(frm);
@@ -1482,7 +1482,7 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_QUERY, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
 
@@ -1491,7 +1491,7 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 	ret = i1905_send_cmdu(iface->priv, iface->vid, dest, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending TOPOLOGY QUERY\n");
+		i1905_dbg(LOG_TX, "Error sending TOPOLOGY QUERY\n");
 	}
 
 	cmdu_free(frm);
@@ -1535,7 +1535,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	resp = cmdu_alloc_simple(CMDU_TYPE_HIGHER_LAYER_RESPONSE, &mid);
 	if (!resp) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -1551,7 +1551,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -1570,7 +1570,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -1590,7 +1590,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -1611,7 +1611,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 		ret = cmdu_put_tlv(resp, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(resp);
 			return NULL;
 		}
@@ -1716,7 +1716,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -1796,7 +1796,7 @@ struct cmdu_buff *i1905_build_higher_layer_response(struct i1905_interface *ifac
 
 	ret = cmdu_put_tlv(resp, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(resp);
 		return NULL;
 	}
@@ -1858,7 +1858,7 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_me
 
 		frm = cmdu_alloc_simple(CMDU_TYPE_PUSH_BUTTON_EVENT_NOTIFICATION, &mid);
 		if (!frm) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			dbg("%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -1877,7 +1877,7 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_me
 
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
 			return -1;
 		}
@@ -1906,7 +1906,7 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_me
 
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
 			return -1;
 		}
@@ -1916,7 +1916,7 @@ int i1905_send_pbc_event_notification(struct i1905_private *priv, uint8_t num_me
 		ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
-			fprintf(stderr, "Error sending PBC_EVENT_NOTIFICATION\n");
+			i1905_dbg(LOG_TX, "Error sending PBC_EVENT_NOTIFICATION\n");
 		}
 
 		cmdu_free(frm);
@@ -1950,7 +1950,7 @@ int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macadd
 
 		frm = cmdu_alloc_simple(CMDU_TYPE_PUSH_BUTTON_JOIN_NOTIFICATION, &mid);
 		if (!frm) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
+			i1905_dbg(LOG_TX, "%s: -ENOMEM\n", __func__);
 			return -1;
 		}
 
@@ -1969,7 +1969,7 @@ int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macadd
 
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
 			return -1;
 		}
@@ -1989,18 +1989,18 @@ int i1905_send_pbc_join_notification(struct i1905_private *priv, uint8_t *macadd
 		memcpy(join->new_macaddr, new_macaddr, 6);
 		ret = cmdu_put_tlv(frm, t);
 		if (ret) {
-			fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+			i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 			cmdu_free(frm);
 			return -1;
 		}
 
 		cmdu_put_eom(frm);
 
-		fprintf(stderr, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
+		i1905_dbg(LOG_TX, "%s:%d: ifname = %s\n", __func__, __LINE__, ifs->ifname);
 		ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 				      ETHERTYPE_1905, frm);
 		if (ret) {
-			fprintf(stderr, "Error sending PBC_JOIN_NOTIFICATION\n");
+			i1905_dbg(LOG_TX, "Error sending PBC_JOIN_NOTIFICATION\n");
 		}
 
 		cmdu_free(frm);
@@ -2021,12 +2021,12 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 
 
 	if (argc > 2) {
-		fprintf(stderr, "%s: -EINVAL\n", __func__);
+		i1905_dbg(LOG_TX, "%s: -EINVAL\n", __func__);
 		return NULL;
 	}
 
 	if (argv[0] && strlen(argv[0]) != 6) {
-		fprintf(stderr, "%s: invalid OUI length\n", __func__);
+		i1905_dbg(LOG_TX, "%s: invalid OUI length\n", __func__);
 		return NULL;
 	}
 
@@ -2035,7 +2035,7 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 
 	frm = cmdu_alloc_simple(CMDU_TYPE_VENDOR_SPECIFIC, &mid);
 	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -2043,7 +2043,7 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 	t = cmdu_reserve_tlv(frm, 3 + datalen);
 	if (!t) {
 		cmdu_free(frm);
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		dbg("%s: -ENOMEM\n", __func__);
 		return NULL;
 	}
 
@@ -2061,7 +2061,7 @@ struct cmdu_buff *i1905_build_vendor_specific(struct i1905_interface *iface,
 
 	ret = cmdu_put_tlv(frm, t);
 	if (ret) {
-		fprintf(stderr, "%s: error: cmdu_put_tlv()\n", __func__);
+		i1905_dbg(LOG_TX, "%s: error: cmdu_put_tlv()\n", __func__);
 		cmdu_free(frm);
 		return NULL;
 	}
@@ -2089,7 +2089,7 @@ int i1905_send_vendor_specific(struct i1905_interface *iface, int argc, char *ar
 	ret = i1905_send_cmdu(iface->priv, iface->vid, MCAST_1905, iface->aladdr,
 			      ETHERTYPE_1905, frm);
 	if (ret) {
-		fprintf(stderr, "Error sending VENDOR_SPECIFIC\n");
+		i1905_dbg(LOG_TX, "Error sending VENDOR_SPECIFIC\n");
 	}
 
 	cmdu_free(frm);

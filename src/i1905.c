@@ -2223,7 +2223,7 @@ int i1905_main(void *user_options)
 	if (opts->daemonize)
 		do_daemonize(opts->pidfile);
 
-	start_logging(opts);
+	restart_logging(opts);
 
 	ret = i1905_init(&i1905_handle, opts);
 	if (ret) {

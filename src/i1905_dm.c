@@ -51,7 +51,7 @@
 
 
 #define prlink(m,a,b,c,d)	\
-	dbg("%s: %s {" MACFMT ", " MACFMT " ---- " MACFMT ", " MACFMT "}\n", \
+	i1905_dbg(LOG_DM, "%s: %s {" MACFMT ", " MACFMT " ---- " MACFMT ", " MACFMT "}\n", \
 	    __func__, m, MAC2STR(a), MAC2STR(b), MAC2STR(c), MAC2STR(d));
 
 
@@ -93,7 +93,7 @@ struct i1905_bridge_tuple *i1905_dm_neighbor_brtuple_create(int num_macaddr)
 
 	br = calloc(1, sizeof(*br) + 6 * num_macaddr);
 	if (!br) {
-		fprintf(stderr, "-ENOMEM\n");
+		err("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -108,7 +108,7 @@ struct i1905_net_non1905_neighbor *i1905_dm_neighbor_non1905_nbr_create(void)
 
 	xnbr = calloc(1, sizeof(*xnbr));
 	if (!xnbr) {
-		fprintf(stderr, "-ENOMEM\n");
+		err("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -163,7 +163,7 @@ struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface
 
 	ifpeer = calloc(1, sizeof(*ifpeer));
 	if (!ifpeer) {
-		fprintf(stderr, "-ENOMEM\n");
+		err("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -227,7 +227,7 @@ struct i1905_ipv4 *i1905_dm_ipv4_create(void)
 
 	ip = calloc(1, sizeof(*ip));
 	if (!ip) {
-		fprintf(stderr, "-ENOMEM\n");
+		err("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -240,7 +240,7 @@ struct i1905_ipv6 *i1905_dm_ipv6_create(void)
 
 	ip = calloc(1, sizeof(*ip));
 	if (!ip) {
-		fprintf(stderr, "-ENOMEM\n");
+		err("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -288,7 +288,7 @@ struct i1905_interface *i1905_dm_neighbor_interface_create(void)
 
 	rif = calloc(1, sizeof(*rif));
 	if (!rif) {
-		fprintf(stderr, "-ENOMEM\n");
+		err("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -528,7 +528,7 @@ struct i1905_device *i1905_dm_neighbor_create(void)
 
 	rdev = calloc(1, sizeof(*rdev));
 	if (!rdev) {
-		fprintf(stderr, "-ENOMEM\n");
+		err("-ENOMEM\n");
 		return NULL;
 	}
 
@@ -642,7 +642,7 @@ int i1905_dm_neighbor_update_non1905_nbrlist(struct i1905_device *rdev, struct t
 	if (!rif) {
 		rif = i1905_dm_neighbor_interface_create();
 		if (!rif) {
-			fprintf(stderr, "-ENOMEM\n");
+			err("-ENOMEM\n");
 			return -1;
 		}
 
@@ -685,7 +685,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 	if (!rif) {
 		rif = i1905_dm_neighbor_interface_create();
 		if (!rif) {
-			fprintf(stderr, "-ENOMEM\n");
+			err("-ENOMEM\n");
 			return -1;
 		}
 
@@ -714,7 +714,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 		} else {
 			nif = i1905_remote_link_create(rif);
 			if (!nif) {
-				fprintf(stderr, "-ENOMEM\n");
+				err("-ENOMEM\n");
 				return -1;
 			}
 			memcpy(nif->aladdr, nbr->nbr[j].aladdr, 6);
@@ -830,7 +830,7 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 
 		br = i1905_dm_neighbor_brtuple_create(num_macaddrs);
 		if (!br) {
-			fprintf(stderr, "-ENOMEM\n");
+			err("-ENOMEM\n");
 			return -1;
 		}
 
@@ -917,7 +917,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_private *priv,
 		if (!rif) {
 			rif = i1905_dm_neighbor_interface_create();
 			if (!rif) {
-				fprintf(stderr, "-ENOMEM\n");
+				err("-ENOMEM\n");
 				return -1;
 			}
 
@@ -930,7 +930,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_private *priv,
 			if (tif->sizeof_mediainfo > 0) {
 				rif->mediainfo = calloc(1, tif->sizeof_mediainfo);
 				if (!rif->mediainfo) {
-					fprintf(stderr, "-ENOMEM\n");
+					err("-ENOMEM\n");
 					return -1;
 				}
 
@@ -950,7 +950,7 @@ int i1905_dm_neighbor_update_devinfo(struct i1905_private *priv,
 
 				rif->mediainfo = calloc(1, tif->sizeof_mediainfo);
 				if (!rif->mediainfo) {
-					fprintf(stderr, "-ENOMEM\n");
+					err("-ENOMEM\n");
 					return -1;
 				}
 
@@ -1009,7 +1009,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 	if (!rif) {
 		rif = i1905_dm_neighbor_interface_create();
 		if (!rif) {
-			fprintf(stderr, "-ENOMEM\n");
+			err("-ENOMEM\n");
 			return -1;
 		}
 
@@ -1040,7 +1040,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			} else {
 				nif = i1905_remote_link_create(rif);
 				if (!nif) {
-					fprintf(stderr, "-ENOMEM\n");
+					err("-ENOMEM\n");
 					return -1;
 				}
 				newlink = 1;
@@ -1068,7 +1068,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			} else {
 				nif = i1905_remote_link_create(rif);
 				if (!nif) {
-					fprintf(stderr, "-ENOMEM\n");
+					err("-ENOMEM\n");
 					return -1;
 				}
 				newlink = 1;
@@ -1180,7 +1180,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 			if (!rif) {
 				rif = i1905_dm_neighbor_interface_create();
 				if (!rif) {
-					fprintf(stderr, "-ENOMEM\n");
+					err("-ENOMEM\n");
 					return -1;
 				}
 
@@ -1205,7 +1205,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 
 			ip4 = i1905_dm_ipv4_create();
 			if (!ip4) {
-				fprintf(stderr, "-ENOMEM\n");
+				err("-ENOMEM\n");
 				return -ENOMEM;
 			}
 
@@ -1250,7 +1250,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 			if (!rif) {
 				rif = i1905_dm_neighbor_interface_create();
 				if (!rif) {
-					fprintf(stderr, "-ENOMEM\n");
+					err("-ENOMEM\n");
 					return -1;
 				}
 
@@ -1275,7 +1275,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 
 			ip6 = i1905_dm_ipv6_create();
 			if (!ip6) {
-				fprintf(stderr, "-ENOMEM\n");
+				err("-ENOMEM\n");
 				return -ENOMEM;
 			}
 
@@ -1310,7 +1310,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 
 	rdev = i1905_dm_neighbor_lookup(iface, aladdr);
 	if (!rdev) {
-		fprintf(stderr, "ALERT! received CMDU from unknown device\n");
+		i1905_dbg(LOG_DM, "ALERT! received CMDU from unknown device\n");
 		return -99;
 	}
 
@@ -1354,7 +1354,7 @@ int i1905_dm_neighbor_update(struct i1905_interface *iface, uint8_t *aladdr,
 		ret = i1905_dm_neighbor_update_ipv6(rdev, t);
 		break;
 	default:
-		fprintf(stderr, "%s: Unhandled TLV %d\n", __func__, t->type);
+		i1905_dbg(LOG_CMDU, "%s: Unhandled TLV 0x%02X\n", __func__, t->type);
 		break;
 	}
 
@@ -1381,7 +1381,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	if (!rdev) {
 		rdev = i1905_dm_neighbor_create();
 		if (!rdev) {
-			fprintf(stderr, "%s: failed to create nbr-device\n", __func__);
+			i1905_dbg(LOG_DM, "%s: failed to create nbr-device\n", __func__);
 			return -1;
 		}
 
@@ -1389,8 +1389,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		list_add_tail(&rdev->list, &self->topology.devlist);
 		self->topology.num_devices++;
 		rdev->dev = self;
-		dbg("%s: New neighbor " MACFMT " discovered\n",
-		    __func__, MAC2STR(aladdr));
+		i1905_dbg(LOG_DM, "%s: New neighbor " MACFMT " discovered\n",
+			  __func__, MAC2STR(aladdr));
 		newdev = true;
 	}
 
@@ -1438,7 +1438,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 			/* add this nbr interface */
 			rif = i1905_dm_neighbor_interface_create();
 			if (!rif) {
-				fprintf(stderr, "%s: failed to create nbr-iface\n", __func__);
+				i1905_err(LOG_DM, "%s: failed to create nbr-iface\n", __func__);
 				return -1;
 			}
 
@@ -1528,8 +1528,7 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 	if (!rdev) {
 		rdev = i1905_dm_neighbor_create();
 		if (!rdev) {
-			fprintf(stderr,
-				"%s: failed to create nbr-device\n", __func__);
+			i1905_err(LOG_DM, "%s: failed to create nbr-device\n", __func__);
 			return -1;
 		}
 
@@ -1538,8 +1537,8 @@ int i1905_dm_neighbor_changed(struct i1905_interface *iface, uint8_t *aladdr)
 		self->topology.num_devices++;
 		rdev->dev = self;
 
-		dbg("%s: New neighbor " MACFMT " discovered.\n",
-		    __func__, MAC2STR(aladdr));
+		i1905_dbg(LOG_DM, "%s: New neighbor " MACFMT " discovered.\n",
+			  __func__, MAC2STR(aladdr));
 	}
 
 	rdev->tsp = time(NULL);
