@@ -93,6 +93,12 @@ struct cmdu_buff {
 	struct list_head list;
 };
 
+#define CMDU_PROCESSED	0x1
+
+#define IS_CMDU_PROCESSED(c)	!!((c)->flags & CMDU_PROCESSED)
+#define CMDU_SET_PROCESSED(c)	((c)->flags |= CMDU_PROCESSED)
+
+
 /**
  * @enum tlv_presence
  * @brief defines the policy for occurrences of a TLV in a CMDU frame.
