@@ -52,7 +52,6 @@ struct cmdu_frag_rx {
 
 #define NUM_FRAGMENTS	128
 
-// TODO: improve func
 #define cmdu_frag_hash(t, m, o)		\
 		((MAC_ADDR_HASH(o) ^ (t) ^ (m)) & (NUM_FRAGMENTS - 1))
 

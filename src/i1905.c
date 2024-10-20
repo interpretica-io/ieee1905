@@ -612,8 +612,9 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv, uint16_t vid,
 	ret = sendto(ifpriv->sock_1905, frm->head, frm->len, 0, (struct sockaddr*)&sa,
 		     sizeof(struct sockaddr_ll));
 	if (ret < 0) {
-		dbg("%s: %s (%d) failed to send!!! (err = %d, %s)\n", __func__,
-		    iface->ifname, iface->ifindex, errno, strerror(errno));
+		i1905_dbg(LOG_TX, "%s: %s (%d) failed to send! (err = %d, %s)\n",
+			  __func__, iface->ifname, iface->ifindex, errno,
+			  strerror(errno));
 		return -1;
 	}
 
@@ -659,8 +660,9 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 				     frm->data, frm->datalen, lo);
 		lo = false;
 		if (ret < 0) {
-			dbg("Error relay mcast through '%s' (err = %d, %s)\n",
-			    ifs->ifname, errno, strerror(errno));
+			i1905_dbg(LOG_TX,
+				  "Error Relay mcast CMDU 0x%04X through '%s' (err = %d, %s)\n",
+				  type, ifs->ifname, errno, strerror(errno));
 		}
 	}
 
@@ -723,8 +725,9 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 		ret = i1905_cmdu_tx(ifpriv, ifs->vid, dst, src, type, &mid,
 				     frm->data, frm->datalen, false);
 		if (ret < 0) {
-			dbg("Error relay mcast through '%s' (err = %d, %s)\n",
-			    ifs->ifname, errno, strerror(errno));
+			i1905_dbg(LOG_TX,
+				  "Error relay mcast CMDU 0x%04X through '%s' (err = %d, %s)\n",
+				  type, ifs->ifname, errno, strerror(errno));
 		}
 	}
 
@@ -792,12 +795,10 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t 
 	if (hwaddr_equal(dst, iface->aladdr))
 		memcpy(frm->aladdr, iface->aladdr, 6);
 
-	err("TX Frag %d (datalen = %d) -->\n", i, frm->datalen);
+	i1905_dbg(LOG_FRAG, "TX Frag %d (datalen = %d) -->\n", i, frm->datalen);
 	ret = i1905_send_cmdu(ifpriv, vid, dst, src, ETHERTYPE_1905, frm);
-	if (ret < 0) {
-		err("%s: failed!\n", __func__);
+	if (ret < 0)
 		goto out;
-	}
 
 	list_for_each_entry(frag, &frm->fraglist, list) {
 		struct cmdu_buff *ffrm = NULL;
@@ -824,10 +825,10 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t 
 				cmdu_put_eom(ffrm);
 			}
 
-			err("TX Frag-%d (datalen = %d) -->\n", i, ffrm->datalen);
+			i1905_dbg(LOG_FRAG, "TX Frag-%d (datalen = %d) -->\n",
+				  i, ffrm->datalen);
 			ret = i1905_send_cmdu(ifpriv, vid, dst, src, ETHERTYPE_1905, ffrm);
 			if (ret < 0) {
-				err("%s: failed!\n", __func__);
 				cmdu_free(ffrm);
 				goto out;
 			}
@@ -887,12 +888,12 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 		memcpy(frm->aladdr, iface->aladdr, 6);
 
 	ret = i1905_send_cmdu(ifpriv, vid, dst, src, ETHERTYPE_1905, frm);
-	if (ret < 0) {
-		err("%s: failed!\n", __func__);
+	if (ret < 0)
 		goto out;
-	}
 
-	dbg("TX CMDU %s (%d)\n", iface->ifname, iface->ifindex);
+	i1905_dbg(LOG_TX, "TX CMDU 0x%04X through '%s' (%d)\n",
+		  type, iface->ifname, iface->ifindex);
+
 	//TODO: when dst = mcast, skip matching dst on recv'd cmdu in DEQ
 	resp_type = cmdu_expect_response(type);
 	if (resp_type != CMDU_TYPE_NONE) {
@@ -935,13 +936,13 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			break;
 		}
 
-		dbg("%s: Rx 1905 CMDU ifname = %s (len = %d)\n", __func__, iface->ifname, res);
+		i1905_dbg(LOG_RX, "%s: Rx 1905 CMDU ifname = %s (len = %d)\n",
+			  __func__, iface->ifname, res);
 		logcmdu(rxf->head, res, iface->ifname, 1);
 
 		if (iface->exclude) {
-			dbg("%s: Drop 1905 frame received via %s\n",
-			    __func__, iface->ifname);
-
+			i1905_dbg(LOG_RX, "%s: Drop 1905 frame received via %s\n",
+				  __func__, iface->ifname);
 			cmdu_free(rxf);
 			continue;
 		}
@@ -949,8 +950,9 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		if (memcmp(iface->aladdr, rxf->head, 6) &&
 		    memcmp(iface->macaddr, rxf->head, 6) &&
 		    memcmp(MCAST_1905, rxf->head, 6)) {
-			info("%s: Rx 1905 CMDU to" MACFMT "ifname = %s (len = %d) not for me\n",
-			     __func__, MAC2STR(rxf->head), iface->ifname, res);
+			i1905_dbg(LOG_RX,
+				  "%s: Rx 1905 CMDU to " MACFMT ", ifname = %s (len = %d) not for me\n",
+				  __func__, MAC2STR(rxf->head), iface->ifname, res);
 			cmdu_free(rxf);
 			continue;
 		}
@@ -989,9 +991,10 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		}
 	}
 
-	dbg("%s: 1905 recv error (err = %d, %s)\n", iface->ifname, errno, strerror(errno));
+	i1905_dbg(LOG_RX, "%s: 1905 recv error (err = %d, %s)\n",
+		  iface->ifname, errno, strerror(errno));
+
 	if (!ifpriv->uloop_1905.registered) {
-		dbg("%s: uloop re-registering...\n", iface->ifname);
 		uloop_fd_delete(&ifpriv->uloop_1905);
 		uloop_fd_add(&ifpriv->uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
 	}
@@ -1130,7 +1133,9 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		cmdu_free(rxf);
 	}
 
-	dbg("%s: lldp recv error (err = %d, %s)\n", iface->ifname, errno, strerror(errno));
+	i1905_dbg(LOG_RX, "%s: lldp recv error (err = %d, %s)\n",
+		  iface->ifname, errno, strerror(errno));
+
 	if (!ifpriv->uloop_lldp.registered) {
 		dbg("%s: ULOOP re-registering...\n", iface->ifname);
 		uloop_fd_delete(&ifpriv->uloop_lldp);
@@ -1252,7 +1257,7 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 
 	wsc = calloc(1, sizeof(*wsc));
 	if (!wsc) {
-		warn("%s: calloc() %s\n", __func__, strerror(errno));
+		dbg("%s: -ENOMEM\n", __func__);
 		return -ENOMEM;
 	}
 
@@ -1283,8 +1288,8 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 		i1905_init_apsettings_for_band(priv, band, &wsc->cred);
 	}
 
-	dbg("[%s]   WSC band = %d  manufacturer = %s\n", n->ifname,
-	    p->wsc->cred.band, p->wsc->cred.manufacturer);
+	i1905_dbg(LOG_MAIN, "[%s] WSC band = %d, manufacturer = %s\n", n->ifname,
+		  p->wsc->cred.band, p->wsc->cred.manufacturer);
 
 	return 0;
 }
@@ -1325,7 +1330,7 @@ static int i1905_setup_interface_priv(struct i1905_private *priv,
 		ret |= i1905_init_interface_socket_lldp(iface, p);
 	}
 
-	dbg("%s: ret = %d\n", __func__, ret);
+	i1905_dbg(LOG_MAIN, "%s: ret = %d\n", __func__, ret);
 	return ret;
 }
 
@@ -1437,7 +1442,7 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 
 	ret = i1905_init_interface(priv, iface, i1905_setup_interface_priv);
 	if (ret) {
-		warn("%s: Error init interface %s\n", __func__, ifname);
+		i1905_dbg(LOG_MAIN, "%s: Error init interface %s\n", __func__, ifname);
 		//TODO: free
 		return NULL;
 	}
@@ -1451,7 +1456,7 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 		iface->brport = if_brportnum(ifname);
 		iface->br_ifindex = br_ifindex;
 		iface->nomaster = 0;
-		dbg("%s: allow cmdus to %s through bridge\n",
+		i1905_dbg(LOG_MAIN, "%s: allow cmdus to %s through bridge\n",
 			__func__, ifname);
 
 		i1905_clear_ebtable_rules(iface->macaddr, iface->aladdr);
@@ -1477,7 +1482,7 @@ static int i1905_add_master_interface(struct i1905_private *priv, const char *if
 
 		snprintf(m->ifname, 16, "%s", ifname);
 		m->ifindex = if_nametoindex(ifname);
-		dbg("%s: %s: ifindex = %d\n", __func__, m->ifname, m->ifindex);
+		i1905_dbg(LOG_MAIN, "%s: %s: ifindex = %d\n", __func__, m->ifname, m->ifindex);
 		if_gethwaddr(ifname, m->macaddr);
 		if_getflags(ifname, &m->ifstatus);
 
@@ -1570,7 +1575,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 		if (f->is_regex)
 			continue;
 
-		dbg("%s: ifname = %s\n", __func__, f->ifname);
+		i1905_dbg(LOG_MAIN, "%s: ifname = %s\n", __func__, f->ifname);
 		if (f->is_bridge && if_isbridge(f->ifname)) {
 			char ifnames[32][16] = {0};
 			uint32_t br_ifindex = 0;
@@ -1578,7 +1583,7 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			int ret;
 			int i;
 
-			dbg("%s: %s is bridge\n", __func__, f->ifname);
+			i1905_dbg(LOG_MAIN, "%s: %s is bridge\n", __func__, f->ifname);
 			i1905_add_master_interface(p, f->ifname);
 
 			br_ifindex = if_nametoindex(f->ifname);
@@ -1629,8 +1634,8 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				i1905_init_interface(p, iface, i1905_setup_interface_priv);
 				iface->is_brif = false;
 				iface->brport = 0xffffffff;
-				info("%s: aladdr = " MACFMT "\n", __func__,
-				     MAC2STR(cfg->macaddr));
+				i1905_dbg(LOG_MAIN, "%s: aladdr = " MACFMT "\n",
+					  __func__, MAC2STR(cfg->macaddr));
 
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
@@ -1904,7 +1909,7 @@ int i1905_init_apsettings_for_band(void *priv, uint8_t band,
 {
 	int ret;
 
-	dbg("%s: init apconfig for wsc band = %u\n", __func__, band);
+	i1905_dbg(LOG_MAIN, "%s: init apconfig for wsc band = %u\n", __func__, band);
 
 	ap->band = band;
 	ret = snprintf((char *)ap->ssid, sizeof(ap->ssid), "ap-%u", band);
@@ -1973,7 +1978,7 @@ int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 		return 0;
 	}
 
-	dbg("%s: apconfig not found for band = %u\n", __func__, band);
+	i1905_dbg(LOG_MAIN, "%s: apconfig not found for band = %u\n", __func__, band);
 	return -1;
 }
 
@@ -2107,17 +2112,17 @@ int i1905_init(void **priv, void *opts)
 	i1905_config_defaults(&p->cfg, uopts);
 	ret = i1905_reconfig(&p->cfg, uopts);
 	if (ret)
-		warn("Invalid config. Proceeding with defaults..\n");
+		i1905_warn(LOG_MAIN, "Invalid config. Proceeding with defaults..\n");
 
 	i1905_dump_config(&p->cfg);
 
-	dbg("%s:  priv = %p  role = %s)\n", __func__, p,
-	    p->cfg.registrar ? "registrar" : "enrollee");
+	i1905_dbg(LOG_MAIN, "%s:  priv = %p  role = %s)\n", __func__, p,
+		  p->cfg.registrar ? "registrar" : "enrollee");
 
 	if (uopts->lo) {
 		ret = i1905_config_add_interface(&p->cfg, "lo");
 		if (ret)
-			dbg("%s: failed to add 'lo' to config iflist\n", __func__);
+			i1905_warn(LOG_MAIN, "%s: failed to add 'lo'\n", __func__);
 	}
 
 	ret = i1905_init_al(p);
@@ -2139,7 +2144,7 @@ int i1905_init(void **priv, void *opts)
 
 	ret = i1905_start_cmdserver(p, uopts);
 	if (ret)
-		warn("Failed to start cmdserver.. cli will not be available\n");
+		i1905_warn(LOG_MAIN, "Failed to start cmdserver.. cli will not be available\n");
 
 #ifdef EXTENSION_ALLOWED
 	i1905_load_extensions(p);
@@ -2217,7 +2222,7 @@ int i1905_main(void *user_options)
 
 
 	if (opts->alid && !hwaddr_aton(opts->alid, aladdr)) {
-		err("Invalid ALID format; use ':' separated macaddress\n");
+		i1905_err(LOG_MAIN, "Invalid AL macaddress format\n");
 		return -1;
 	}
 
@@ -2228,7 +2233,7 @@ int i1905_main(void *user_options)
 
 	ret = i1905_init(&i1905_handle, opts);
 	if (ret) {
-		err("%s : Failed to init.\n", IEEE1905_OBJECT);
+		i1905_err(LOG_MAIN, "%s : Failed to init.\n", IEEE1905_OBJECT);
 		return -1;
 	}
 

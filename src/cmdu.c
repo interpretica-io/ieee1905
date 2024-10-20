@@ -532,8 +532,6 @@ struct cmdu_buff *cmdu_realloc(struct cmdu_buff *c, size_t size)
 	f->tail = f->data + f->datalen;
 	f->cdata = cdata_off ? (struct cmdu_linear *)(n + cdata_off) : NULL;
 	f->end = f->head + size;
-
-	/* TODO: reconstruct fraglist */
 	INIT_LIST_HEAD(&f->fraglist);
 
 	return f;

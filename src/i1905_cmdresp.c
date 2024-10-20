@@ -964,7 +964,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 		outifname[15] = '\0';
 		iface = i1905_ifname_to_interface(priv, outifname);
 		if (!iface || iface->exclude) {
-			i1905_dbg(LOG_CMD, "%s: %s is not a 1905 interface\n", __func__, outifname);
+			i1905_dbg(LOG_TX, "%s: %s is not a 1905 interface\n", __func__, outifname);
 			return -EINVAL;
 		}
 	}
@@ -1047,7 +1047,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 					if (!ret)
 						goto done;
 
-					warn("%s: cmdu tx failed\n", __func__);
+					i1905_warn(LOG_TX, "%s: cmdu tx failed\n", __func__);
 				}
 			}
 		}

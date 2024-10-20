@@ -58,7 +58,8 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 2);
 	if (ret)
@@ -68,8 +69,8 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	memcpy(macaddr_origin, tv[1][0]->data, tlv_length(tv[1][0]));
 
 	if (hwaddr_is_zero(aladdr_origin)) {
-		dbg("%s: Invalid topology discovery: tlv-aladdr = " MACFMT "\n",
-		    __func__, MAC2STR(aladdr_origin));
+		i1905_dbg(LOG_RX, "%s: Invalid topology discovery: tlv-aladdr = " MACFMT "\n",
+			  __func__, MAC2STR(aladdr_origin));
 		/* return -1; */	/* why? see reason below */
 	}
 
@@ -82,7 +83,7 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 		memcpy(macaddr_origin, aladdr_origin, 6);
 
 	if (hwaddr_is_zero(macaddr_origin)) {
-		dbg("%s: Invalid topology discovery: tlv-macaddr = " MACFMT "\n",
+		i1905_dbg(LOG_RX, "%s: Invalid topology discovery: tlv-macaddr = " MACFMT "\n",
 			    __func__, MAC2STR(macaddr_origin));
 		return -1;
 	}
@@ -94,18 +95,18 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		dbg("%s: Ignore topology discovery from self through 'lo'\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Ignore topology discovery from self through 'lo'\n", __func__);
 		return 0;
 	}
 
-	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
-		__func__, ifname, MAC2STR(aladdr_origin), MAC2STR(macaddr_origin));
+	i1905_dbg(LOG_RX, "%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
+		  __func__, ifname, MAC2STR(aladdr_origin), MAC2STR(macaddr_origin));
 
 	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, macaddr_origin,
 					   CMDU_TYPE_TOPOLOGY_DISCOVERY);
 	if (ret) {
-		dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
-		    __func__, MAC2STR(macaddr_origin));
+		i1905_dbg(LOG_RX, "%s: Error updating DM for discovered neighbor " MACFMT"\n",
+			  __func__, MAC2STR(macaddr_origin));
 
 		return -1;
 	}
@@ -137,7 +138,8 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 1);
 	if (ret)
@@ -145,10 +147,8 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		i1905_dbg(LOG_RX,
-			"%s: Discard topo notification from aladdr = 0!\n",
-			__func__);
-
+		i1905_dbg(LOG_RX, "%s: Discard topo notification from aladdr = 0!\n",
+			  __func__);
 		return -1;
 	}
 
@@ -159,15 +159,15 @@ int i1905_handle_topology_notification(const char *ifname, uint8_t *from,
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		dbg("%s: Ignore topology notification from self through 'lo'\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Ignore topology notification from self through 'lo'\n", __func__);
 		return 0;
 	}
 
 	ret = i1905_dm_neighbor_changed(iface, aladdr_origin);
 	if (ret) {
 		i1905_dbg(LOG_RX,
-			"%s: Error handling neighbor " MACFMT" change notification\n",
-			__func__, MAC2STR(aladdr_origin));
+			  "%s: Error handling neighbor " MACFMT" change notification\n",
+			  __func__, MAC2STR(aladdr_origin));
 	}
 
 	neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
@@ -195,6 +195,9 @@ int i1905_handle_topology_query(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 
 
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
+
 	if (IS_CMDU_PROCESSED(rxf))
 		return 0;
 
@@ -219,7 +222,8 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -228,7 +232,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		dbg("%s: Discard topology response from localhost\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Discard topology response from localhost\n", __func__);
 		return 0;
 	}
 
@@ -238,19 +242,19 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 
 	devinfo = (struct tlv_device_info *)tv[0][0]->data;
 	if (hwaddr_is_zero(devinfo->aladdr)) {
-		dbg("%s: Discard topology response from aladdr = 00:00..\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Discard topology response from aladdr = 00:00..\n", __func__);
 		return -1;
 	}
 
 	if (hwaddr_equal(iface->aladdr, devinfo->aladdr)) {
-		dbg("%s: Ignore topology response from self\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Ignore topology response from self\n", __func__);
 		return 0;
 	}
 
 	memcpy(aladdr_origin, devinfo->aladdr, 6);
 	num_interface = devinfo->num_interface;
 	if (num_interface > 1 && !tv[1][0]) {
-		dbg("%s: Discard topology response - missing TLV DEVICE_BRIDGING_CAPABILITIES\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Discard topology response - missing TLV DEVICE_BRIDGING_CAPABILITIES\n", __func__);
 		return -1;
 	}
 
@@ -260,16 +264,16 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, from,
 						   CMDU_TYPE_TOPOLOGY_RESPONSE);
 		if (ret) {
-			dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
-			    __func__, MAC2STR(from));
+			i1905_dbg(LOG_RX, "%s: Error updating DM for discovered neighbor " MACFMT"\n",
+				  __func__, MAC2STR(from));
 
 			return -1;
 		}
 
 		ret = i1905_dm_neighbor_update(iface, aladdr_origin, tv[0][0]);
 		if (ret) {
-			dbg("%s: Error updating DM for neighbor " MACFMT"\n",
-			    __func__, MAC2STR(from));
+			i1905_dbg(LOG_RX, "%s: Error updating DM for neighbor " MACFMT"\n",
+				  __func__, MAC2STR(from));
 
 			return -1;
 		}
@@ -329,6 +333,8 @@ int i1905_handle_vendor_request(const char *ifname, uint8_t *from,
 				struct cmdu_buff *rxf, void *priv,
 				void *cookie)
 {
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 	return 0;
 }
 
@@ -343,6 +349,8 @@ int i1905_handle_link_metric_query(const char *ifname, uint8_t *from,
 	int ret;
 
 
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	if (IS_CMDU_PROCESSED(rxf))
 		return 0;
@@ -390,6 +398,9 @@ int i1905_handle_link_metric_response(const char *ifname, uint8_t *from,
 	int num = 0;
 	int ret;
 
+
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -456,7 +467,8 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 
 
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -465,7 +477,7 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	}
 
 	if (hwaddr_equal(from, iface->aladdr)) {
-		i1905_dbg(LOG_RX, "Discard ap-autoconfig search from localhost\n");
+		i1905_dbg(LOG_RX, "Discard ap-autoconfig search from same AL-macaddr\n");
 		return 0;
 	}
 
@@ -475,12 +487,12 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		dbg("%s: Discard ap-autoconfig search from aladdr = 00:00..\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Discard ap-autoconfig search from AL-macaddr = 00:00..\n", __func__);
 		return -1;
 	}
 
 	if (hwaddr_equal(iface->aladdr, aladdr_origin)) {
-		dbg("%s: Ignore ap-autoconfig search from self\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Ignore ap-autoconfig search from self\n", __func__);
 		return 0;
 	}
 
@@ -489,14 +501,14 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 	 * to us, because the autoconfig search may have been relay received.
 	 * But in strictly star topologies, it can speed up neighbor discovery.
 	 */
-	dbg("%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
-		__func__, ifname, MAC2STR(aladdr_origin), MAC2STR(rxf->origin));
+	i1905_dbg(LOG_RX, "%s: %s UPDATE 1905 NBR: " MACFMT " rif = " MACFMT"\n",
+		  __func__, ifname, MAC2STR(aladdr_origin), MAC2STR(rxf->origin));
 
 	ret = i1905_dm_neighbor_discovered(iface, aladdr_origin, rxf->origin,
 					   CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH);
 	if (ret) {
-		dbg("%s: Error updating DM for discovered neighbor " MACFMT"\n",
-		    __func__, MAC2STR(rxf->origin));
+		i1905_dbg(LOG_RX, "%s: Error updating DM for discovered neighbor " MACFMT"\n",
+			  __func__, MAC2STR(rxf->origin));
 	} else {
 		neigh_set_1905(&((struct i1905_private *)priv)->neigh_q, aladdr_origin);
 		neigh_set_1905_slave(&((struct i1905_private *)priv)->neigh_q, rxf->origin);
@@ -513,21 +525,21 @@ int i1905_handle_ap_autoconfig_search(const char *ifname, uint8_t *from,
 		return 0;
 
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
-		dbg("%s: Discard ap-autoconfig search for role != registrar\n",
-		    __func__);
+		i1905_dbg(LOG_RX, "%s: Discard ap-autoconfig search for role != registrar\n",
+			  __func__);
 		return -1;
 	}
 
 	freq = (struct tlv_autoconfig_band *)tv[2][0]->data;
 	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		dbg("%s: Discard ap-autoconfig search for invalid WiFi band\n",
-		    __func__);
+		i1905_dbg(LOG_RX, "%s: Discard ap-autoconfig search for invalid WiFi band\n",
+			  __func__);
 		return -1;
 	}
 
 	if (i1905_has_registrar(priv, freq->band)) {
-		dbg("%s: sending autoconfig response for band = %d\n",
-		    __func__, freq->band);
+		i1905_dbg(LOG_RX, "%s: sending autoconfig response for band = %d\n",
+			  __func__, freq->band);
 		ret = i1905_send_ap_autoconfig_response(iface, aladdr_origin,
 							freq->band,
 							cmdu_get_mid(rxf));
@@ -549,6 +561,9 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
+
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
@@ -568,14 +583,14 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 
 	freq = (struct tlv_supported_band *)tv[1][0]->data;
 	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
-		dbg("%s: Discard ap-autoconfig response for invalid WiFi band\n",
-		    __func__);
+		i1905_dbg(LOG_RX, "%s: Discard ap-autoconfig response for invalid WiFi band\n",
+			  __func__);
 		return -1;
 	}
 
 	if (tv[0][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
-		dbg("%s: Discard ap-autoconfig response for role != registrar\n",
-		    __func__);
+		i1905_dbg(LOG_RX, "%s: Discard ap-autoconfig response for role != registrar\n",
+			  __func__);
 		return -1;
 	}
 
@@ -583,12 +598,12 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	    !hwaddr_equal(self->netregistrar[freq->band], from)) {
 		//TODO: notify another registrar or duplicate found
 		i1905_dbg(LOG_RX, "WARN! Multiple registrars for band = %d detected!\n",
-			freq->band);
+			  freq->band);
 	} else {
 		memcpy(self->netregistrar[freq->band], from, 6);
 		//TODO: notify discovered registrar
 		i1905_dbg(LOG_RX, "INFO! Registrar for band = %d detected!\n",
-			freq->band);
+			  freq->band);
 
 		/* (re)set upstream interface */
 		list_for_each_entry(ifs, &self->iflist, list) {
@@ -609,13 +624,12 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 	if (IS_CMDU_PROCESSED(rxf))
 		return 0;
 
-
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s --->\n", __func__);
 
 	/* Send WSC-M1 for each unconfigured 1905 WiFi radios */
 	list_for_each_entry(ifs, &self->iflist, list) {
 		if (ifs->mediatype != IF_MEDIA_WIFI) {
-			dbg("Skip sending WSC-M1 for non-wifi interface %s\n", ifs->ifname);
+			i1905_dbg(LOG_RX, "Skip sending WSC-M1 for non-wifi interface '%s'\n", ifs->ifname);
 			continue;
 		}
 
@@ -630,10 +644,10 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 					i1905_dbg(LOG_RX, "Error sending AP_AUTOCONFIG_WSC_M1\n");
 					break;
 				}
-				dbg("Sending WSC-M1 for %s\n", ifs->ifname);
+				i1905_dbg(LOG_RX, "Sending WSC-M1 for %s\n", ifs->ifname);
 			} else {
-				dbg("Skip sending WSC-M1 for %s. Already configured\n",
-				    ifs->ifname);
+				i1905_dbg(LOG_RX, "Skip sending WSC-M1 for %s. Already configured\n",
+					  ifs->ifname);
 			}
 		}
 	}
@@ -647,17 +661,17 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 				     struct cmdu_buff *rxf, void *priv,
 				     void *cookie)
 {
+	struct tlv *tv[3][TLV_MAXNUM] = {0};
 	struct tlv_supported_band *freq;
 	uint8_t aladdr_origin[6] = {0};
 	struct i1905_interface *iface;
 	struct i1905_selfdevice *self;
 	struct i1905_interface *ifs;
-	struct tlv *tv[3][TLV_MAXNUM] = {0};
 	int ret;
 
 
-
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -680,8 +694,8 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
-		dbg("%s: Discard ap-autoconfig renew from aladdr = 0!\n",
-		    __func__);
+		i1905_dbg(LOG_RX, "%s: Discard ap-autoconfig renew from aladdr = 0!\n",
+			  __func__);
 
 		return -1;
 	}
@@ -699,16 +713,16 @@ int i1905_handle_ap_autoconfig_renew(const char *ifname, uint8_t *from,
 
 	if (tv[1][0]->data[0] != IEEE80211_ROLE_REGISTRAR) {
 		i1905_dbg(LOG_RX,
-			"%s: Discard ap-autoconfig renew for role != registrar\n",
-			__func__);
+			  "%s: Discard ap-autoconfig renew for role != registrar\n",
+			  __func__);
 		return -1;
 	}
 
 	freq = (struct tlv_supported_band *)tv[2][0]->data;
 	if (freq->band > IEEE80211_FREQUENCY_BAND_60_GHZ) {
 		i1905_dbg(LOG_RX,
-			"%s: Discard ap-autoconfig renew for invalid WiFi band\n",
-			__func__);
+			  "%s: Discard ap-autoconfig renew for invalid WiFi band\n",
+			  __func__);
 		return -1;
 	}
 
@@ -773,27 +787,27 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 		    __func__, iface->ifname, ifname);
 
 	if (!cookie) {
-		dbg("cookie = NULL! Valid cookie expected for WSC-M2\n");
+		i1905_dbg(LOG_RX, "cookie = NULL! Valid cookie expected for WSC-M2\n");
 		return 0;
 	}
 
 
 	ifwsc = i1905_ifname_to_interface(priv, ifname);
 	if (!ifwsc) {
-		dbg("Failed to match interface cookie '%s'\n", ifname);
+		i1905_dbg(LOG_RX, "Failed to match interface cookie '%s'\n", ifname);
 		return -1;
 	}
 
 	ifpriv = ifwsc->priv;
 	wsc = ifpriv->wsc;
 	if (!wsc) {
-		err("%s: wsc = NULL! Unexpected error!\n", __func__);
+		i1905_dbg(LOG_RX, "%s: wsc = NULL! Unexpected error!\n", __func__);
 		return -1;
 	}
 
 	ret = wsc_process_m2(wsc->last_msg, wsc->last_msglen, wsc->key, msg, msglen, &out, NULL, 0);
 	if (ret) {
-		dbg("Error processing WSC M2 for '%s'\n", ifwsc->ifname);
+		i1905_dbg(LOG_RX, "Error processing WSC M2 for '%s'\n", ifwsc->ifname);
 		return ret;
 	}
 
@@ -820,7 +834,6 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 			IEEE80211_FREQUENCY_BAND_5_GHZ;
 
 	i1905_config_update_ap(&priv->cfg, &ap);
-
 	return 0;
 }
 
@@ -829,8 +842,8 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 				   void *cookie)
 {
 	struct i1905_private *p = (struct i1905_private *)priv;
-	struct i1905_interface *iface;
 	struct tlv *tv[1][TLV_MAXNUM] = {0};
+	struct i1905_interface *iface;
 	void *m1_cookie = NULL;
 	uint8_t wsc_msgtype;
 	uint16_t msglen;
@@ -839,12 +852,11 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 	int ret = 0;
 
 
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	if (IS_CMDU_PROCESSED(rxf))
 		return 0;
-
-
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -880,8 +892,8 @@ int i1905_handle_ap_autoconfig_wsc(const char *ifname, uint8_t *from,
 			free(m1_cookie);
 		} else {
 			i1905_dbg(LOG_RX,
-				"%s: drop unexpected WSC-M2 CMDU (mid = %d)\n",
-				__func__, mid);
+				  "%s: drop unexpected WSC-M2 CMDU (mid = %d)\n",
+				  __func__, mid);
 			return -1;
 		}
 		break;
@@ -908,6 +920,9 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 	int i;
 
 
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
+
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 2);
 	if (ret)
 		return -1;
@@ -915,8 +930,8 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
 		i1905_dbg(LOG_RX,
-			"%s: Discard PBC event from aladdr = 0!\n",
-			__func__);
+			  "%s: Discard PBC event from aladdr = 0!\n",
+			  __func__);
 
 		return -1;
 	}
@@ -952,7 +967,7 @@ int i1905_handle_pbc_notification(const char *ifname, uint8_t *from,
 			ret = i1905_send_cmdu(ifs->priv, ifs->vid, MCAST_1905, ifs->aladdr,
 					      ETHERTYPE_1905, rxf);
 			if (ret)
-				dbg("%s: err sending PBC notification\n", ifs->ifname);
+				i1905_dbg(LOG_RX, "%s: err sending PBC notification\n", ifs->ifname);
 		}
 
 		if (!ifs->pbc_supported)
@@ -982,13 +997,14 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 				       struct cmdu_buff *rxf, void *priv,
 				       void *cookie)
 {
+	struct tlv_pbc_join_notification *join;
 	struct tlv *tv[2][TLV_MAXNUM] = {0};
 	uint8_t aladdr_origin[6] = {0};
-	struct tlv_pbc_join_notification *join;
 	int ret;
-	//struct i1905_selfdevice *self;
-	//struct i1905_interface *ifs;
 
+
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 2);
 	if (ret)
@@ -997,8 +1013,8 @@ int i1905_handle_pbc_join_notification(const char *ifname, uint8_t *from,
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
 		i1905_dbg(LOG_RX,
-			"%s: Discard PBC event from aladdr = 0!\n",
-			__func__);
+			  "%s: Discard PBC event from aladdr = 0!\n",
+			  __func__);
 
 		return -1;
 	}
@@ -1019,11 +1035,11 @@ int i1905_handle_higherlayer_query(const char *ifname, uint8_t *from,
 	struct i1905_interface *iface;
 
 
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
+
 	if (IS_CMDU_PROCESSED(rxf))
 		return 0;
-
-
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
@@ -1046,7 +1062,8 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 	int ret;
 
 
-	i1905_trace(LOG_RX, "%s -------------->\n", __func__);
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 
 	ret = i1905_cmdu_parse_tlvs(rxf, tv, 6);
 	if (ret)
@@ -1055,8 +1072,8 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 	memcpy(aladdr_origin, tv[0][0]->data, tlv_length(tv[0][0]));
 	if (hwaddr_is_zero(aladdr_origin)) {
 		i1905_dbg(LOG_RX,
-			"%s: Discard higherlayer response from aladdr = 0!\n",
-			__func__);
+			  "%s: Discard higherlayer response from aladdr = 0!\n",
+			  __func__);
 
 		return -1;
 	}
@@ -1066,8 +1083,9 @@ int i1905_handle_higherlayer_response(const char *ifname, uint8_t *from,
 	    profile->version != PROFILE_1905_1A) {
 
 		i1905_dbg(LOG_RX,
-			"%s: Discard higherlayer response (invalid profile)!\n",
-				__func__);
+			  "%s: Discard higherlayer response (invalid profile)!\n",
+			  __func__);
+
 		return -1;
 	}
 
@@ -1103,6 +1121,8 @@ int i1905_handle_interface_power_request(const char *ifname, uint8_t *from,
 					 struct cmdu_buff *rxf, void *priv,
 					 void *cookie)
 {
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 	//TODO
 	return 0;
 }
@@ -1112,6 +1132,8 @@ int i1905_handle_interface_power_response(const char *ifname, uint8_t *from,
 					  struct cmdu_buff *rxf, void *priv,
 					  void *cookie)
 {
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 	//TODO
 	return 0;
 }
@@ -1121,6 +1143,8 @@ int i1905_handle_generic_phy_query(const char *ifname, uint8_t *from,
 				   struct cmdu_buff *rxf, void *priv,
 				   void *cookie)
 {
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 	//TODO
 	return 0;
 }
@@ -1130,6 +1154,8 @@ int i1905_handle_generic_phy_response(const char *ifname, uint8_t *from,
 				      struct cmdu_buff *rxf, void *priv,
 				      void *cookie)
 {
+	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
+		    __func__, MAC2STR(from), ifname);
 	//TODO
 	return 0;
 }
@@ -1200,9 +1226,10 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		}
 	}
 
-
-	dbg("%s: rx-ifname = %s, src = " MACFMT ", aladdr = " MACFMT " type = %s (mid = %hu)\n",
-	    __func__, rxf->dev_ifname, MAC2STR(src), MAC2STR(rxf->aladdr), cmdu_type2str(type), mid);
+	i1905_dbg(LOG_RX, "%s: rx-ifname = %s, src = " MACFMT
+		  ", aladdr = " MACFMT " type = %s (mid = %hu)\n",
+		  __func__, rxf->dev_ifname, MAC2STR(src), MAC2STR(rxf->aladdr),
+		  cmdu_type2str(type), mid);
 
 
 	res = extmodule_maybe_process_cmdu(&priv->extlist, rxf);
@@ -1226,13 +1253,13 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 				       ETHERTYPE_1905,
 				       rxf);
 		if (ret)
-			err("%s: Error relaying cmdu 0x%04X\n", __func__, type);
+			i1905_dbg(LOG_RX, "%s: Error relaying cmdu 0x%04X\n", __func__, type);
 
 		return ret;
 	}
 
 	if (type >= CMDU_TYPE_1905_END) {
-		dbg("%s: Unknown cmdu!\n", __func__);
+		i1905_dbg(LOG_RX, "%s: Ignore unknown cmdu 0x%04X\n", __func__, type);
 		return -1;
 	}
 
@@ -1240,8 +1267,9 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		/* discard responses with no matching request awaiting */
 		ret = cmdu_ackq_dequeue(&priv->txack_q, type, mid, src, &cookie);
 		if (ret) {
-			dbg("%s: drop unexpected CMDU (mid = %d)\n",
-			    __func__, mid);
+			i1905_dbg(LOG_RX,
+				  "%s: drop unexpected cmdu 0x%04X, mid = %hu\n",
+				  __func__, type, mid);
 			goto out;
 		}
 	}
