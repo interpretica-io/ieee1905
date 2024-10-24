@@ -40,7 +40,7 @@ int platform_wifi_get_mediainfo(const char *ifname, enum i1905_mediatype *media,
 #else
 static inline int is_wifi_interface(const char *ifname)
 {
-	return -1;
+	return 0;
 }
 
 static inline int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr, struct i1905_metric *metric)
