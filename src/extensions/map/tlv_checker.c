@@ -289,6 +289,7 @@ int FUNC(MAP_TLV_ASSOCIATED_CLIENTS)(const uint8_t *buf, size_t buflen)
 	return (offset == buflen) ? 0 : -1;
 }
 
+#if (EASYMESH_VERSION >= 3)
 int FUNC(MAP_TLV_BSS_CONFIGURATION_REPORT)(const uint8_t *buf, size_t buflen)
 {
 	const uint8_t *buf_ptr;
@@ -348,6 +349,7 @@ int FUNC(MAP_TLV_BSS_CONFIGURATION_REPORT)(const uint8_t *buf, size_t buflen)
 
 	return (offset == buflen) ? 0 : -1;
 }
+#endif
 
 int FUNC(MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS)(const uint8_t *buf,
 						  size_t buflen)
@@ -1262,6 +1264,7 @@ int FUNC(MAP_TLV_CAC_COMPLETION_REPORT)(const uint8_t *data, size_t datalen)
 	return datalen != consumed_length ? -1 : 0;
 }
 
+#if (EASYMESH_VERSION >= 3)
 int FUNC(MAP_TLV_1905_SECURITY_CAPS)(const uint8_t *data, size_t datalen)
 {
 	return datalen != sizeof(struct tlv_1905_security_cap) ? -1 : 0;
@@ -1342,12 +1345,14 @@ int FUNC(MAP_TLV_1905_ENCAP_EAPOL)(const uint8_t *data, size_t datalen)
 {
 	return datalen == 0 ? -1 : 0;
 }
+#endif
 
 int FUNC(MAP_TLV_BACKHAUL_BSS_CONFIG)(const uint8_t *data, size_t datalen)
 {
 	return datalen == sizeof(struct tlv_bbss_config) ? -1 : 0;
 }
 
+#if (EASYMESH_VERSION >= 3)
 int FUNC(MAP_TLV_DPP_BOOTSTRAP_URI_NOTIFICATION)(const uint8_t *data,
 						 size_t datalen)
 {
@@ -1395,6 +1400,7 @@ int FUNC(MAP_TLV_ASSOCIATED_WIFI6_STA_STATUS)(const uint8_t *data,
 
 	return datalen != expected_length ? -1 : 0;
 }
+#endif
 
 int FUNC(MAP_TLV_CAC_STATUS_REPORT)(const uint8_t *data, size_t datalen)
 {
@@ -1541,6 +1547,7 @@ int FUNC(MAP_TLV_TRAFFIC_SEPARATION_POLICY)(const uint8_t *data, size_t datalen)
 	return datalen != offset ? -1 : 0;
 }
 
+#if (EASYMESH_VERSION >= 3)
 int FUNC(MAP_TLV_BSSID)(const uint8_t *data, size_t datalen)
 {
 	return datalen != sizeof(struct tlv_bssid) ? -1 : 0;
@@ -1600,7 +1607,9 @@ int FUNC(MAP_TLV_AGENT_LIST)(const uint8_t *data, size_t datalen)
 	return datalen != 1 + num_agent * sizeof(struct agent_list_info) ? -1 :
 										 0;
 }
+#endif
 
+#if (EASYMESH_VERSION >= 4)
 int FUNC(MAP_TLV_ANTICIPATED_CHANNEL_PREF)(const uint8_t *data, size_t datalen)
 {
 	/* TODO */
@@ -1636,6 +1645,7 @@ int FUNC(MAP_TLV_CONTROLLER_CAPS)(const uint8_t *data, size_t datalen)
 {
 	return datalen < sizeof(struct tlv_controller_cap) ? -1 : 0;
 }
+#endif
 
 int FUNC(MAP_TLV_STATUS_CODE)(const uint8_t *data, size_t datalen)
 {
@@ -1662,6 +1672,7 @@ int FUNC(MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY)(const uint8_t *data,
 	return datalen != expected_length ? -1 : 0;
 }
 
+#if (EASYMESH_VERSION >= 3)
 int FUNC(MAP_TLV_AKM_SUITE_CAPS)(const uint8_t *data, size_t datalen)
 {
 	uint8_t num_fbss, num_bbss;
@@ -1696,7 +1707,9 @@ int FUNC(MAP_TLV_DSCP_MAPPING_TABLE)(const uint8_t *data, size_t datalen)
 {
 	return datalen != sizeof(struct tlv_dscp_pcp) ? -1 : 0;
 }
+#endif
 
+#if (EASYMESH_VERSION >= 4)
 int FUNC(MAP_TLV_QOS_MANAGEMENT_POLICY)(const uint8_t *data, size_t datalen)
 {
 	return datalen < sizeof(struct tlv_qos_mgmt_desc) ? -1 : 0;
@@ -1706,12 +1719,14 @@ int FUNC(MAP_TLV_QOS_MANAGEMENT_DESCRIPTOR)(const uint8_t *data, size_t datalen)
 {
 	return datalen < sizeof(struct tlv_qos_mgmt_desc) ? -1 : 0;
 }
+#endif
 
 int FUNC(MAP_TLV_PROFILE2_ERR_CODE)(const uint8_t *data, size_t datalen)
 {
 	return datalen < sizeof(struct tlv_profile2_error_code) ? -1 : 0;
 }
 
+#if (EASYMESH_VERSION >= 3)
 int FUNC(MAP_TLV_BSS_CONFIGURATION_REQUEST)(const uint8_t *data, size_t datalen)
 {
 	json_object *jsobj;
@@ -1756,6 +1771,7 @@ int FUNC(MAP_TLV_BSS_CONFIGURATION_RESPONSE)(const uint8_t *data,
 	json_tokener_free(tok);
 	return res;
 }
+#endif
 
 int FUNC(MAP_TLV_AP_RADIO_ADV_CAPABILITY)(const uint8_t *data, size_t datalen)
 {
@@ -1836,6 +1852,7 @@ int FUNC(MAP_TLV_AP_EXTENDED_METRICS)(const uint8_t *data, size_t datalen)
 	return datalen != sizeof(struct tlv_ap_ext_metrics) ? -1 : 0;
 }
 
+#if (EASYMESH_VERSION >= 6)
 int FUNC(MAP_TLV_WIFI7_AGENT_CAPABILITIES)(const uint8_t *data, size_t datalen)
 {
 	/* TODO */
@@ -1890,6 +1907,7 @@ int FUNC(MAP_TLV_EHT_OPERATIONS)(const uint8_t *data, size_t datalen)
 	/* TODO */
 	return 0;
 }
+#endif
 
 /* List of TLV validators */
 struct tlv_validator tlv_validators[] = {
