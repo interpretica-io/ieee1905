@@ -414,6 +414,7 @@ bool DEFINE_FUNC(CMDU_AP_METRICS_RESPONSE)(struct cmdu_buff *cmdu,
 	return true;
 }
 
+#if (EASYMESH_VERSION >= 2)
 bool DEFINE_FUNC(CMDU_CHANNEL_SCAN_REPORT)(struct cmdu_buff *cmdu,
 					   struct tlv *tv[][TLV_MAXNUM],
 					   size_t num_tv,
@@ -453,6 +454,7 @@ bool DEFINE_FUNC(CMDU_CHANNEL_SCAN_REPORT)(struct cmdu_buff *cmdu,
 #undef MAX_NUM_SCANRES
 	return true;
 }
+#endif
 
 #if (EASYMESH_VERSION > 2)
 /**
@@ -674,7 +676,9 @@ struct map_cmdu_validator map_cmdu_validate[] = {
 	FUNC(CMDU_1905_ACK),
 	FUNC(CMDU_AP_CAPABILITY_REPORT),
 	FUNC(CMDU_AP_METRICS_RESPONSE),
+#if (EASYMESH_VERSION >= 2)
 	FUNC(CMDU_CHANNEL_SCAN_REPORT),
+#endif
 #if (EASYMESH_VERSION > 2)
 	FUNC(CMDU_CHIRP_NOTIFICATION),
 	FUNC(CMDU_PROXIED_ENCAP_DPP),
