@@ -54,16 +54,16 @@
 
 #define tlv_validate_multi(iter, t, d)				\
 ({								\
-	bool valid = true;					\
+	int ret = 0;						\
 	iter = 0;						\
 	while (iter < TLV_MAXNUM && d) {			\
 		if (validate_ ## t((d)->data, tlv_length(d))) {	\
-			valid = false;				\
+			ret = -1;				\
 			break;					\
 		}						\
 		iter++;						\
 	}							\
-	valid;							\
+	ret;							\
 })
 
 #ifdef EASYMESH_VENDOR_EXT
