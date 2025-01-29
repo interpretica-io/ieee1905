@@ -2087,6 +2087,7 @@ int i1905_init(void **priv, void *opts)
 
 	set_sighandler(SIGUSR2, i1905_sighandler);
 	set_sighandler(SIGPIPE, SIG_IGN);
+	set_sighandler(SIGHUP, SIG_IGN);
 	/* and SIGINT/SIGTERM handlers from uloop cancel uloop */
 
 	*priv = NULL;
