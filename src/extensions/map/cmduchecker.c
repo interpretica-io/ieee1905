@@ -287,18 +287,18 @@ bool DEFINE_FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC)(struct cmdu_buff *cmdu,
 				.present = TLV_PRESENT_ONE,
 				.minlen = sizeof(struct tlv_ap_radio_basic_cap)
 		},
-		[1] = { .type = MAP_TLV_PROFILE2_AP_CAPABILITY,
+		[1] = { .type = TLV_TYPE_WSC,
+				.present = TLV_PRESENT_ONE
+		},
+		[2] = { .type = MAP_TLV_PROFILE2_AP_CAPABILITY,
 				.present = TLV_PRESENT_ONE,
 				.minlen = sizeof(struct tlv_profile2_ap_cap),
 				.maxlen = sizeof(struct tlv_profile2_ap_cap),
 		},
-		[2] = { .type = MAP_TLV_AP_RADIO_ADV_CAPABILITY,
+		[3] = { .type = MAP_TLV_AP_RADIO_ADV_CAPABILITY,
 				.present = TLV_PRESENT_ONE,
 				.minlen = sizeof(struct tlv_ap_radio_adv_cap),
 				.maxlen = sizeof(struct tlv_ap_radio_adv_cap),
-		},
-		[3] = { .type = TLV_TYPE_WSC,
-				.present = TLV_PRESENT_ONE
 		}
 	};
 	int ret = 0;
@@ -320,14 +320,14 @@ bool DEFINE_FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC)(struct cmdu_buff *cmdu,
 	if (tlv_validate(MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[0][0]))
 		return false;
 
-	if (tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[1][0]))
-		return false;
-
-	if (tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[2][0]))
-		return false;
-
 	/* validate WSC TLV (containing M1) */
-	if (tlv_validate(TLV_TYPE_WSC, tv[3][0]))
+	if (tlv_validate(TLV_TYPE_WSC, tv[1][0]))
+		return false;
+
+	if (tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[2][0]))
+		return false;
+
+	if (tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[3][0]))
 		return false;
 
 	return true;
