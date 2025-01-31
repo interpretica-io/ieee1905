@@ -366,17 +366,37 @@ static int i1905_handle_nlevents_neigh(struct i1905_private *priv,
 	return NL_OK;
 }
 
+static int i1905_is_bridge_ours(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_iface_config *f = NULL;
+
+	list_for_each_entry(f, &priv->cfg.iflist, list) {
+		if ((f->is_regex && regex_match(f->ifname, &ifname[1])) ||
+		    regex_match(f->ifname, ifname)) {
+			i1905_dbg(LOG_MAIN, "%s is managed by us\n", ifname);
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
 static int i1905_is_interface_ours(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_iface_config *f = NULL;
 	int br_ifindex = 0;
+
+	if (if_isbridge(ifname))
+		return (i1905_is_bridge_ours(priv, ifname));
+
+	//TODO: check non-bridged standalone interfaces
 
 	br_ifindex = if_isbridge_interface(ifname);
 	if (br_ifindex <= 0)
 		return 0;
 
 	list_for_each_entry(f, &priv->cfg.iflist, list) {
-		if (f->is_bridge && if_isbridge(f->ifname) &&
+		if (if_isbridge(f->ifname) &&
 		    if_nametoindex(f->ifname) == br_ifindex) {
 			i1905_dbg(LOG_MAIN, "%s belongs to %s managed by us\n",
 				  ifname, f->ifname);
@@ -424,8 +444,15 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		if (!i1905_is_interface_ours(priv, ifname))
+		if (!i1905_is_interface_ours(priv, ifname)) {
+			i1905_dbg(LOG_MAIN, "%s: %s is not ours\n", __func__, ifname);
 			return NL_SKIP;	/* not interested */
+		}
+
+		if (if_isbridge(ifname) && add) {
+			i1905_add_master_interface(priv, ifname);
+			return NL_OK;
+		}
 
 		if (add)
 			i1905_handle_iflink_change(priv, ifname);

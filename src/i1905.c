@@ -1434,6 +1434,9 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	int ret = 0;
 
 
+	if (if_isbridge(ifname))
+		return NULL;
+
 	iface = i1905_alloc_interface(priv, ifname,
 				      sizeof(struct i1905_interface_private));
 
@@ -1469,11 +1472,16 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	return iface;
 }
 
-static int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
+int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
 {
-	struct i1905_master_interface *m;
+	struct i1905_master_interface *m = NULL;
 	int ret;
 
+
+	list_for_each_entry(m, &priv->dm.self.miflist, list) {
+		if (!strncmp(m->ifname, ifname, 16))
+			return 0;
+	}
 
 	m = calloc(1, sizeof(*m));
 	if (m) {
@@ -1505,7 +1513,7 @@ static int i1905_add_master_interface(struct i1905_private *priv, const char *if
 	return -1;
 }
 
-static void i1905_free_master_interfaces(struct i1905_private *priv)
+void i1905_free_master_interfaces(struct i1905_private *priv)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct i1905_master_interface *m = NULL, *tmp;
@@ -1696,7 +1704,7 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname)
 	int ret = 0;
 
 
-	trace("%s: --->\n", __func__);
+	i1905_dbg(LOG_MAIN, "%s: --->\n", __func__);
 	if (!priv || !ifname)
 		return -1;
 

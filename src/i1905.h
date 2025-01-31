@@ -426,5 +426,7 @@ bool i1905_interface_supports_role(struct i1905_interface *iface, uint8_t role);
 uint32_t i1905_interface_get_role(struct i1905_interface *iface);
 uint8_t *i1905_interface_get_bssid(struct i1905_interface *iface);
 
+int i1905_add_master_interface(struct i1905_private *priv, const char *ifname);
+void i1905_free_master_interfaces(struct i1905_private *priv);
 
 #endif /* I1905_H */
