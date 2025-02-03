@@ -100,7 +100,12 @@ DEFINE_POLICY(CMDU_TYPE_TOPOLOGY_RESPONSE) = {
 };
 
 DEFINE_POLICY(CMDU_TYPE_VENDOR_SPECIFIC) = {
-	/* user defined */
+	[0] = {
+		.type = TLV_TYPE_VENDOR_SPECIFIC,
+		.present = TLV_PRESENT_ONE,
+		.minlen = 3,
+	},
+	/* any number and/or type of tlvs may follow */
 };
 
 DEFINE_POLICY(CMDU_TYPE_LINK_METRIC_QUERY) = {

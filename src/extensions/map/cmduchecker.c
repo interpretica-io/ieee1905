@@ -224,6 +224,19 @@ bool DEFINE_FUNC(CMDU_TYPE_TOPOLOGY_RESPONSE)(struct cmdu_buff *cmdu,
 	return true;
 }
 
+bool DEFINE_FUNC(CMDU_TYPE_VENDOR_SPECIFIC)(struct cmdu_buff *cmdu,
+					    struct tlv *tv[][TLV_MAXNUM],
+					    size_t num_tv,
+					    uint8_t profile)
+{
+	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
+
+	if (tlv_validate(TLV_TYPE_VENDOR_SPECIFIC, tv[0][0]))
+		return false;
+
+	return true;
+}
+
 enum CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH_ATTRS {
 	AP_CONFIG_SEARCH_ATTR_1905_AL_MACADDR,
 	AP_CONFIG_SEARCH_ATTR_SEARCHED_ROLE,
@@ -683,6 +696,7 @@ bool DEFINE_FUNC(CMDU_EARLY_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 struct map_cmdu_validator map_cmdu_validate[] = {
 	FUNC(CMDU_TYPE_TOPOLOGY_NOTIFICATION),
 	FUNC(CMDU_TYPE_TOPOLOGY_RESPONSE),
+	FUNC(CMDU_TYPE_VENDOR_SPECIFIC),
 	FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH),
 	FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE),
 	FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC),

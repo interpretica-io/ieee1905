@@ -74,6 +74,14 @@ int FUNC(TLV_TYPE_WSC)(const uint8_t *data, size_t datalen)
 	return ret;
 }
 
+int FUNC(TLV_TYPE_VENDOR_SPECIFIC)(const uint8_t *data, size_t datalen)
+{
+	if (datalen < 3)	/* atleast oui size */
+		return -1;
+
+	return 0;
+}
+
 int FUNC(MAP_TLV_SUPPORTED_SERVICE)(const uint8_t *data, size_t datalen)
 {
 	uint8_t num_services;
@@ -1909,6 +1917,7 @@ int FUNC(MAP_TLV_EHT_OPERATIONS)(const uint8_t *data, size_t datalen)
 /* List of TLV validators */
 struct tlv_validator tlv_validators[] = {
 	DEFINE_VALIDATOR(TLV_TYPE_WSC),
+	DEFINE_VALIDATOR(TLV_TYPE_VENDOR_SPECIFIC),
 	DEFINE_VALIDATOR(MAP_TLV_SUPPORTED_SERVICE),
 	DEFINE_VALIDATOR(MAP_TLV_SEARCHED_SERVICE),
 	DEFINE_VALIDATOR(MAP_TLV_AP_RADIO_IDENTIFIER),

@@ -16,6 +16,7 @@
 #define DECL(t)	int validate_ ## t(const uint8_t *data, size_t datalen)
 
 DECL(TLV_TYPE_WSC);
+DECL(TLV_TYPE_VENDOR_SPECIFIC);
 
 DECL(MAP_TLV_SUPPORTED_SERVICE);
 DECL(MAP_TLV_SEARCHED_SERVICE);
