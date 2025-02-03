@@ -15,6 +15,7 @@
 #include <easy/easy.h>
 
 #include "1905_tlvs.h"
+#include "i1905_wsc.h"
 #include "easymesh.h"
 #include "tlv_checker.h"
 
@@ -33,12 +34,8 @@ struct tlv_validator {
 
 int FUNC(TLV_TYPE_WSC)(const uint8_t *data, size_t datalen)
 {
-#define WSC_ATTR_MSG_TYPE       0x1022
-#define WSC_MSG_TYPE_M1         0x04
-#define WSC_MSG_TYPE_M2         0x05
-
-	const uint8_t *pos;
 	const uint8_t *mx_end;
+	const uint8_t *pos;
 	int ret = -1;
 
 	if (!data || !datalen)
@@ -61,13 +58,13 @@ int FUNC(TLV_TYPE_WSC)(const uint8_t *data, size_t datalen)
 			break;
 		}
 
-		if (attr_type == WSC_ATTR_MSG_TYPE) {
+		if (attr_type == ATTR_MSG_TYPE) {
 			if (attr_len != 1) {
 				ret = -1;
 				break;
 			}
 
-			if (*pos == WSC_MSG_TYPE_M1 || *pos == WSC_MSG_TYPE_M2)
+			if (*pos == WPS_M1 || *pos == WPS_M2)
 				ret = 0;
 		}
 

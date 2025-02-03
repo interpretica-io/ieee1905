@@ -31,6 +31,7 @@
 #endif
 
 #include "1905_tlvs.h"
+#include "i1905_wsc.h"
 #include "cmdu.h"
 #include "easymesh.h"
 #include "map_module.h"
@@ -282,53 +283,65 @@ bool DEFINE_FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC)(struct cmdu_buff *cmdu,
 						     size_t num_tv,
 						     uint8_t profile)
 {
-	struct tlv_policy a_policy[] = {
-		[0] = { .type = MAP_TLV_AP_RADIO_BASIC_CAPABILITIES,
-				.present = TLV_PRESENT_ONE,
-				.minlen = sizeof(struct tlv_ap_radio_basic_cap)
-		},
-		[1] = { .type = TLV_TYPE_WSC,
-				.present = TLV_PRESENT_ONE
-		},
-		[2] = { .type = MAP_TLV_PROFILE2_AP_CAPABILITY,
-				.present = TLV_PRESENT_ONE,
-				.minlen = sizeof(struct tlv_profile2_ap_cap),
-				.maxlen = sizeof(struct tlv_profile2_ap_cap),
-		},
-		[3] = { .type = MAP_TLV_AP_RADIO_ADV_CAPABILITY,
-				.present = TLV_PRESENT_ONE,
-				.minlen = sizeof(struct tlv_ap_radio_adv_cap),
-				.maxlen = sizeof(struct tlv_ap_radio_adv_cap),
-		}
-	};
-	int ret = 0;
+	uint8_t wsc_mtype = 0;
+	struct tlv *t = NULL;
 
 	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
-
-	ret = cmdu_parse_tlvs(cmdu, tv, a_policy, 4);
-	if (ret) {
-		dbg("%s: map_cmdu_parse_tlvs failed,  err = (%d) '%s'\n", __func__,
+	t = cmdu_peek_tlv(cmdu, TLV_TYPE_WSC);
+	if (!t) {
+		map_error = MAP_STATUS_ERR_TLV_NUM_LESS;
+		dbg("%s: WSC TLV missing,  err = (%d) '%s'\n", __func__,
 		    map_error, map_strerror(map_error));
+
 		return false;
 	}
 
-	if (!tv[0][0] || !tv[1][0] || !tv[2][0] || !tv[3][0]) {
-		dbg("%s: Missing one or more mandatory TLV!\n", __func__);
+	wsc_mtype = wsc_get_message_type(t->data, tlv_length(t));
+	if (wsc_mtype != WPS_M1 && wsc_mtype != WPS_M2) {
+		map_error = MAP_STATUS_ERR_TLV_MALFORMED;
+		dbg("%s: WSC msg not M1 or M2 ,  err = (%d) '%s'\n", __func__,
+		    map_error, map_strerror(map_error));
+
 		return false;
 	}
 
-	if (tlv_validate(MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[0][0]))
-		return false;
+	if (wsc_mtype == WPS_M1) {
+		if (tlv_validate(MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[0][0]))
+			return false;
 
-	/* validate WSC TLV (containing M1) */
-	if (tlv_validate(TLV_TYPE_WSC, tv[1][0]))
-		return false;
+		/* validate one WSC TLV (containing M1) */
+		if (tlv_validate(TLV_TYPE_WSC, tv[1][0]))
+			return false;
 
-	if (tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[2][0]))
-		return false;
+		if (tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[2][0]))
+			return false;
 
-	if (tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[3][0]))
-		return false;
+		if (tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[3][0]))
+			return false;
+	} else {
+		int i;
+
+		if (tlv_validate(MAP_TLV_AP_RADIO_IDENTIFIER, tv[0][0]))
+			return false;
+
+		/* validate one-or-more WSC TLV (containing M2) */
+		if (tlv_validate_multi(i, TLV_TYPE_WSC, tv[1][i]))
+			return false;
+
+		if (tv[2][0] && tlv_validate(MAP_TLV_DEFAULT_8021Q_SETTINGS, tv[2][0]))
+			return false;
+
+		if (tv[3][0] && tlv_validate(MAP_TLV_TRAFFIC_SEPARATION_POLICY, tv[3][0]))
+			return false;
+
+#if (EASYMESH_VERSION >= 6)
+		if (tv[4][0] && tlv_validate(MAP_TLV_AP_MLD_CONFIG, tv[4][0]))
+			return false;
+
+		if (tv[5][0] && tlv_validate(MAP_TLV_BACKHAUL_STA_MLD_CONFIG, tv[5][0]))
+			return false;
+#endif
+	}
 
 	return true;
 }
