@@ -16,6 +16,7 @@
 
 #include "util.h"
 #include "1905_tlvs.h"
+#include "i1905_wsc.h"
 #include "cmdu.h"
 #include "easymesh.h"
 #include "map_module.h"
@@ -42,6 +43,7 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 	int idx = 0;
 	int revision = 4; /* default revision */
 	int last_error;
+	uint8_t wsc_mtype = 0;
 
 	if (!cmdu || !cmdu->cdata) {
 		map_error =  MAP_STATUS_ERR_CMDU_MALFORMED;
@@ -59,6 +61,17 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 		return -1;
 	}
 
+	if (type == CMDU_TYPE_AP_AUTOCONFIGURATION_WSC) {
+		struct tlv *t = cmdu_peek_tlv(cmdu, TLV_TYPE_WSC);
+
+		if (!t) {
+			map_error = MAP_STATUS_ERR_TLV_NUM_LESS;
+			return -1;
+		}
+
+		wsc_mtype = wsc_get_message_type(t->data, tlv_length(t));
+	}
+
 	last_error = MAP_STATUS_OK;
 #ifdef EASYMESH_VERSION
 	revision = EASYMESH_VERSION;
@@ -74,6 +87,11 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 				continue;
 
 			pol = &easymesh_policy_r1[idx];
+
+			/* WSC-M2 has different policy than WSC (M1) message */
+			if (wsc_mtype == WPS_M2)
+				pol = &easymesh_policy_r1_wsc_m2;
+
 			break;
 #if (EASYMESH_VERSION >= 2)
 		case 2:
@@ -83,6 +101,10 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 			}
 
 			pol = &easymesh_policy_r2[idx];
+
+			if (wsc_mtype == WPS_M2)
+				pol = &easymesh_policy_r2_wsc_m2;
+
 			break;
 #endif
 #if (EASYMESH_VERSION >= 3)
@@ -91,6 +113,10 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 				continue;
 
 			pol = &easymesh_policy_r3[idx];
+
+			if (wsc_mtype == WPS_M2)
+				pol = &easymesh_policy_r3_wsc_m2;
+
 			break;
 #endif
 #if (EASYMESH_VERSION >= 4)
@@ -101,6 +127,10 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 			}
 
 			pol = &easymesh_policy_r4[idx];
+
+			if (wsc_mtype == WPS_M2)
+				pol = &easymesh_policy_r4_wsc_m2;
+
 			break;
 #endif
 #if (EASYMESH_VERSION >= 6)
@@ -111,6 +141,10 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 			}
 
 			pol = &easymesh_policy_r6[idx];
+
+			if (wsc_mtype == WPS_M2)
+				pol = &easymesh_policy_r6_wsc_m2;
+
 			break;
 #endif
 		default:

@@ -181,7 +181,6 @@ DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC) = {
 	},
 };
 
-#if 0
 /* WSC-M2 */
 DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M2) = {
 	[0] = { .type = MAP_TLV_AP_RADIO_IDENTIFIER,
@@ -197,7 +196,6 @@ DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M2) = {
 		.present = TLV_PRESENT_OPTIONAL_ONE
 	}
 };
-#endif
 
 DEFINE_POLICY(CMDU_TYPE_AP_AUTOCONFIGURATION_RENEW) = {
 	[0] = {
@@ -869,6 +867,8 @@ DEFINE_POLICY(CMDU_AGENT_LIST) = {
 	},
 };
 
+static struct cmdu_tlv_policy easymesh_policy_r3_wsc_m2 =
+	P(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC_M2);
 
 static struct cmdu_tlv_policy easymesh_policy_r3[] = {
 	P(CMDU_TYPE_TOPOLOGY_DISCOVERY),
