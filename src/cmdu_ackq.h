@@ -1,13 +1,12 @@
+// SPDX-License-Identifier: BSD-3-Clause
 /*
  * cmdu_ackq.h
  * CMDU pending response and ack queue management
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
- *
- * See LICENSE file for license related information.
- *
  */
 
 #ifndef CMDU_ACKQ_H

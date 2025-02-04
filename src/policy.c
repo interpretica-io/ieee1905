@@ -1,12 +1,12 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * policy.c - 1905 tlvs policy
  *
- * Copyright (C) 2022 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2022-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
- * See LICENSE file for license related information.
- *
+ * @author: anjan.chanda@iopsys.eu
  */
-
 
 #include <stdio.h>
 #include <stdint.h>

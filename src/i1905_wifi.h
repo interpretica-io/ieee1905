@@ -1,12 +1,11 @@
+// SPDX-License-Identifier: BSD-3-Clause
 /*
  * i1905_wifi.h - WiFi HAL API wrappers
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
- *
- * See LICENSE file for license related information.
- *
  */
 
 #ifndef I1905_PLATFORM_H

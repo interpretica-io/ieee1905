@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * i1905_security.c - implements 1905 security as needed by Easymesh.
  *

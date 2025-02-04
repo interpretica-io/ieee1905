@@ -1,10 +1,11 @@
+// SPDX-License-Identifier: BSD-3-Clause
 /*
  * map.h - header for internal use of multi-ap plugin. Not for export.
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
- * See LICENSE file for license related information.
- *
+ * Author: anjan.chanda@iopsys.eu
  */
 
 #ifndef MAP2_I_H

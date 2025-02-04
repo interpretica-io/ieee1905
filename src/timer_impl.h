@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-3-Clause
 #ifndef TIMER_IMPL_H
 #define TIMER_IMPL_H
 

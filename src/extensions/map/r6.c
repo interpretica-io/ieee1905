@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * r6.c - Easymesh-R6 TLV policy (subject to change).
  *

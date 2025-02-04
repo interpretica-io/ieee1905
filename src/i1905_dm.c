@@ -1,14 +1,13 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * i1905_dm.c - IEEE-1905 datamodel related functions.
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
  *
- * See LICENSE file for license related information.
- *
  */
-
 
 #include <stdio.h>
 #include <stdlib.h>

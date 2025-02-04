@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * rxcmdu.c - 1905 tlvs fuzzer to simulate received cmdus through 'rxcmdu'.
  *

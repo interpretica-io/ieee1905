@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-3-Clause
 #ifndef DYN_CNTLR_SYNC_H
 #define DYN_CNTLR_SYNC_H
 

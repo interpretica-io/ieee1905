@@ -1,14 +1,13 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * cmdu.c - IEEE1905 CMDU and TLV handling
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025-2024 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
  *
- * See LICENSE file for license related information.
- *
  */
-
 
 #include <stdio.h>
 #include <stdint.h>

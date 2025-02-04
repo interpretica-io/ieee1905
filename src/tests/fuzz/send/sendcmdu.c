@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * sendcmdu.c - fuzz 1905 cmdus and send through 'cmdu' ubus command.
  *

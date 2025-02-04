@@ -1,12 +1,13 @@
+// SPDX-License-Identifier: BSD-3-Clause
 /*
  * easymesh.h - WFA Easymesh CMDUs and TLVs definition in flat format.
  *
- * Copyright (C) 2021-2022 IOPSYS Software Solutions AB.
- * All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
- * See LICENSE file for license related information.
- *
+ * Author: anjan.chanda@iopsys.eu
  */
+
 #ifndef EASYMESH_H
 #define EASYMESH_H
 

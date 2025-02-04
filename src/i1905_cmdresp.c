@@ -1,11 +1,11 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * i1905_cmdresp.c - implements CLI commands.
  *
- * Copyright (C) 2023 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2023-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
- *
- * See LICENSE file for license related information.
  *
  */
 

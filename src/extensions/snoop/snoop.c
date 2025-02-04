@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * snoop.c - snoop 1905 frames and dump them.
  *

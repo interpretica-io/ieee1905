@@ -1,10 +1,9 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * main.c - main entry point.
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
- *
- * See LICENSE file for license related information.
- *
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  */
 
 #include <stdio.h>

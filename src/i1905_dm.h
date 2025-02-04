@@ -1,13 +1,12 @@
+// SPDX-License-Identifier: BSD-3-Clause
 /*
  * 1905_dm.h
  * IEEE-1905 data model definitions as per TR-181.
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
- *
- * See LICENSE file for license related information.
- *
  */
 
 #ifndef I1905_DM_H

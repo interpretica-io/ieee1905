@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * maputil.c - implements multi-ap helper functions for map applications.
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * i1905_eapol.c - implements EAPOL 4Way-HS as needed by 1905 security.
  *

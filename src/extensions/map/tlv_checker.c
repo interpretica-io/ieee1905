@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * tlv_checker.c - check if EasyMesh TLV data is valid.
  *

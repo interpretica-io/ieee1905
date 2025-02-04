@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
 /*
  * Functions for the syntactic validation of EasyMesh CMDU payloads.
  *

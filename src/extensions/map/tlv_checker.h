@@ -1,11 +1,11 @@
+// SPDX-License-Identifier: BSD-3-Clause
 /*
  * tlv_checker.h - EasyMesh TLV data validation functions header file.
  *
  * Copyright (C) 2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
- *
- * See LICENSE file for license related information.
  */
 
 #ifndef TLV_CHECKER_H

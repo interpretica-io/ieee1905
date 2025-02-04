@@ -1,15 +1,13 @@
+// SPDX-License-Identifier: BSD-3-Clause
 /*
  * config.h
  * IEEE-1905 configuration structs and functions.
  *
- * Copyright (C) 2021 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2021-2024 IOPSYS Software Solutions AB. All rights reserved.
+ * Copyright (C) 2025 Genexis AB.
  *
  * Author: anjan.chanda@iopsys.eu
- *
- * See LICENSE file for license related information.
- *
  */
-
 
 #ifndef CONFIG_H
 #define CONFIG_H
