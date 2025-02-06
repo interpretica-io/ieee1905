@@ -168,7 +168,7 @@ int map_cmdu_parse_tlvs(struct cmdu_buff *cmdu, struct tlv *tv[][TLV_MAXNUM],
 		if (num_tv < pol->num) {
 			fprintf(stderr, "%s: minimum %zu tv needed!\n", __func__, pol->num);
 			last_error = MAP_STATUS_ERR_TLVS_OUTPUT_ARRAY_INSUFFICIENT;
-			continue;
+			break;
 		}
 
 		/* explicitly zero out the passed tlvs array before using */
