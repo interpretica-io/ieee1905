@@ -320,39 +320,39 @@ bool DEFINE_FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC)(struct cmdu_buff *cmdu,
 	}
 
 	if (wsc_mtype == WPS_M1) {
-		if (tlv_validate(MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[0][0]))
+		if (num_tv > 0 && tlv_validate(MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[0][0]))
 			return false;
 
 		/* validate one WSC TLV (containing M1) */
-		if (tlv_validate(TLV_TYPE_WSC, tv[1][0]))
+		if (num_tv > 1 && tlv_validate(TLV_TYPE_WSC, tv[1][0]))
 			return false;
 
-		if (tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[2][0]))
+		if (num_tv > 2 && tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[2][0]))
 			return false;
 
-		if (tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[3][0]))
+		if (num_tv > 3 && tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[3][0]))
 			return false;
 	} else {
 		int i;
 
-		if (tlv_validate(MAP_TLV_AP_RADIO_IDENTIFIER, tv[0][0]))
+		if (num_tv > 0 && tlv_validate(MAP_TLV_AP_RADIO_IDENTIFIER, tv[0][0]))
 			return false;
 
 		/* validate one-or-more WSC TLV (containing M2) */
-		if (tlv_validate_multi(i, TLV_TYPE_WSC, tv[1][i]))
+		if (num_tv > 1 && tlv_validate_multi(i, TLV_TYPE_WSC, tv[1][i]))
 			return false;
 
-		if (tv[2][0] && tlv_validate(MAP_TLV_DEFAULT_8021Q_SETTINGS, tv[2][0]))
+		if (num_tv > 2 && tv[2][0] && tlv_validate(MAP_TLV_DEFAULT_8021Q_SETTINGS, tv[2][0]))
 			return false;
 
-		if (tv[3][0] && tlv_validate(MAP_TLV_TRAFFIC_SEPARATION_POLICY, tv[3][0]))
+		if (num_tv > 3 && tv[3][0] && tlv_validate(MAP_TLV_TRAFFIC_SEPARATION_POLICY, tv[3][0]))
 			return false;
 
 #if (EASYMESH_VERSION >= 6)
-		if (tv[4][0] && tlv_validate(MAP_TLV_AP_MLD_CONFIG, tv[4][0]))
+		if (num_tv > 4 && tv[4][0] && tlv_validate(MAP_TLV_AP_MLD_CONFIG, tv[4][0]))
 			return false;
 
-		if (tv[5][0] && tlv_validate(MAP_TLV_BACKHAUL_STA_MLD_CONFIG, tv[5][0]))
+		if (num_tv > 5 && tv[5][0] && tlv_validate(MAP_TLV_BACKHAUL_STA_MLD_CONFIG, tv[5][0]))
 			return false;
 #endif
 	}
@@ -368,7 +368,7 @@ bool DEFINE_FUNC(CMDU_1905_ACK)(struct cmdu_buff *cmdu,
 	int num = 0;
 
 	/* Parse Error Code TLVs */
-	if (tv[0][0]) {
+	if (num_tv > 0 && tv[0][0]) {
 		if (tlv_validate_multi(num, MAP_TLV_ERROR_CODE, tv[0][num]))
 			return false;
 	}
@@ -388,23 +388,23 @@ bool DEFINE_FUNC(CMDU_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 
 	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
 
-	if (tlv_validate_multi(idx, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[1][idx]))
+	if (num_tv > 1 && tlv_validate_multi(idx, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[1][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_AP_HT_CAPABILITIES, tv[2][idx]))
+	if (num_tv > 2 && tlv_validate_multi(idx, MAP_TLV_AP_HT_CAPABILITIES, tv[2][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_AP_VHT_CAPABILITIES, tv[3][idx]))
+	if (num_tv > 3 && tlv_validate_multi(idx, MAP_TLV_AP_VHT_CAPABILITIES, tv[3][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_AP_HE_CAPABILITIES, tv[4][idx]))
+	if (num_tv > 4 && tlv_validate_multi(idx, MAP_TLV_AP_HE_CAPABILITIES, tv[4][idx]))
 		return false;
 
 	if (profile > MULTIAP_PROFILE_1) {
-		if (tlv_validate(MAP_TLV_CHANNEL_SCAN_CAPABILITY, tv[5][0]))
+		if (num_tv > 5 && tlv_validate(MAP_TLV_CHANNEL_SCAN_CAPABILITY, tv[5][0]))
 			return false;
 
-		if (tlv_validate(MAP_TLV_CAC_CAPABILITY, tv[6][0]))
+		if (num_tv > 6 && tlv_validate(MAP_TLV_CAC_CAPABILITY, tv[6][0]))
 			return false;
 	}
 
@@ -420,22 +420,22 @@ bool DEFINE_FUNC(CMDU_AP_METRICS_RESPONSE)(struct cmdu_buff *cmdu,
 
 	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
 
-	if (tlv_validate_multi(idx, MAP_TLV_AP_METRICS, tv[0][idx]))
+	if (num_tv > 0 && tlv_validate_multi(idx, MAP_TLV_AP_METRICS, tv[0][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, tv[1][idx]))
+	if (num_tv > 1 && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, tv[1][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_LINK_METRICS, tv[2][idx]))
+	if (num_tv > 2 && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_LINK_METRICS, tv[2][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_AP_EXTENDED_METRICS, tv[3][idx]))
+	if (num_tv > 3 && tlv_validate_multi(idx, MAP_TLV_AP_EXTENDED_METRICS, tv[3][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_RADIO_METRICS, tv[4][idx]))
+	if (num_tv > 4 && tlv_validate_multi(idx, MAP_TLV_RADIO_METRICS, tv[4][idx]))
 		return false;
 
-	if (tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, tv[5][idx]))
+	if (num_tv > 5 && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, tv[5][idx]))
 		return false;
 
 	return true;
@@ -460,7 +460,7 @@ bool DEFINE_FUNC(CMDU_CHANNEL_SCAN_REPORT)(struct cmdu_buff *cmdu,
 	int ret = 0;
 	int i;
 
-	if (tlv_validate(MAP_TLV_TIMESTAMP, tv[0][0]))
+	if (num_tv > 0 && tlv_validate(MAP_TLV_TIMESTAMP, tv[0][0]))
 		return false;
 
 	ret = cmdu_parse_tlv_single(cmdu, tv_scan, scanres_policy, &num);
@@ -500,10 +500,10 @@ bool DEFINE_FUNC(CMDU_PROXIED_ENCAP_DPP)(struct cmdu_buff *cmdu,
 					 size_t num_tv,
 					 uint8_t profile)
 {
-	if (tlv_validate(MAP_TLV_1905_ENCAP_DPP, tv[PROXIED_ENCAP_1905_ENCAP_DPP_IDX][0]))
+	if (num_tv > 0 && tlv_validate(MAP_TLV_1905_ENCAP_DPP, tv[PROXIED_ENCAP_1905_ENCAP_DPP_IDX][0]))
 		return false;
 
-	if (tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0]) {
+	if (num_tv > 1 && tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0]) {
 		if (tlv_validate(MAP_TLV_DPP_CHIRP_VALUE, tv[PROXIED_ENCAP_CHIRP_VALUE_IDX][0]))
 			return false;
 	}
@@ -526,7 +526,7 @@ bool DEFINE_FUNC(CMDU_DIRECT_ENCAP_DPP)(struct cmdu_buff *cmdu,
 					size_t num_tv,
 					uint8_t profile)
 {
-	if (tlv_validate(MAP_TLV_DPP_MESSAGE, tv[DIRECT_ENCAP_DPP_MESSAGE_IDX][0]))
+	if (num_tv > 0 && tlv_validate(MAP_TLV_DPP_MESSAGE, tv[DIRECT_ENCAP_DPP_MESSAGE_IDX][0]))
 		return false;
 
 	return true;
@@ -556,28 +556,28 @@ bool DEFINE_FUNC(CMDU_BSS_CONFIG_REQUEST)(struct cmdu_buff *cmdu,
 {
 	int i;
 
-	if (tlv_validate(MAP_TLV_MULTIAP_PROFILE, tv[0][0]))
+	if (num_tv > 0 && tlv_validate(MAP_TLV_MULTIAP_PROFILE, tv[0][0]))
 		return false;
 
-	if (tlv_validate(MAP_TLV_SUPPORTED_SERVICE, tv[1][0]))
+	if (num_tv > 1 && tlv_validate(MAP_TLV_SUPPORTED_SERVICE, tv[1][0]))
 		return false;
 
-	if (tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[2][0]))
+	if (num_tv > 2 && tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[2][0]))
 		return false;
 
-	if (tlv_validate_multi(i, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[3][i]))
+	if (num_tv > 3 && tlv_validate_multi(i, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[3][i]))
 		return false;
 
-	if (tlv_validate_multi(i, MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY, tv[4][i]))
+	if (num_tv > 4 && tlv_validate_multi(i, MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY, tv[4][i]))
 		return false;
 
-	if (tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[5][0]))
+	if (num_tv > 5 && tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[5][0]))
 		return false;
 
-	if (tlv_validate_multi(i, MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[6][i]))
+	if (num_tv > 6 && tlv_validate_multi(i, MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[6][i]))
 		return false;
 
-	if (tlv_validate(MAP_TLV_BSS_CONFIGURATION_REQUEST, tv[7][0]))
+	if (num_tv > 7 && tlv_validate(MAP_TLV_BSS_CONFIGURATION_REQUEST, tv[7][0]))
 		return false;
 
 	return true;
@@ -588,7 +588,7 @@ bool DEFINE_FUNC(CMDU_BSS_CONFIG_RESULT)(struct cmdu_buff *cmdu,
 					 size_t num_tv,
 					 uint8_t profile)
 {
-	if (tlv_validate(MAP_TLV_BSS_CONFIGURATION_REPORT, tv[0][0]))
+	if (num_tv > 0 && tlv_validate(MAP_TLV_BSS_CONFIGURATION_REPORT, tv[0][0]))
 		return false;
 
 	return true;
@@ -619,71 +619,71 @@ bool DEFINE_FUNC(CMDU_EARLY_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 {
 	int i;
 
-	if (tlv_validate(MAP_TLV_AP_CAPABILITY, tv[0][0]))
+	if (num_tv > 0 && tlv_validate(MAP_TLV_AP_CAPABILITY, tv[0][0]))
 		return false;
 
-	if (tlv_validate_multi(i, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[1][i]))
+	if (num_tv > 1 && tlv_validate_multi(i, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[1][i]))
 		return false;
 
-	if (tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[2][0]))
+	if (num_tv > 2 && tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[2][0]))
 		return false;
 
-	if (tv[3][0]) {
+	if (num_tv > 3 && tv[3][0]) {
 		if (tlv_validate_multi(i, MAP_TLV_AP_HT_CAPABILITIES, tv[3][i]))
 			return false;
 	}
 
-	if (tv[4][0]) {
+	if (num_tv > 4 && tv[4][0]) {
 		if (tlv_validate_multi(i, MAP_TLV_AP_VHT_CAPABILITIES, tv[4][i]))
 			return false;
 	}
 
-	if (tv[5][0]) {
+	if (num_tv > 5 && tv[5][0]) {
 		if (tlv_validate_multi(i, MAP_TLV_AP_HE_CAPABILITIES, tv[5][i]))
 			return false;
 	}
 
-	if (tv[6][0]) {
+	if (num_tv > 6 && tv[6][0]) {
 		if (tlv_validate_multi(i, MAP_TLV_AP_WIFI6_CAPS, tv[6][i]))
 			return false;
 	}
 
-	if (tv[7][0]) {
+	if (num_tv > 7 && tv[7][0]) {
 		if (tlv_validate(MAP_TLV_WIFI7_AGENT_CAPABILITIES, tv[7][0]))
 			return false;
 	}
 
-	if (tv[8][0]) {
+	if (num_tv > 8 && tv[8][0]) {
 		if (tlv_validate(MAP_TLV_EHT_OPERATIONS, tv[8][0]))
 			return false;
 	}
 
-	if (tv[9][0]) {
+	if (num_tv > 9 && tv[9][0]) {
 		if (tlv_validate(MAP_TLV_1905_SECURITY_CAPS, tv[9][0]))
 			return false;
 	}
 
-	if (tv[10][0]) {
+	if (num_tv > 10 && tv[10][0]) {
 		if (tlv_validate(MAP_TLV_CAC_CAPABILITY, tv[10][0]))
 			return false;
 	}
 
-	if (tv[11][0]) {
+	if (num_tv > 11 && tv[11][0]) {
 		if (tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[11][0]))
 			return false;
 	}
 
-	if (tv[12][0]) {
+	if (num_tv > 12 && tv[12][0]) {
 		if (tlv_validate(MAP_TLV_METRIC_COLLECTION_INTERVAL, tv[12][0]))
 			return false;
 	}
 
-	if (tv[13][0]) {
+	if (num_tv > 13 && tv[13][0]) {
 		if (tlv_validate(MAP_TLV_DEVICE_INVENTORY, tv[13][0]))
 			return false;
 	}
 
-	if (tv[14][0]) {
+	if (num_tv > 14 && tv[14][0]) {
 		if (tlv_validate_multi(i, MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[14][i]))
 			return false;
 	}
