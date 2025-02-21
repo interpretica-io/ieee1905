@@ -9,9 +9,7 @@
  *      Author: Nevadita Chatterjee <nevadita.chatterjee@iopsys.eu>
  */
 
-#include <libbbfdm-api/dmcommon.h>
-#include <libbbfdm-ubus/bbfdm-ubus.h>
-
+#include "libbbfdm-api/dmcommon.h"
 
 struct ieee1905_device_nonieee1905neighbor_args
 {
@@ -26,33 +24,6 @@ struct ieee1905_device_ieee1905neighbor_args
 	char *neighbor_macaddress;
 	char *num_metrics;
 };
-
-/*************************************************************
-* INIT & CLEAN MODULE
-**************************************************************/
-static void ieee1905_cb(struct ubus_context *ctx, struct ubus_event_handler *ev,
-				const char *type, struct blob_attr *msg)
-{
-	BBF_INFO("Config updated, Scheduling instance refresh timers for (Device.IEEE1905.) Object");
-
-	bbfdm_schedule_instance_refresh_timer(ctx, 2);
-}
-
-static struct ubus_event_handler ieee1905_handler = { .cb = ieee1905_cb };
-
-static int init_ieee1905_module(void *data)
-{
-	struct bbfdm_context *bbfdm_ctx = (struct bbfdm_context *)data;
-	if (!bbfdm_ctx) {
-		BBF_ERR("bbfdm_ctx is NULL!!!!!!");
-		return -1;
-	}
-
-	ubus_register_event_handler(&bbfdm_ctx->ubus_ctx, &ieee1905_handler, "ieee1905.neighbor.add");
-	ubus_register_event_handler(&bbfdm_ctx->ubus_ctx, &ieee1905_handler, "ieee1905.neighbor.del");
-
-	return 0;
-}
 
 /*************************************************************
 * ENTRY METHOD
@@ -2102,6 +2073,6 @@ DMOBJ tDeviceObjs[] = {
 
 DM_MAP_OBJ tDynamicObj[] = {
 /* parentobj, nextobject, parameter */
-{"Device.", tDeviceObjs, NULL, init_ieee1905_module, NULL},
+{"Device.", tDeviceObjs, NULL},
 {0}
 };
