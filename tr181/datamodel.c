@@ -506,7 +506,11 @@ static char *get_datamodel_media_type(const char *media, const char *band)
 /*#Device.IEEE1905.Version!UBUS:ieee1905/info//version*/
 static int get_IEEE1905_Version(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	return ubus_ieee1905_info("version", value);
+	ubus_ieee1905_info("version", value);
+	if (DM_STRLEN(*value) == 0) {
+		*value = "1905.1a";
+	}
+	return 0;
 }
 
 /*#Device.IEEE1905.AL.IEEE1905Id!UBUS:ieee1905/info//ieee1905id*/
@@ -530,7 +534,7 @@ static int get_IEEE1905AL_Status(char *refparam, struct dmctx *ctx, void *data, 
 	else if (!strcasecmp(val, "error"))
 		*value = "Error";
 	else
-		*value = val;
+		*value = "Error";
 
 	return 0;
 }
