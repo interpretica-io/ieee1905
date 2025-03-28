@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <net/if.h>
 
 #include <easy/easy.h>
 
@@ -109,14 +110,21 @@ static void neigh_probing_timer_run(atimer_t *t)
 	getcurrtime(&now);
 
 	list_for_each_entry(x, &e->iplist, list) {
+		char mifname[16] = {0};
 		char cmd[256] = {0};
 		char ipbuf[46] = {0};
+		int mifindex = 0;
 
 		if (x->ip.family != AF_INET)
 			continue;
 
 		inet_ntop(x->ip.family, &x->ip.addr, ipbuf, sizeof(ipbuf));
-		snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -f %s &", e->ifname, ipbuf);
+		mifindex = if_isbridge_interface(e->ifname);
+		if (mifindex > 0 && if_indextoname(mifindex, mifname))
+			snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -f %s &", mifname, ipbuf);
+		else
+			snprintf(cmd, 255, "arping -q -I %s -c 1 -w 1 -f %s &", e->ifname, ipbuf);
+
 		nbr_dbg("[%jd.%jd]  %s\n", (uintmax_t)now.tv_sec, (uintmax_t)now.tv_usec, cmd);
 		runCmd(cmd); /* Flawfinder: ignore */
 	}
@@ -663,10 +671,12 @@ void neigh_probe_unreachable(void *nq, const char *ifname)
 
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
 			if (e->unreachable) {
+				char mifname[16] = {0};
 				struct ip_address_entry *ipaddr;
 				char cmd[256] = {0};
 				char ipbuf[46] = {0};
 				int noipv4 = 1;
+				int mifindex = 0;
 
 				list_for_each_entry(ipaddr, &e->iplist, list) {
 					if (ipaddr->ip.family == AF_INET) {
@@ -679,8 +689,13 @@ void neigh_probe_unreachable(void *nq, const char *ifname)
 					continue;
 
 				inet_ntop(AF_INET, &ipaddr->ip.addr, ipbuf, sizeof(ipbuf));
+				mifindex = if_isbridge_interface(ifname);
+				if (mifindex > 0 && if_indextoname(mifindex, mifname))
+					snprintf(cmd, 255, "arping -I %s -c 1 -w 1 -f %s &", mifname, ipbuf);
+				else
+					snprintf(cmd, 255, "arping -I %s -c 1 -w 1 -f %s &", ifname, ipbuf);
+
 				nbr_dbg("arping %s ...\n", ipbuf);
-				snprintf(cmd, 255, "arping -I %s -c 1 -w 1 -f %s &", ifname, ipbuf);
 				runCmd(cmd); /* Flawfinder: ignore */
 			}
 		}
