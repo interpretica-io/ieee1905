@@ -131,7 +131,7 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 
 
 	snprintf(path, 512, "/sys/class/net/%s/brforward", brname);
-	f = fopen(path, "r");
+	f = fopen(path, "r"); /* cppcheck-suppress cert-MSC24-C */
 	if (!f)
 		return -1;
 

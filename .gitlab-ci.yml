@@ -1,22 +1,19 @@
 include:
   - project: 'iopsys/gitlab-ci-pipeline'
     file: '/static-code-analysis.yml'
-    ref: '0.31'
+    ref: '1.2'
 
 stages:
     - static_code_analysis
     - compile_test
 
 variables:
-  COMMON_IMAGE: "dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:0.31"
+  COMMON_IMAGE: "dev.iopsys.eu:5050/iopsys/gitlab-ci-pipeline/code-analysis:1.2"
   DEBUG: 'TRUE'
   SOURCE_FOLDER: "src"
   SUPERVISOR_LOG: "$CI_PROJECT_DIR/supervisord.log"
-  RUN_CPPCHECK: "cppcheck --enable=all --error-exitcode=1 --suppress=unusedFunction --suppress=unreadVariable --suppress=syntaxError ."
-  CPPCHECK_OPTIONS: "--enable=all --inline-suppr --error-exitcode=1 -suppress=unusedFunction --suppress=missingInclude"
-
-  RUN_CPD: "/home/user/pmd-bin-6.19.0/bin/run.sh cpd --minimum-tokens 200 --language c --exclude ./test/cmocka --exclude ./src/tests --exclude ./src/extensions --files"
-  CPD_OPTIONS: " --minimum-tokens 5000 --language c --exclude ./test/cmocka --exclude ./src/tests --exclude ./src/extensions --files"
+  CPPCHECK_OPTIONS: "--enable=all --inline-suppr --error-exitcode=1 --suppress=unusedFunction --suppress=missingInclude --suppress=cert-API01-C --suppress=cert-EXP05-C"
+  CPD_OPTIONS: " --minimum-tokens 5000 --exclude ./src/tests --exclude ./src/extensions"
 
 run_compile_test:
     stage: compile_test

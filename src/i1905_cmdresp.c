@@ -1320,7 +1320,14 @@ int i1905_do_cmdu_prepare(struct i1905_private *priv, void *args, void *out)
 			}
 
 			if (argc >= 1 && argv[0]) {
-				qtype = atoi(argv[0]);
+				char *endptr = NULL;
+
+				errno = 0;
+				qtype = strtoul(argv[0], &endptr, 10);
+				if (errno || *endptr != '\0') {
+					ret = -EINVAL;
+					goto out;
+				}
 
 				if (qtype != LINKMETRIC_QUERY_TYPE_TX &&
 				    qtype != LINKMETRIC_QUERY_TYPE_RX &&
@@ -1349,13 +1356,20 @@ int i1905_do_cmdu_prepare(struct i1905_private *priv, void *args, void *out)
 		{
 			int band = 0;
 			uint8_t freqband = IEEE80211_FREQUENCY_BAND_UNKNOWN;
+			char *endptr = NULL;
 
 			if (argc != 1 || !argv[0]) {
 				ret = -EINVAL;
 				goto out;
 			}
 
-			band = atoi(argv[0]);
+			errno = 0;
+			band = strtol(argv[0], &endptr, 10);
+			if (errno || *endptr != '\0') {
+				ret = -EINVAL;
+				goto out;
+			}
+
 			switch (band) {
 			case 2:
 				freqband = IEEE80211_FREQUENCY_BAND_2_4_GHZ;

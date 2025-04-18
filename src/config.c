@@ -10,6 +10,7 @@
  */
 
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -86,7 +87,15 @@ static int uci_update_section_ap(const char *config, struct i1905_apconfig *ap)
 		uci_foreach_element_safe(&sec->options, tmp, x) {
 			op = uci_to_option(x);
 			if (op->type == UCI_TYPE_STRING && !strncmp(x->name, "band", 4)) {
-				int t = atoi(op->v.string);
+				char *endptr = NULL;
+				int t;
+
+				errno = 0;
+				t = strtol(op->v.string, &endptr, 10);
+				if (errno || *endptr != '\0') {
+					fprintf(stderr, "Invalid band value in config\n");
+					break;
+				}
 
 				if (t == ap->band) {
 					found = true;
@@ -151,7 +160,7 @@ static struct i1905_exclude_tagging *i1905_config_alloc_exclude_tagging(const ch
 
 			n->is_regex = true;
 		}
-		strncpy(n->ifname, name, sizeof(n->ifname));
+		strncpy(n->ifname, name, sizeof(n->ifname) - 1);
 	}
 
 	return n;
@@ -268,8 +277,15 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 	if (tb[I1905_ENABLED]) {
 		const char *val = tb[I1905_ENABLED]->v.string;
+		char *endptr = NULL;
+		int enbl;
 
-		cfg->enabled = atoi(val) == 1 ? true : false;
+		errno = 0;
+		enbl = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0')
+			fprintf(stderr, "Invalid enabled value in config\n");
+
+		cfg->enabled = (enbl == 1) ? true : false;
 	}
 
 
@@ -301,7 +317,13 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 	if (tb[I1905_PRIMARY_VLANID]) {
 		const char *val = tb[I1905_PRIMARY_VLANID]->v.string;
-		int vid = atoi(val);
+		char *endptr = NULL;
+		int vid = 0;
+
+		errno = 0;
+		vid = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0')
+			fprintf(stderr, "Invalid primary vlan value in config\n");
 
 		if (vid > 0 && vid < 4095)
 			cfg->primary_vid = vid;
@@ -329,9 +351,15 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 
 	if (tb[I1905_EXTENSION]) {
-		const char *val = tb[I1905_EXTENSION]->v.string;
+		const char *chval = tb[I1905_EXTENSION]->v.string;
+		char *endptr = NULL;
+		int val;
 
-		cfg->extensions = atoi(val) == 1 ? true : false;
+		errno = 0;
+		val = strtol(chval, &endptr, 10);
+		if (errno || *endptr != '\0')
+			fprintf(stderr, "Invalid extension value in config\n");
+		cfg->extensions = (val == 1) ? true : false;
 	}
 
 	if (tb[I1905_EXTMODULE]) {
@@ -374,7 +402,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 		if (strlen(val) <= 32) {
 			memset(cfg->device_name, 0, sizeof(cfg->device_name));
-			strncpy(cfg->device_name, val, strlen(val));
+			strncpy(cfg->device_name, val, strlen(val) - 1);
 		}
 	}
 
@@ -397,8 +425,8 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 		if (strlen(val) == 36) {
 			char uuidstr[37] = {0};
+			strncpy(uuidstr, val, sizeof(uuidstr) - 1);
 
-			strncpy(uuidstr, val, sizeof(uuidstr));
 			uuid_strtob(uuidstr, cfg->uuid);
 		}
 	}
@@ -446,7 +474,13 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 	if (tb[I1905_FRAGMENT_SCHEME]) {
 		const char *val = tb[I1905_FRAGMENT_SCHEME]->v.string;
-		int frag_scheme = atoi(val);
+		int frag_scheme = -1;
+		char *endptr = NULL;
+
+		errno = 0;
+		frag_scheme = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0')
+			fprintf(stderr, "Invalid fragment scheme value in config\n");
 
 		if (frag_scheme == CMDU_FRAG_SCHEME_BOUNDARY_TLV ||
 		    frag_scheme == CMDU_FRAG_SCHEME_BOUNDARY_OCTET)
@@ -508,10 +542,13 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 
 	if (tb[I1905_AP_BAND]) {
 		const char *val = tb[I1905_AP_BAND]->v.string;
-		int band = atoi(val);
+		int band;
+		char *endptr = NULL;
 
-		if (band < 0) {
-			fprintf(stderr, "Ignore ap config for band %d\n", band);
+		errno = 0;
+		band = strtol(val, &endptr, 10);
+		if (errno || *endptr != '\0' || band < 0) {
+			fprintf(stderr, "Ignore invalid band value in config\n");
 			free(ap);
 			return 0;
 		}
@@ -575,7 +612,7 @@ static int i1905_config_get_ap(struct i1905_config *cfg, struct uci_section *s)
 			return 0;
 		}
 
-		strncpy(uuidstr, val, sizeof(uuidstr));
+		strncpy(uuidstr, val, sizeof(uuidstr) - 1);
 		uuid_strtob(uuidstr, ap->uuid);
 	} else {
 		uuid_strtob(WPS_DEFAULT_UUID, ap->uuid);
@@ -698,7 +735,7 @@ static struct i1905_iface_config *i1905_config_alloc_iface(const char *name)
 			n->is_regex = true;
 		}
 
-		strncpy(n->ifname, name, sizeof(n->ifname));
+		strncpy(n->ifname, name, sizeof(n->ifname) - 1);
 	}
 
 	return n;

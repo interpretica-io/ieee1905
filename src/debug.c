@@ -9,6 +9,7 @@
  *
  */
 
+#include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdbool.h>
@@ -204,9 +205,20 @@ void log_cmdu(uint8_t *buf, size_t buflen, const char *ifname, bool is_rx)
 	const char *flag = getenv("IEEE1905_LOG_CMDU");
 	size_t len = 256 + 3028;
 	char cmdu[3028] = { 0 };
+	char *endptr = NULL;
+	int f_val;
 
+	if (!flag)
+		return;
 
-	if (!flag || atoi(flag) == 0)
+	errno = 0;
+	f_val = strtol(flag, &endptr, 10);
+	if (errno || *endptr != '\0') {
+		fprintf(stderr, "Invalid IEEE1905_LOG_CMDU value: %s\n", flag);
+		return;
+	}
+
+	if (f_val == 0)
 		return;
 
 	if (buf && buflen)

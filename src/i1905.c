@@ -209,19 +209,19 @@ static void i1905_set_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 	/* bypass bridge flow for 1905 unicast to interface */
 	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr), MAC2STR(if_macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 
 	/* bypass bridge flow for CMDUs to our AL-address */
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(aladdr), MAC2STR(aladdr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 
 	/* bypass bridge flow for 1905 multicast CMDUs */
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905), MAC2STR(MCAST_1905)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 }
 
 static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
@@ -234,17 +234,17 @@ static void i1905_clear_ebtable_rules(uint8_t *if_macaddr, uint8_t *aladdr)
 
 	snprintf(cmd, 511, fmt, MAC2STR(if_macaddr), MAC2STR(if_macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(aladdr), MAC2STR(aladdr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, fmt, MAC2STR(MCAST_1905), MAC2STR(MCAST_1905)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 }
 
 static void i1905_bypass_bridge_flow(uint8_t *macaddr)
@@ -260,12 +260,12 @@ static void i1905_bypass_bridge_flow(uint8_t *macaddr)
 
 	snprintf(cmd, 511, clr, MAC2STR(macaddr), MAC2STR(macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 
 	memset(cmd, 0, sizeof(cmd));
 	snprintf(cmd, 511, set, MAC2STR(macaddr), MAC2STR(macaddr)); /* Flawfinder: ignore */
 	dbg("%s\n", cmd);
-	system(cmd); /* Flawfinder: ignore */
+	system(cmd); /* Flawfinder: ignore */ /* cppcheck-suppress cert-ENV33-C */
 }
 
 void i1905_print_interfaces(struct i1905_private *priv)

@@ -811,7 +811,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 					if (IS_MEDIA_WIFI(nif->media))
 						rxlinfo->rssi = nif->metric.rssi;
 					else
-						rxlinfo->rssi = 0xff;
+						rxlinfo->rssi = -1;
 
 					t->len += sizeof(*rxlinfo);
 					i++;

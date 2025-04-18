@@ -255,7 +255,7 @@ int if_brportnum(const char *ifname)
 	FILE *f;
 
 	snprintf(path, 512, "/sys/class/net/%s/brport/port_no", ifname);
-	f = fopen(path, "r");
+	f = fopen(path, "r"); /* cppcheck-suppress cert-MSC24-C */
 	if (!f)
 		return -1;
 
@@ -275,6 +275,7 @@ int if_getcarrier(const char *ifname, int *carrier)
 	char buf[32] = {0};
 	int ret;
 	int fd;
+	char *endptr = NULL;
 
 	*carrier = -1;
 	snprintf(path, sizeof(path), "/sys/class/net/%s/carrier", ifname);
@@ -288,7 +289,13 @@ int if_getcarrier(const char *ifname, int *carrier)
 	if (ret <= 0)
 		return -1;
 
-	*carrier = atoi(buf);
+	errno = 0;
+	*carrier = strtol(buf, &endptr, 10);
+	if (errno) {
+		fprintf(stderr, "Invalid carrier value: %s\n", buf);
+		return -1;
+	}
+
 	return 0;
 }
 
