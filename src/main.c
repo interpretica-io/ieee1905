@@ -60,7 +60,7 @@ int main(int argc, char **argv)
 		.lo = true,
 		.registrar = false,
 	};
-	static struct option lopts[] = {
+	struct option lopts[] = {
 		{ "version", 0, 0, 0 },
 		{ "alid", 1, 0, 0 },
 		{ "config", 1, 0, 0 },
@@ -69,9 +69,10 @@ int main(int argc, char **argv)
 		{ 0, 0, 0, 0 },
 	};
 	int lidx = 0;
-	int ch;
 
 	for (;;) {
+		int ch;
+
 		ch = getopt_long(argc, argv, "vhdDRp:s:O:d:c:o:fl", lopts, &lidx);
 		if (ch == -1)
 			break;

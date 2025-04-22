@@ -130,12 +130,13 @@ int i1905_dump_neighbors(struct i1905_private *priv, void *out)
 	struct i1905_selfdevice *self = &priv->dm.self;
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct i1905_device *nbr;
-	void *a, *aa;
+	void *a;
 
 
 	a = blobmsg_open_array(bb, "neighbors");
 	list_for_each_entry(nbr, &self->topology.devlist, list) {
 		char nbr_almacstr[18] = {0};
+		void *aa;
 
 		aa = blobmsg_open_table(bb, "");
 		hwaddr_ntoa(nbr->aladdr, nbr_almacstr);
@@ -156,14 +157,15 @@ int i1905_dump_links(struct i1905_private *priv, void *out)
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct i1905_neighbor_interface *link = NULL;
 	struct i1905_interface *iface;
-	void *a, *aa;
-	void *t, *tt;
+	void *a;
 
 
 	a = blobmsg_open_array(bb, "interfaces");
 	list_for_each_entry(iface, &self->iflist, list) {
 		char ifstr[18] = {0};
 		char alstr[18] = {0};
+		void *aa;
+		void *t;
 
 		t = blobmsg_open_table(bb, "");
 		hwaddr_ntoa(iface->aladdr, alstr);
@@ -177,6 +179,7 @@ int i1905_dump_links(struct i1905_private *priv, void *out)
 		list_for_each_entry(link, &iface->nbriflist, list) {
 			char nalstr[18] = {0};
 			char nifstr[18] = {0};
+			void *tt;
 
 			tt = blobmsg_open_table(bb, "");
 			hwaddr_ntoa(link->aladdr, nalstr);
@@ -326,11 +329,10 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 
 		blobmsg_add_u32(bb, "num_mediainfo", iface->num_mediainfo);
 		if (iface->mediatype == IF_MEDIA_WIFI) {
-			struct i1905_wifi_mediainfo *w;
-
 			if (iface->num_mediainfo> 0) {
 				a = blobmsg_open_array(bb, "mediainfo");
 				for (int i = 0; i < iface->num_mediainfo; i++) {
+					struct i1905_wifi_mediainfo *w;
 					void *t;
 
 					w = (struct i1905_wifi_mediainfo *)iface->mediainfo + i;
@@ -680,10 +682,11 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 
 			if (IS_MEDIA_WIFI(rif->media)) {
 				struct ieee80211_info *winfo;
-				char rif_bssidstr[18] = {0};
 
 				winfo = (struct ieee80211_info *)rif->mediainfo;
 				if (winfo) {
+					char rif_bssidstr[18] = {0};
+
 					hwaddr_ntoa(winfo->bssid, rif_bssidstr);
 					blobmsg_add_string(bb, "bssid", rif_bssidstr);
 					blobmsg_add_string(bb, "role", role_type2str(winfo->role));
@@ -828,7 +831,6 @@ int i1905_set_cmdu_fragment_scheme(struct i1905_private *priv, void *args, void 
 	struct blob_attr *msg = (struct blob_attr *)args;
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct blob_attr *tb[NUM_CMDU_FRAG_POLICY];
-	char dst_macstr[18] = {0};
 	uint8_t dst[6] = {0};
 	uint8_t scheme = 0;
 	int ret;
@@ -842,6 +844,8 @@ int i1905_set_cmdu_fragment_scheme(struct i1905_private *priv, void *args, void 
 		return -EINVAL;
 
 	if (tb[CMDU_FRAG_DST]) {
+		char dst_macstr[18] = {0};
+
 		strncpy(dst_macstr, blobmsg_data(tb[CMDU_FRAG_DST]),
 			sizeof(dst_macstr)-1);
 
@@ -1091,13 +1095,10 @@ int i1905_do_cmdu_rx(struct i1905_private *priv, void *args, void *out)
 	struct blob_buf *bb = (struct blob_buf *)out;
 	struct i1905_interface *iface;
 	struct cmdu_buff *rxf = NULL;
-	char src_macstr[18] = {0};
 	char ifname[16] = {0};
 	uint8_t src[6] = {0};
 	char *data_str = NULL;
 	uint8_t *data = NULL;
-	uint16_t type = 0;
-	uint16_t mid = 0;
 	int data_len = 0;
 	int ret = 0;
 
@@ -1120,6 +1121,8 @@ int i1905_do_cmdu_rx(struct i1905_private *priv, void *args, void *out)
 	}
 
 	if (tb[CMDU_RX_SRC]) {
+		char src_macstr[18] = {0};
+
 		strncpy(src_macstr, blobmsg_data(tb[CMDU_RX_SRC]),
 			sizeof(src_macstr)-1);
 
@@ -1170,12 +1173,15 @@ int i1905_do_cmdu_rx(struct i1905_private *priv, void *args, void *out)
 
 	if (tb[CMDU_RX_TYPE]) {
 		const char *typestr = blobmsg_data(tb[CMDU_RX_TYPE]);
+		uint16_t type = 0;
 
 		type = strtoul(typestr, NULL, 16);
 		cmdu_set_type(rxf, type);
 	}
 
 	if (tb[CMDU_RX_MID]) {
+		uint16_t mid = 0;
+
 		mid = blobmsg_get_u32(tb[CMDU_RX_MID]);
 		cmdu_set_mid(rxf, mid);
 	}
@@ -1433,7 +1439,6 @@ int i1905_do_apconfig(struct i1905_private *priv, void *args, void *out)
 	struct blob_attr *msg = (struct blob_attr *)args;
 	struct blob_attr *tb[NUM_I1905_APCONFIG_POLICY];
 	struct blob_buf *bb = (struct blob_buf *)out;
-	char ifname[16] = { 0 };
 	char action[64] = { 0 };
 	uint8_t band = 0xff;
 	int ret = 0;
@@ -1444,6 +1449,8 @@ int i1905_do_apconfig(struct i1905_private *priv, void *args, void *out)
 
 
 	if (tb[I1905_APCONFIG_IFNAME]) {
+		char ifname[16] = { 0 };
+
 		strncpy(ifname, blobmsg_data(tb[I1905_APCONFIG_IFNAME]), 16);
 		ifname[15] = '\0';
 	}

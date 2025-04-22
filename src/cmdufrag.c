@@ -407,7 +407,7 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 		hlist_add_head(&frag->hlist, &q->table[idx]);
 
 		if (timer_pending(&q->ageing_timer)) {
-			if (timercmp(&q->next_tmo, &frag->ageing_tmo, >)) {
+			if (timercmp(&q->next_tmo, &frag->ageing_tmo, >)) { /* cppcheck-suppress syntaxError */
 				q->next_tmo.tv_sec = frag->ageing_tmo.tv_sec;
 				q->next_tmo.tv_usec = frag->ageing_tmo.tv_usec;
 

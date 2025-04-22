@@ -487,10 +487,11 @@ void i1905_free_interface_neighbors(struct i1905_interface *iface)
 	priv = i1905_selfdevice_to_context(self);
 	list_for_each_entry(link, &iface->nbriflist, list) {
 		struct i1905_device *rdev = NULL;
-		uint8_t aladdr[6] = {0};
 
 		rdev = i1905_dm_neighbor_lookup(iface, link->aladdr);
 		if (rdev) {
+			uint8_t aladdr[6] = {0};
+
 			memcpy(aladdr, rdev->aladdr, 6);
 			i1905_dm_neighbor_remove(rdev);
 			i1905_send_topology_notification(priv, iface->ifname);
@@ -769,10 +770,8 @@ int i1905_is_tlv_device_bridge_caps_valid(struct tlv *t)
 	int i;
 
 
-	if (brcaps->num_tuples > 0 && remlen >= sizeof(struct device_bridge_tuple)) {
+	if (brcaps->num_tuples > 0 && remlen >= sizeof(struct device_bridge_tuple))
 		ptr += sizeof(struct tlv_device_bridge_caps);
-		tuple = (struct device_bridge_tuple *)ptr;
-	}
 
 	for (i = 0; i < brcaps->num_tuples; i++) {
 		if (remlen < sizeof(struct device_bridge_tuple))
@@ -853,10 +852,8 @@ int i1905_is_tlv_device_info_valid(struct tlv *t)
 	int i;
 
 
-	if (devinfo->num_interface > 0 && remlen >= sizeof(struct local_interface)) {
+	if (devinfo->num_interface > 0 && remlen >= sizeof(struct local_interface))
 		ptr += sizeof(struct tlv_device_info);
-		tif = (struct local_interface *)ptr;
-	}
 
 	for (i = 0; i < devinfo->num_interface; i++) {
 		if (remlen < sizeof(struct local_interface))

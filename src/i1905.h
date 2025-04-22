@@ -138,7 +138,7 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 					      const char *ifname);
 void i1905_teardown_interface(struct i1905_private *priv, const char *ifname);
 
-int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *iface);
+int i1905_rebind_interface(const struct i1905_private *priv, struct i1905_interface *iface);
 
 void i1905_print_interfaces(struct i1905_private *priv);
 

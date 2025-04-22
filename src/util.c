@@ -43,7 +43,7 @@
 int uuid_strtob(char *uuidstr, uint8_t *uuid)
 {
 	uint8_t elen[] = {8, 4, 4, 4, 12};
-	char *ptr, *pos, *end;
+	char *ptr, *end;
 	uint8_t *ret;
 	int idx = 0;
 	int i = 0;
@@ -57,6 +57,7 @@ int uuid_strtob(char *uuidstr, uint8_t *uuid)
 
 	while (ptr < end) {
 		char tmp[32] = {0};
+		char *pos;
 
 		pos = ptr;
 		ptr = strchr(pos, '-');

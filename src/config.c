@@ -394,9 +394,10 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 	if (tb[I1905_UUID]) {
 		char *val = tb[I1905_UUID]->v.string;
-		char uuidstr[37] = {0};
 
 		if (strlen(val) == 36) {
+			char uuidstr[37] = {0};
+
 			strncpy(uuidstr, val, sizeof(uuidstr));
 			uuid_strtob(uuidstr, cfg->uuid);
 		}
@@ -930,10 +931,11 @@ int i1905_reconfig(struct i1905_config *cfg, struct i1905_useropts *u)
 
 	if (cfg->update_config) {
 		struct uci_section *s;
-		char alstr[18] = {0};
 
 		s = uci_lookup_section(ctx, pkg, "ieee1905");
 		if (s) {
+			char alstr[18] = {0};
+
 			hwaddr_ntoa(cfg->macaddr, alstr);
 			uci_add_option(ctx, pkg, s, "macaddress", alstr, false);
 			uci_commit(ctx, &pkg, false);

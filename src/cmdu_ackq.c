@@ -142,7 +142,7 @@ static void cmdu_ackq_ageout_entry(struct cmdu_ackq *st, struct hlist_head *head
 		     __func__, msg->ageing_tmo.tv_sec, msg->ageing_tmo.tv_usec,
 		     now.tv_sec, now.tv_usec);
 
-		if (!timercmp(&msg->ageing_tmo, &now, >)) {
+		if (!timercmp(&msg->ageing_tmo, &now, >)) { /* cppcheck-suppress syntaxError */
 			dbg("%s(): No response from " MACFMT " with CMDU 0x%x mid = %hu\n",
 			       __func__, MAC2STR(msg->origin), msg->type, msg->mid);
 

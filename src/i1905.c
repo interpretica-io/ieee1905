@@ -270,7 +270,6 @@ static void i1905_bypass_bridge_flow(uint8_t *macaddr)
 
 void i1905_print_interfaces(struct i1905_private *priv)
 {
-	struct i1905_selfdevice_interface *ifs;
 	struct i1905_selfdevice *self;
 	struct i1905_interface *iface;
 
@@ -281,6 +280,8 @@ void i1905_print_interfaces(struct i1905_private *priv)
 	dbg("Local interfaces ---\n");
 	self = &priv->dm.self;
 	if (!list_empty(&self->local_iflist)) {
+		struct i1905_selfdevice_interface *ifs = NULL;
+
 		list_for_each_entry(ifs, &self->local_iflist, list) {
 			dbg("%-16s: macaddr = " MACFMT ", exclude = %d\n",
 			    ifs->ifname, MAC2STR(ifs->macaddr), ifs->exclude);
@@ -913,13 +914,12 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		container_of(fd, struct i1905_interface_private, uloop_1905);
 	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
 	struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
-	int res;
 
 
 	for (;;) {
 		struct cmdu_buff *rxf = NULL;
 		int eth_hdrsize = 14;
-
+		int res;
 
 		rxf = cmdu_alloc_default();
 		if (!rxf) {
@@ -1091,12 +1091,12 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		container_of(fd, struct i1905_interface_private, uloop_lldp);
 	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
 	struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
-	int res;
 
 
 	for (;;) {
 		struct cmdu_buff *rxf = NULL;
 		int eth_hdrsize = 14;
+		int res;
 
 
 		rxf = cmdu_alloc_default();
@@ -1475,7 +1475,6 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_master_interface *m = NULL;
-	int ret;
 
 
 	list_for_each_entry(m, &priv->dm.self.miflist, list) {
@@ -1487,6 +1486,7 @@ int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
 	if (m) {
 		struct ip_address ips[32] = {0};
 		int num = 32;
+		int ret;
 
 		snprintf(m->ifname, 16, "%s", ifname);
 		m->ifindex = if_nametoindex(ifname);
@@ -1771,7 +1771,7 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname)
 	return ret;
 }
 
-int i1905_rebind_interface(struct i1905_private *priv, struct i1905_interface *iface)
+int i1905_rebind_interface(const struct i1905_private *priv, struct i1905_interface *iface)
 {
 	int ret;
 

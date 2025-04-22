@@ -82,7 +82,6 @@ int wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
 	int i, iter;
 	uint8_t hash[SHA256_MAC_LEN], *opos;
 	size_t left;
-	int ret = 0;
 
 	buf_put_be32(key_bits, res_len * 8);
 
@@ -100,6 +99,8 @@ int wps_kdf(const uint8_t *key, const uint8_t *label_prefix,
 	left = res_len;
 
 	for (i = 1; i <= iter; i++) {
+		int ret = 0;
+
 		buf_put_be32(i_buf, i);
 		ret = PLATFORM_HMAC_SHA256(key, SHA256_MAC_LEN, 4, addr, len, hash);
 		if (ret)

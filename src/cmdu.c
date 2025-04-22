@@ -799,7 +799,7 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][TLV_MAXNUM],
  */
 struct tlv *cmdu_extract_tlv(struct cmdu_buff *c, uint8_t tlv_type)
 {
-	struct tlv *t, *tmp;
+	struct tlv *t;
 	int found = 0;
 	int inlen;
 
@@ -818,6 +818,7 @@ struct tlv *cmdu_extract_tlv(struct cmdu_buff *c, uint8_t tlv_type)
 
 	if (found) {
 		uint16_t tlen = tlv_total_length(t);
+		struct tlv *tmp;
 
 		tmp = tlv_alloc(tlv_length(t));
 		if (tmp)

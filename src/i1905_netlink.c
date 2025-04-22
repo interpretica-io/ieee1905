@@ -852,7 +852,7 @@ static int i1905_enum_interfaces(struct list_head *head, int *num)
 	if (ret) {
 		nl_socket_free(sk);
 		ret = -errno;
-		return -1;
+		return ret;
 	}
 
 	nl_cache_foreach(cache, enum_interfaces_cb, &arg);

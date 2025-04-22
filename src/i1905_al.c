@@ -76,7 +76,6 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 {
 	struct i1905_neighbor_interface *nif = NULL;
 	struct if_stats s = {0};
-	int ret;
 
 
 	if (!iface)
@@ -84,6 +83,8 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 
 
 	if (!IS_MEDIA_WIFI(iface->media)) {
+		int ret;
+
 		ret = if_getstats(iface->ifname, &s);
 		if (ret)
 			return -1;
@@ -302,7 +303,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		}
 
 		iface->mediatype = IF_MEDIA_WIFI;
-		ret = platform_wifi_get_mediainfo(iface->ifname,
+		platform_wifi_get_mediainfo(iface->ifname,
 						  &iface->media,
 						  &iface->num_mediainfo,
 						  (void **)&iface->mediainfo);
@@ -328,10 +329,11 @@ int i1905_dm_update_master_interfaces(struct i1905_private *p)
 	struct i1905_master_interface *m, *tmp;
 	struct ip_address ips[32] = {0};
 	int num = 32;
-	int ifindex;
 	int ret;
 
 	list_for_each_entry_safe(m, tmp, &p->dm.self.miflist, list) {
+		int ifindex;
+
 		ifindex = if_nametoindex(m->ifname);
 		if (!ifindex) {
 			err("%s: %s vanished!\n", __func__, m->ifname);
@@ -371,12 +373,13 @@ int i1905_dm_update_master_interfaces(struct i1905_private *p)
 int i1905_dm_refresh_self(struct i1905_private *p)
 {
 	struct i1905_interface *iface = NULL, *tmp;
-	int ifindex;
 	int ret;
 
 
 	i1905_print_interfaces(p);
 	list_for_each_entry_safe(iface, tmp, &p->dm.self.iflist, list) {
+		int ifindex;
+
 		ifindex = if_nametoindex(iface->ifname);
 		if (!ifindex) {
 			err("%s: %s vanished! Removing object....\n", __func__, iface->ifname);

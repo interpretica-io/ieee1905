@@ -302,7 +302,8 @@ static void i1905_process_cmdline(struct i1905_private *priv, int cli, char *buf
 	i1905_dbg(LOG_CMD, "%s: cli command: %s\n", __func__, cmdname);
 	if (args && strlen(args)) {
 		i1905_dbg(LOG_CMD, "%s:        args: %s (len = %zu)\n", __func__, args, strlen(args));
-		while (i <= strlen(args) && args[i++] == ' ');
+		while (i <= strlen(args) && args[i++] == ' ')
+			; /* NOOP */
 		if (i <= strlen(args)) {
 			/* json validate the passed args */
 			jmsg = json_tokener_parse(args);
