@@ -313,7 +313,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 		const char *val = tb[I1905_REGISTRAR]->v.string;
 
 
-		if (!strstr(val, "*")) {
+		if (strstr(val, "*")) {
 			cfg->registrar = I1905_CONFIG_REGISTRAR_ALL;
 		} else {
 			if (strstr(val, "5"))
