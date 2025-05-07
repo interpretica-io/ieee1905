@@ -456,8 +456,30 @@ static int ubus_ieee1905_info_options(const char *option1, const char *option2, 
 	return 0;
 }
 
-static char *get_datamodel_media_type(const char *media, const char *band)
+static char *get_datamodel_media_type(void *data)
 {
+	char *media = NULL, *band = NULL;
+
+	char *num_media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "num_mediainfo");
+
+	if (DM_STRTOUL(num_media) > 0) {
+		/* If the interface has multiple media, then get information from the first one */
+		json_object *mediainfo_arr = NULL;
+
+		json_object_object_get_ex(((struct dm_data *)data)->json_object, "mediainfo", &mediainfo_arr);
+		if (mediainfo_arr && json_object_get_type(mediainfo_arr) == json_type_array) {
+			json_object *mediainfo = json_object_array_get_idx(mediainfo_arr, 0);
+			media = mediainfo ? dmjson_get_value(mediainfo, 1, "media") : "";
+			band = mediainfo ? dmjson_get_value(mediainfo, 1, "band") : "";
+		}
+	} else {
+		media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "media");
+		band = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "band");
+	}
+
+	if (media == NULL)
+		return "";
+
 	if (!DM_LSTRCMP(media, "IEEE 802_3U_FAST_ETHERNET"))
 		return "IEEE 802.3u";
 	else if (!DM_LSTRCMP(media, "IEEE 802_3AB_GIGABIT_ETHERNET"))
@@ -577,15 +599,13 @@ static int get_IEEE1905ALInterface_Status(char *refparam, struct dmctx *ctx, voi
 static int get_IEEE1905ALInterface_LowerLayers(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
 	char buf[256] = {0};
-	char *linker = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "ifname");
 
+	char *linker = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "ifname");
 	bbfdm_get_references(ctx, MATCH_FIRST, "Device.Ethernet.Interface.", "Name", linker, buf, sizeof(buf));
 
-	if (!DM_STRLEN(buf)) {
-		struct uci_section *s = get_dup_section_in_config_opt("wireless", "wifi-iface", "ifname", linker);
-		dmuci_get_value_by_section_string(s, "device", &linker);
-		bbfdm_get_references(ctx, MATCH_FIRST, "Device.WiFi.Radio.", "Name", linker, buf, sizeof(buf));
-	}
+	struct uci_section *s = get_dup_section_in_config_opt("wireless", "wifi-iface", "ifname", linker);
+	dmuci_get_value_by_section_string(s, "device", &linker);
+	bbfdm_get_references(ctx, MATCH_FIRST, "Device.WiFi.Radio.", "Name", linker, buf, sizeof(buf));
 
 	*value = dmstrdup(buf);
 	return 0;
@@ -602,10 +622,7 @@ static int get_IEEE1905ALInterface_InterfaceStackReference(char *refparam, struc
 /*#Device.IEEE1905.AL.Interface.{i}.MediaType!UBUS:ieee1905/info//interface[@i-1].media*/
 static int get_IEEE1905ALInterface_MediaType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "media");
-	char *band = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "band");
-
-	*value = get_datamodel_media_type(media, band);
+	*value = get_datamodel_media_type(data);
 	return 0;
 }
 
@@ -723,10 +740,7 @@ static int get_IEEE1905ALInterfaceLink_IEEE1905Id(char *refparam, struct dmctx *
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.MediaType!UBUS:ieee1905/info//interface[@i-1].links[@i-1].media*/
 static int get_IEEE1905ALInterfaceLink_MediaType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "media");
-	char *band = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "band");
-
-	*value = get_datamodel_media_type(media, band);
+	*value = get_datamodel_media_type(data);
 	return 0;
 }
 
@@ -1426,10 +1440,7 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_InterfaceId(char
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.Interface.{i}.MediaType!UBUS:ieee1905/info//topology.device[@i-1].interface[@i-1].media*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceInterface_MediaType(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *media = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "media");
-	char *band = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "band");
-
-	*value = get_datamodel_media_type(media, band);
+	*value = get_datamodel_media_type(data);
 	return 0;
 }
 
