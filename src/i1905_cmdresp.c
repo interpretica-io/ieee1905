@@ -896,7 +896,6 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 	struct i1905_interface *iface = NULL;
 	char dst_macstr[18] = {0};
 	char src_macstr[18] = {0};
-	char outifname[16] = {0};
 	uint8_t dst[6] = {0};
 	uint8_t src[6] = {0};
 	uint8_t *data = NULL;
@@ -964,8 +963,9 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 	}
 
 	if (tb[CMDU_TX_IFNAME]) {
-		strncpy(outifname, blobmsg_data(tb[CMDU_TX_IFNAME]), 16);
-		outifname[15] = '\0';
+		char outifname[16] = {0};
+
+		strncpy(outifname, blobmsg_data(tb[CMDU_TX_IFNAME]), sizeof(outifname) - 1);
 		iface = i1905_ifname_to_interface(priv, outifname);
 		if (!iface || iface->exclude) {
 			i1905_dbg(LOG_TX, "%s: %s is not a 1905 interface\n", __func__, outifname);
@@ -1112,8 +1112,7 @@ int i1905_do_cmdu_rx(struct i1905_private *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	strncpy(ifname, blobmsg_data(tb[CMDU_RX_IFNAME]), 16);
-	ifname[15] = '\0';
+	strncpy(ifname, blobmsg_data(tb[CMDU_RX_IFNAME]), sizeof(ifname) - 1);
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
 		i1905_dbg(LOG_CMD, "%s: %s is not a 1905 interface\n", __func__, ifname);
@@ -1279,7 +1278,7 @@ int i1905_do_cmdu_prepare(struct i1905_private *priv, void *args, void *out)
 
 			argv[i] = calloc(1, len * sizeof(char));
 			if (argv[i])
-				strncpy(argv[i], blobmsg_data(attr), len);
+				strncpy(argv[i], blobmsg_data(attr), len - 1);
 
 			i++;
 		}
