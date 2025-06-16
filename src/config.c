@@ -823,11 +823,13 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 				    struct uci_section *s)
 {
 	enum {
+		I1905_ENABLED,
 		I1905_IFNAME,
 		I1905_EXCLUDE_IFNAME,
 		NUM_IFACE_ATTRS,
 	};
 	const struct blobmsg_policy aliface_attrs[NUM_IFACE_ATTRS] = {
+		[I1905_ENABLED] = { .name = "enabled", .type = BLOBMSG_TYPE_INT32 },
 		[I1905_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_ARRAY },
 		[I1905_EXCLUDE_IFNAME] = { .name = "exclude_ifname", .type = BLOBMSG_TYPE_ARRAY },
 	};
@@ -846,6 +848,20 @@ static int i1905_config_get_aliface(struct i1905_config *cfg,
 	if (!ctb) {
 		blob_buf_free(&b);
 		return 0;
+	}
+
+	blobmsg_for_each_attr(attr, ctb, rem) {
+		if (blobmsg_type(attr) == BLOBMSG_TYPE_INT32 &&
+		    !strncmp(blobmsg_name(attr), "enabled", 7)) {
+			uint32_t enabled = blobmsg_get_u32(attr);
+
+			fprintf(stderr, "AL-Iface section enabled: %u\n", enabled);
+			if (!enabled) {
+				free(ctb);
+				blob_buf_free(&b);
+				return 0;
+			}
+		}
 	}
 
 	fprintf(stderr, "Interface list: \n");
