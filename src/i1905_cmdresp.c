@@ -1542,7 +1542,8 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 		int num = 32;
 		int i;
 
-		ret = br_get_iflist(ifname, &num, ifnames);
+		ret = i1905_add_master_interface(priv, ifname);
+		ret |= br_get_iflist(ifname, &num, ifnames);
 		if (ret)
 			return -1;
 
@@ -1614,5 +1615,3 @@ out:
 	blobmsg_add_string(bb, "status", "ok");
 	return 0;
 }
-
-
