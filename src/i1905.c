@@ -1513,6 +1513,25 @@ int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
 	return -1;
 }
 
+void i1905_free_master_interface(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_selfdevice *self = &priv->dm.self;
+	struct i1905_master_interface *m = NULL, *tmp;
+
+
+	list_for_each_entry_safe(m, tmp, &self->miflist, list) {
+		if (!strncmp(m->ifname, ifname, 16)) {
+			list_del(&m->list);
+			self->num_master_interface--;
+			if (m->num_ipaddrs > 0) {
+				free(m->ipaddrs);
+				m->num_ipaddrs = 0;
+			}
+			free(m);
+		}
+	}
+}
+
 void i1905_free_master_interfaces(struct i1905_private *priv)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;

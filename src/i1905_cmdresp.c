@@ -1604,6 +1604,7 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 			i1905_teardown_interface(priv, ifnames[i]);
 		}
 
+		i1905_free_master_interface(priv, ifname);
 		goto out;
 	}
 
