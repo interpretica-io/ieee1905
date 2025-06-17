@@ -1530,6 +1530,19 @@ void i1905_free_master_interfaces(struct i1905_private *priv)
 	}
 }
 
+struct i1905_master_interface *i1905_ifname_to_master_interface(struct i1905_private *priv,
+								const char *ifname)
+{
+	struct i1905_master_interface *m = NULL;
+
+	list_for_each_entry(m, &priv->dm.self.miflist, list) {
+		if (!strncmp(m->ifname, ifname, 16))
+			return m;
+	}
+
+	return NULL;
+}
+
 int i1905_include_local_interfaces_all(struct i1905_private *priv)
 {
 	struct i1905_selfdevice *self = &priv->dm.self;

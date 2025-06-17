@@ -426,5 +426,7 @@ uint8_t *i1905_interface_get_bssid(struct i1905_interface *iface);
 
 int i1905_add_master_interface(struct i1905_private *priv, const char *ifname);
 void i1905_free_master_interfaces(struct i1905_private *priv);
+struct i1905_master_interface *i1905_ifname_to_master_interface(struct i1905_private *priv,
+								const char *ifname);
 
 #endif /* I1905_H */

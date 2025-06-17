@@ -1561,12 +1561,29 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
-		dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
-		return -EINVAL;
+		struct i1905_master_interface *mif = i1905_ifname_to_master_interface(priv, ifname);
+		char ifnames[32][16] = {0};
+		int num = 32;
+		int ret, i;
+
+		if (!mif) {
+			dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
+			return -EINVAL;
+		}
+
+		ret = br_get_iflist(ifname, &num, ifnames);
+		if (ret)
+			return -1;
+
+		for (i = 0; i < num; i++) {
+			i1905_teardown_interface(priv, ifnames[i]);
+		}
+
+		goto out;
 	}
 
 	i1905_teardown_interface(priv, ifname);
-
+out:
 	/* reply with status */
 	blobmsg_add_string(bb, "status", "ok");
 	return 0;
