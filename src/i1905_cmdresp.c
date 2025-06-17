@@ -1510,6 +1510,7 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 	struct blob_attr *msg = (struct blob_attr *)args;
 	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
 	struct blob_buf *bb = (struct blob_buf *)out;
+	struct i1905_master_interface *mif;
 	struct i1905_interface *iface;
 	char ifname[16] = {0};
 	int ret = 0;
@@ -1530,12 +1531,36 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
+	mif = i1905_ifname_to_master_interface(priv, ifname);
+	if (mif) {
+		dbg("%s: %s is already a 1905 interface\n", __func__, ifname);
+		return -EINVAL;
+	}
+
+	if (if_isbridge(ifname)) {
+		char ifnames[32][16] = {0};
+		int num = 32;
+		int i;
+
+		ret = br_get_iflist(ifname, &num, ifnames);
+		if (ret)
+			return -1;
+
+		for (i = 0; i < num; i++) {
+			iface = i1905_setup_interface(priv, ifnames[i]);
+			if (!iface)
+				ret = 1;
+		}
+
+		goto out;
+	}
+
 	iface = i1905_setup_interface(priv, ifname);
 	if (!iface) {
 		dbg("%s: %s: error setup interface\n", __func__, ifname);
 		ret = 1;
 	}
-
+out:
 	/* reply with status */
 	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
 	return 0;
