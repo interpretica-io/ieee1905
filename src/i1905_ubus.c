@@ -1180,31 +1180,74 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 	if (!priv || !ifname)
 		return -1;
 
-	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-		if (memcmp(iface->ifname, ifname, 16))
-			continue;
+	if (if_isbridge(ifname)) {
+		struct i1905_master_interface *mif = i1905_ifname_to_master_interface(priv, ifname);
+		char ifnames[32][16] = {0};
+		int num = 32;
+		int ret, i;
 
-		if (iface->exclude)
-			continue;
-
-		iface->invalid = false;
-		ifpriv = (struct i1905_interface_private *)iface->priv;
-		snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, iface->ifname);
-		add_iface_methods(&ifpriv->obj);
-		ifpriv->obj.name = strdup(objname);
-		ifpriv->obj_type.name = ifpriv->obj.name;
-		ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
-		ifpriv->obj_type.methods = ifpriv->obj.methods;
-		ifpriv->obj.type = &ifpriv->obj_type;
-
-		ret = ubus_add_object(priv->ctx, &ifpriv->obj);
-		if (ret) {
-			dbg("Failed to publish '%s', err = %s\n", objname,
-			    ubus_strerror(ret));
-		} else {
-			dbg("Added object '%s'\n", objname);
+		if (!mif) {
+			dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
+			return -EINVAL;
 		}
-		break;
+
+		ret = br_get_iflist(ifname, &num, ifnames);
+		if (ret)
+			return -1;
+
+		//TODO: exclude_ifname list
+		for (i = 0; i < num; i++) {
+			list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+				if (!memcmp(iface->ifname, ifnames[i], 16))
+					continue;
+
+				iface->invalid = false;
+				ifpriv = (struct i1905_interface_private *)iface->priv;
+				snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, ifnames[i]);
+				add_iface_methods(&ifpriv->obj);
+				ifpriv->obj.name = strdup(objname);
+				ifpriv->obj_type.name = ifpriv->obj.name;
+				ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
+				ifpriv->obj_type.methods = ifpriv->obj.methods;
+				ifpriv->obj.type = &ifpriv->obj_type;
+
+				ret = ubus_add_object(priv->ctx, &ifpriv->obj);
+				if (ret) {
+					dbg("Failed to publish '%s', err = %s\n", objname,
+					    ubus_strerror(ret));
+				} else {
+					dbg("Added object '%s'\n", objname);
+				}
+				break;
+			}
+		}
+	} else {
+		list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+			if (memcmp(iface->ifname, ifname, 16))
+				continue;
+
+			if (iface->exclude)
+				continue;
+
+			iface->invalid = false;
+			ifpriv = (struct i1905_interface_private *)iface->priv;
+			snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, iface->ifname);
+			add_iface_methods(&ifpriv->obj);
+			ifpriv->obj.name = strdup(objname);
+			ifpriv->obj_type.name = ifpriv->obj.name;
+			ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
+			ifpriv->obj_type.methods = ifpriv->obj.methods;
+			ifpriv->obj.type = &ifpriv->obj_type;
+
+			ret = ubus_add_object(priv->ctx, &ifpriv->obj);
+			if (ret) {
+				dbg("Failed to publish '%s', err = %s\n", objname,
+				    ubus_strerror(ret));
+			} else {
+				dbg("Added object '%s'\n", objname);
+			}
+			break;
+		}
 	}
 
 	return ret;
@@ -1213,31 +1256,70 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_interface_private *ifpriv;
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 	int ret = -1;
 
 
 	if (!priv)
 		return -1;
 
-	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-		if (memcmp(iface->ifname, ifname, 16))
-			continue;
+	if (if_isbridge(ifname)) {
+		struct i1905_master_interface *mif = i1905_ifname_to_master_interface(priv, ifname);
+		char ifnames[32][16] = {0};
+		int num = 32;
+		int ret, i;
 
-		iface->invalid = true;
-		ifpriv = (struct i1905_interface_private *)iface->priv;
-		if (ifpriv->obj.id != OBJECT_INVALID) {
-			free_iface_methods(&ifpriv->obj);
-			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
-			if (ret) {
-				dbg("Failed to delete '%s', err = %s\n",
-				    ifpriv->obj.name, ubus_strerror(ret));
-			} else {
-				dbg("Removed object '%s'\n", ifpriv->obj.name);
+		if (!mif) {
+			dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
+			return -EINVAL;
+		}
+
+		ret = br_get_iflist(ifname, &num, ifnames);
+		if (ret)
+			return -1;
+
+		for (i = 0; i < num; i++) {
+			list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+				if (memcmp(iface->ifname, ifnames[i], 16))
+					continue;
+
+				iface->invalid = true;
+				ifpriv = (struct i1905_interface_private *)iface->priv;
+				if (ifpriv->obj.id != OBJECT_INVALID) {
+					free_iface_methods(&ifpriv->obj);
+					ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
+					if (ret) {
+						dbg("Failed to delete '%s', err = %s\n",
+						    ifpriv->obj.name, ubus_strerror(ret));
+					} else {
+						dbg("Removed object '%s'\n", ifpriv->obj.name);
+					}
+					ifpriv->obj.id = OBJECT_INVALID;
+					free((void *)ifpriv->obj.name);
+					break;
+				}
 			}
-			ifpriv->obj.id = OBJECT_INVALID;
-			free((void *)ifpriv->obj.name);
-			break;
+		}
+	} else {
+		list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+			if (memcmp(iface->ifname, ifname, 16))
+				continue;
+
+			iface->invalid = true;
+			ifpriv = (struct i1905_interface_private *)iface->priv;
+			if (ifpriv->obj.id != OBJECT_INVALID) {
+				free_iface_methods(&ifpriv->obj);
+				ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
+				if (ret) {
+					dbg("Failed to delete '%s', err = %s\n",
+					    ifpriv->obj.name, ubus_strerror(ret));
+				} else {
+					dbg("Removed object '%s'\n", ifpriv->obj.name);
+				}
+				ifpriv->obj.id = OBJECT_INVALID;
+				free((void *)ifpriv->obj.name);
+				break;
+			}
 		}
 	}
 
