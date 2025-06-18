@@ -1195,10 +1195,12 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 		if (ret)
 			return -1;
 
-		//TODO: exclude_ifname list
 		for (i = 0; i < num; i++) {
 			list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-				if (!memcmp(iface->ifname, ifnames[i], 16))
+				if (memcmp(iface->ifname, ifnames[i], 16))
+					continue;
+
+				if (iface->exclude)
 					continue;
 
 				iface->invalid = false;
