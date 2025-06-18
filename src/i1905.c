@@ -1453,6 +1453,7 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	list_add_tail(&iface->list, &priv->dm.self.iflist);
 	priv->dm.self.num_interface++;
 
+	iface->exclude = i1905_is_interface_excluded(priv, ifname);
 	br_ifindex = if_isbridge_interface(ifname);
 	if (br_ifindex > 0) {
 		iface->is_brif = true;
@@ -1582,6 +1583,18 @@ int i1905_include_local_interfaces_all(struct i1905_private *priv)
 	}
 
 	return 0;
+}
+
+bool i1905_is_interface_excluded(struct i1905_private *p, const char *ifname)
+{
+	struct i1905_selfdevice_interface *f = NULL;
+
+	list_for_each_entry(f, &p->dm.self.local_iflist, list) {
+		if (f->exclude && !strncmp(f->ifname, ifname, 16))
+			return true;
+	}
+
+	return false;
 }
 
 static void i1905_interface_untagged(struct i1905_private *p, struct i1905_interface *iface)

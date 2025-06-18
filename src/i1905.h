@@ -417,6 +417,7 @@ int i1905_do_cmdu_prepare(struct i1905_private *priv, void *args, void *out);
 int i1905_do_apconfig(struct i1905_private *priv, void *args, void *out);
 int i1905_interface_add(struct i1905_private *priv, void *args, void *out);
 int i1905_interface_del(struct i1905_private *priv, void *args, void *out);
+bool i1905_is_interface_excluded(struct i1905_private *priv, const char *ifname);
 
 
 bool i1905_interface_supports_freqband(struct i1905_interface *iface, uint8_t band);
