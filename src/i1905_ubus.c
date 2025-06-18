@@ -1169,87 +1169,72 @@ int i1905_publish_object(struct i1905_private *p, const char *objname)
 	return 0;
 }
 
-int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname)
+static int i1905_add_ubus_interface_object(struct i1905_private *priv, const char *ifname)
 {
-	struct i1905_interface_private *ifpriv;
-	struct i1905_interface *iface;
+	struct i1905_interface *iface = NULL;
 	char objname[64] = {0};
 	int ret = 0;
 
+	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		struct i1905_interface_private *ifpriv;
+
+		if (memcmp(iface->ifname, ifname, 16))
+			continue;
+
+		if (iface->exclude)
+			continue;
+
+		iface->invalid = false;
+		ifpriv = (struct i1905_interface_private *)iface->priv;
+		snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, iface->ifname);
+		add_iface_methods(&ifpriv->obj);
+		ifpriv->obj.name = strdup(objname);
+		ifpriv->obj_type.name = ifpriv->obj.name;
+		ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
+		ifpriv->obj_type.methods = ifpriv->obj.methods;
+		ifpriv->obj.type = &ifpriv->obj_type;
+
+		ret = ubus_add_object(priv->ctx, &ifpriv->obj);
+		if (ret) {
+			dbg("Failed to publish '%s', err = %s\n", objname,
+			    ubus_strerror(ret));
+		} else {
+			dbg("Added object '%s'\n", objname);
+		}
+
+		break;
+	}
+
+	return ret;
+}
+
+int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_master_interface *mif;
+	char ifnames[32][16] = {0};
+	int num = 32;
+	int ret = 0;
+	int i;
 
 	if (!priv || !ifname)
 		return -1;
 
-	if (if_isbridge(ifname)) {
-		struct i1905_master_interface *mif = i1905_ifname_to_master_interface(priv, ifname);
-		char ifnames[32][16] = {0};
-		int num = 32;
-		int ret, i;
+	if (!if_isbridge(ifname))
+		return i1905_add_ubus_interface_object(priv, ifname);
 
-		if (!mif) {
-			dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
-			return -EINVAL;
-		}
+	/* ifname is bridge */
+	mif = i1905_ifname_to_master_interface(priv, ifname);
+	if (!mif) {
+		dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
+		return -EINVAL;
+	}
 
-		ret = br_get_iflist(ifname, &num, ifnames);
-		if (ret)
-			return -1;
+	ret = br_get_iflist(ifname, &num, ifnames);
+	if (ret)
+		return -1;
 
-		for (i = 0; i < num; i++) {
-			list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-				if (memcmp(iface->ifname, ifnames[i], 16))
-					continue;
-
-				if (iface->exclude)
-					continue;
-
-				iface->invalid = false;
-				ifpriv = (struct i1905_interface_private *)iface->priv;
-				snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, ifnames[i]);
-				add_iface_methods(&ifpriv->obj);
-				ifpriv->obj.name = strdup(objname);
-				ifpriv->obj_type.name = ifpriv->obj.name;
-				ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
-				ifpriv->obj_type.methods = ifpriv->obj.methods;
-				ifpriv->obj.type = &ifpriv->obj_type;
-
-				ret = ubus_add_object(priv->ctx, &ifpriv->obj);
-				if (ret) {
-					dbg("Failed to publish '%s', err = %s\n", objname,
-					    ubus_strerror(ret));
-				} else {
-					dbg("Added object '%s'\n", objname);
-				}
-				break;
-			}
-		}
-	} else {
-		list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-			if (memcmp(iface->ifname, ifname, 16))
-				continue;
-
-			if (iface->exclude)
-				continue;
-
-			iface->invalid = false;
-			ifpriv = (struct i1905_interface_private *)iface->priv;
-			snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, iface->ifname);
-			add_iface_methods(&ifpriv->obj);
-			ifpriv->obj.name = strdup(objname);
-			ifpriv->obj_type.name = ifpriv->obj.name;
-			ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
-			ifpriv->obj_type.methods = ifpriv->obj.methods;
-			ifpriv->obj.type = &ifpriv->obj_type;
-
-			ret = ubus_add_object(priv->ctx, &ifpriv->obj);
-			if (ret) {
-				dbg("Failed to publish '%s', err = %s\n", objname,
-				    ubus_strerror(ret));
-			} else {
-				dbg("Added object '%s'\n", objname);
-			}
-			break;
-		}
+	for (i = 0; i < num; i++) {
+		ret |= i1905_add_ubus_interface_object(priv, ifnames[i]);
 	}
 
 	return ret;
