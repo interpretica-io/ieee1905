@@ -1453,7 +1453,9 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	list_add_tail(&iface->list, &priv->dm.self.iflist);
 	priv->dm.self.num_interface++;
 
-	iface->exclude = i1905_is_interface_excluded(priv, ifname);
+	if (i1905_config_interface_excluded(&priv->cfg, ifname))
+		iface->exclude = true;
+
 	br_ifindex = if_isbridge_interface(ifname);
 	if (br_ifindex > 0) {
 		iface->is_brif = true;
