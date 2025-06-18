@@ -1187,7 +1187,10 @@ static int i1905_add_ubus_interface_object(struct i1905_private *priv, const cha
 		iface->invalid = false;
 		ifpriv = (struct i1905_interface_private *)iface->priv;
 		snprintf(objname, 63, "%s.al.%s", IEEE1905_OBJECT, iface->ifname);
-		add_iface_methods(&ifpriv->obj);
+		ret = add_iface_methods(&ifpriv->obj);
+		if (ret)
+			return -1;
+
 		ifpriv->obj.name = strdup(objname);
 		ifpriv->obj_type.name = ifpriv->obj.name;
 		ifpriv->obj_type.n_methods = ifpriv->obj.n_methods;
@@ -1219,6 +1222,11 @@ static int i1905_del_ubus_interface_object(struct i1905_private *priv, const cha
 			continue;
 
 		iface->invalid = true;
+		if (iface->exclude) {
+			/* no object for excluded interface */
+			return 0;
+		}
+
 		ifpriv = (struct i1905_interface_private *)iface->priv;
 		if (ifpriv->obj.id != OBJECT_INVALID) {
 			int ret;
@@ -1297,7 +1305,7 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 		return -1;
 
 	for (i = 0; i < num; i++) {
-		ret |= i1905_del_ubus_interface_object(priv, ifname);
+		ret |= i1905_del_ubus_interface_object(priv, ifnames[i]);
 	}
 
 	return ret;
