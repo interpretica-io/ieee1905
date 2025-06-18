@@ -804,13 +804,13 @@ static void enum_interfaces_cb(struct nl_object *obj, void *arg)
 		goto out;
 	}
 
+	iface->ifstatus = rtnl_link_get_flags(link);
 	memcpy(iface->macaddr, nl_addr_get_binary_addr(a), nl_addr_get_len(a));
-	if (hwaddr_is_zero(iface->macaddr)) {
+	if (hwaddr_is_zero(iface->macaddr) && !(iface->ifstatus & IFF_LOOPBACK)) {
 		free(iface);
 		goto out;
 	}
 
-	iface->ifstatus = rtnl_link_get_flags(link);
 	if (strncmp(iface->ifname, "lo", 2)) {
 		iface->is_bridge = if_isbridge(iface->ifname);
 
