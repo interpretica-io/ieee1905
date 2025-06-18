@@ -1208,6 +1208,38 @@ static int i1905_add_ubus_interface_object(struct i1905_private *priv, const cha
 	return ret;
 }
 
+static int i1905_del_ubus_interface_object(struct i1905_private *priv, const char *ifname)
+{
+	struct i1905_interface *iface = NULL;
+
+	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
+		struct i1905_interface_private *ifpriv;
+
+		if (memcmp(iface->ifname, ifname, 16))
+			continue;
+
+		iface->invalid = true;
+		ifpriv = (struct i1905_interface_private *)iface->priv;
+		if (ifpriv->obj.id != OBJECT_INVALID) {
+			int ret;
+
+			free_iface_methods(&ifpriv->obj);
+			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
+			if (ret) {
+				dbg("Failed to delete '%s', err = %s\n",
+				    ifpriv->obj.name, ubus_strerror(ret));
+			} else {
+				dbg("Removed object '%s'\n", ifpriv->obj.name);
+			}
+			ifpriv->obj.id = OBJECT_INVALID;
+			free((void *)ifpriv->obj.name);
+			break;
+		}
+	}
+
+	return 0;
+}
+
 int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_master_interface *mif;
@@ -1242,72 +1274,30 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 
 int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname)
 {
-	struct i1905_interface_private *ifpriv;
-	struct i1905_interface *iface = NULL;
+	struct i1905_master_interface *mif;
+	char ifnames[32][16] = {0};
+	int num = 32;
 	int ret = -1;
-
+	int i;
 
 	if (!priv)
 		return -1;
 
-	if (if_isbridge(ifname)) {
-		struct i1905_master_interface *mif = i1905_ifname_to_master_interface(priv, ifname);
-		char ifnames[32][16] = {0};
-		int num = 32;
-		int ret, i;
+	if (!if_isbridge(ifname))
+		return i1905_del_ubus_interface_object(priv, ifname);
 
-		if (!mif) {
-			dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
-			return -EINVAL;
-		}
+	mif = i1905_ifname_to_master_interface(priv, ifname);
+	if (!mif) {
+		dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
+		return -EINVAL;
+	}
 
-		ret = br_get_iflist(ifname, &num, ifnames);
-		if (ret)
-			return -1;
+	ret = br_get_iflist(ifname, &num, ifnames);
+	if (ret)
+		return -1;
 
-		for (i = 0; i < num; i++) {
-			list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-				if (memcmp(iface->ifname, ifnames[i], 16))
-					continue;
-
-				iface->invalid = true;
-				ifpriv = (struct i1905_interface_private *)iface->priv;
-				if (ifpriv->obj.id != OBJECT_INVALID) {
-					free_iface_methods(&ifpriv->obj);
-					ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
-					if (ret) {
-						dbg("Failed to delete '%s', err = %s\n",
-						    ifpriv->obj.name, ubus_strerror(ret));
-					} else {
-						dbg("Removed object '%s'\n", ifpriv->obj.name);
-					}
-					ifpriv->obj.id = OBJECT_INVALID;
-					free((void *)ifpriv->obj.name);
-					break;
-				}
-			}
-		}
-	} else {
-		list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-			if (memcmp(iface->ifname, ifname, 16))
-				continue;
-
-			iface->invalid = true;
-			ifpriv = (struct i1905_interface_private *)iface->priv;
-			if (ifpriv->obj.id != OBJECT_INVALID) {
-				free_iface_methods(&ifpriv->obj);
-				ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
-				if (ret) {
-					dbg("Failed to delete '%s', err = %s\n",
-					    ifpriv->obj.name, ubus_strerror(ret));
-				} else {
-					dbg("Removed object '%s'\n", ifpriv->obj.name);
-				}
-				ifpriv->obj.id = OBJECT_INVALID;
-				free((void *)ifpriv->obj.name);
-				break;
-			}
-		}
+	for (i = 0; i < num; i++) {
+		ret |= i1905_del_ubus_interface_object(priv, ifname);
 	}
 
 	return ret;
