@@ -1533,7 +1533,7 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 
 	mif = i1905_ifname_to_master_interface(priv, ifname);
 	if (mif) {
-		dbg("%s: %s is already a 1905 interface\n", __func__, ifname);
+		dbg("%s: %s is already a 1905 master interface\n", __func__, ifname);
 		return -EINVAL;
 	}
 
@@ -1549,19 +1549,19 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 
 		for (i = 0; i < num; i++) {
 			iface = i1905_setup_interface(priv, ifnames[i]);
-			if (!iface)
+			if (!iface) {
+				dbg("%s: %s: error setup interface\n", __func__, ifname);
 				ret = 1;
+			}
 		}
-
-		goto out;
+	} else {
+		iface = i1905_setup_interface(priv, ifname);
+		if (!iface) {
+			dbg("%s: %s: error setup interface\n", __func__, ifname);
+			ret = 1;
+		}
 	}
 
-	iface = i1905_setup_interface(priv, ifname);
-	if (!iface) {
-		dbg("%s: %s: error setup interface\n", __func__, ifname);
-		ret = 1;
-	}
-out:
 	/* reply with status */
 	blobmsg_add_string(bb, "status", ret == 0 ? "ok" : "fail");
 	return 0;
@@ -1586,7 +1586,9 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 	ifname[15] = '\0';
 
 	iface = i1905_ifname_to_interface(priv, ifname);
-	if (!iface) {
+	if (iface) {
+		i1905_teardown_interface(priv, ifname);
+	} else {
 		struct i1905_master_interface *mif = i1905_ifname_to_master_interface(priv, ifname);
 		char ifnames[32][16] = {0};
 		int num = 32;
@@ -1606,11 +1608,8 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 		}
 
 		i1905_free_master_interface(priv, ifname);
-		goto out;
 	}
 
-	i1905_teardown_interface(priv, ifname);
-out:
 	/* reply with status */
 	blobmsg_add_string(bb, "status", "ok");
 	return 0;
