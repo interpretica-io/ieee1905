@@ -402,7 +402,7 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 		if (strlen(val) <= 32) {
 			memset(cfg->device_name, 0, sizeof(cfg->device_name));
-			strncpy(cfg->device_name, val, strlen(val) - 1);
+			strncpy(cfg->device_name, val, sizeof(cfg->device_name) - 1);
 		}
 	}
 
