@@ -389,6 +389,7 @@ struct i1905_master_interface {
 	char ifname[16];
 	uint32_t ifindex;
 	uint8_t macaddr[6];
+	int exclude;
 	uint32_t ifstatus;
 	uint32_t num_ipaddrs;
 	struct ip_address *ipaddrs;

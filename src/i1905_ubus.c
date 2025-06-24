@@ -1300,6 +1300,12 @@ int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname
 		return -EINVAL;
 	}
 
+	if (mif->exclude) {
+		dbg("%s: %s is already excluded\n", __func__, ifname);
+		return -1;
+	}
+
+	mif->exclude = 1;
 	ret = br_get_iflist(ifname, &num, ifnames);
 	if (ret)
 		return -1;

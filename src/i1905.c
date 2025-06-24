@@ -293,7 +293,7 @@ void i1905_print_interfaces(struct i1905_private *priv)
 		return;
 
 	list_for_each_entry(iface, &self->iflist, list) {
-		dbg("%-16s: carrier = %d, ifflags = 0x%04x, operstate = %d, master = %d brif = %d\n",
+		dbg("%-16s: carrier = %2d, ifflags = 0x%06x, operstate = %d, enslaved = %d brif = %d\n",
 		    iface->ifname, iface->carrier, iface->ifflags, iface->operstate,
 		    !iface->nomaster, iface->is_brif);
 	}
@@ -1480,9 +1480,10 @@ int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
 	struct i1905_master_interface *m = NULL;
 
 
-	list_for_each_entry(m, &priv->dm.self.miflist, list) {
-		if (!strncmp(m->ifname, ifname, 16))
-			return 0;
+	m = i1905_ifname_to_master_interface(priv, ifname);
+	if (m) {
+		m->exclude = 0;
+		return 0;
 	}
 
 	m = calloc(1, sizeof(*m));

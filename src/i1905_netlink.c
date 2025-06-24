@@ -382,16 +382,32 @@ static int i1905_is_bridge_ours(struct i1905_private *priv, const char *ifname)
 static int i1905_is_interface_ours(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_iface_config *f = NULL;
+	struct i1905_master_interface *mif;
+	char mifname[16] = {0};
 	int br_ifindex = 0;
 
-	if (if_isbridge(ifname))
-		return (i1905_is_bridge_ours(priv, ifname));
+	if (if_isbridge(ifname)) {
+
+		mif = i1905_ifname_to_master_interface(priv, ifname);
+		if (mif && mif->exclude)
+			return 0;
+
+		return i1905_is_bridge_ours(priv, ifname);
+	}
 
 	//TODO: check non-bridged standalone interfaces
 
 	br_ifindex = if_isbridge_interface(ifname);
 	if (br_ifindex <= 0)
 		return 0;
+
+	if_indextoname(br_ifindex, mifname);
+	mif = i1905_ifname_to_master_interface(priv, mifname);
+	if (!mif || mif->exclude) {
+		i1905_dbg(LOG_MAIN, "%s belongs to %s managed by us but excluded\n",
+			  ifname, mifname);
+		return 0;
+	}
 
 	list_for_each_entry(f, &priv->cfg.iflist, list) {
 		if (if_isbridge(f->ifname) &&

@@ -1532,7 +1532,7 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 	}
 
 	mif = i1905_ifname_to_master_interface(priv, ifname);
-	if (mif) {
+	if (mif && !mif->exclude) {
 		dbg("%s: %s is already a 1905 master interface\n", __func__, ifname);
 		return -EINVAL;
 	}
@@ -1607,7 +1607,7 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 			i1905_teardown_interface(priv, ifnames[i]);
 		}
 
-		i1905_free_master_interface(priv, ifname);
+		//i1905_free_master_interface(priv, ifname);
 	}
 
 	/* reply with status */
