@@ -580,6 +580,32 @@ static int get_IEEE1905AL_InterfaceNumberOfEntries(char *refparam, struct dmctx 
 	return ubus_ieee1905_info("num_interfaces", value);
 }
 
+static int get_IEEE1905AL_LocalOnlyMode(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
+{
+	return dmuci_get_option_value_string("ieee1905", "@al-iface[0]", "enabled", value);
+}
+
+static int set_IEEE1905AL_LocalOnlyMode(char *refparam, struct dmctx *ctx, void *data, char *instance, char *value, int action)
+{
+	bool en;
+
+	switch (action) {
+	case VALUECHECK:
+		if (bbfdm_validate_boolean(ctx, value))
+			return FAULT_9007;
+		break;
+	case VALUESET:
+		en = dmuci_string_to_boolean(value);
+		if (en) {
+			dmuci_set_value("ieee1905", "@al-iface[0]", "enabled", "1");
+		} else {
+			dmuci_set_value("ieee1905", "@al-iface[0]", "enabled", "0");
+		}
+		break;
+	}
+	return 0;
+}
+
 /*#Device.IEEE1905.AL.Interface.{i}.InterfaceId!UBUS:ieee1905/info//interface[@i-1].macaddress*/
 static int get_IEEE1905ALInterface_InterfaceId(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
@@ -2053,6 +2079,7 @@ DMLEAF tIEEE1905ALParams[] = {
 {"Status", &DMREAD, DMT_STRING, get_IEEE1905AL_Status, NULL, BBFDM_BOTH},
 {"RegistrarFreqBand", &DMREAD, DMT_STRING, get_IEEE1905AL_RegistrarFreqBand, NULL, BBFDM_BOTH},
 {"InterfaceNumberOfEntries", &DMREAD, DMT_UNINT, get_IEEE1905AL_InterfaceNumberOfEntries, NULL, BBFDM_BOTH},
+{BBF_VENDOR_PREFIX"LocalOnlyMode", &DMWRITE, DMT_BOOL, get_IEEE1905AL_LocalOnlyMode, set_IEEE1905AL_LocalOnlyMode, BBFDM_BOTH},
 {0}
 };
 
