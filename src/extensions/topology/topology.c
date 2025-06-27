@@ -578,7 +578,9 @@ struct topology_private *alloc_topology(void)
 int topology_update_interfaces_for_selfnode(struct topology_private *priv)
 {
 	uint8_t buf[1024] = {0};
+	uint8_t *newbuf = NULL;
 	struct node *selfnode;
+	uint8_t *bufptr = buf;
 	size_t sz = 1024;
 	int ret;
 	int i;
@@ -589,8 +591,17 @@ int topology_update_interfaces_for_selfnode(struct topology_private *priv)
 
 	ret = ieee1905_get_local_interfaces(&priv->ieee1905, buf, &sz);
 	if (ret && errno == -E2BIG) {
-		fprintf(stderr, "%s: Failed to get local interface list\n", __func__);
-		return -1;
+		newbuf = calloc(1, sz);
+		if (!newbuf)
+			return -1;
+
+		ret = ieee1905_get_local_interfaces(&priv->ieee1905, newbuf, &sz);
+		if (ret) {
+			fprintf(stderr, "%s: Failed to get local interface list\n", __func__);
+			free(newbuf);
+			return -1;
+		}
+		bufptr = newbuf;
 	}
 
 	selfnode->num_ifs = sz / sizeof(struct i1905_local_interface);
@@ -605,7 +616,7 @@ int topology_update_interfaces_for_selfnode(struct topology_private *priv)
 			continue;
 		}
 
-		e = (struct i1905_local_interface *)buf + i;
+		e = (struct i1905_local_interface *)bufptr + i;
 		memcpy(lif->macaddr, e->if_macaddr, 6);
 		lif->mediatype = e->mediatype;
 		memcpy(lif->mediainfo, e->mediainfo, sizeof(e->mediainfo));
@@ -614,6 +625,7 @@ int topology_update_interfaces_for_selfnode(struct topology_private *priv)
 		list_add_tail(&lif->list, &selfnode->iflist);
 	}
 
+	free(newbuf);
 	return 0;
 }
 
