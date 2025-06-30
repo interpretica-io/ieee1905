@@ -1677,6 +1677,9 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			if (i1905_lookup_interface(p, f->ifname) != NULL)
 				continue;
 
+			if (!if_nametoindex(f->ifname) && errno == ENODEV)
+				continue;
+
 			iface = i1905_alloc_interface(p, f->ifname,
 						      sizeof(struct i1905_interface_private));
 			if (iface) {
