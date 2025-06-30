@@ -750,7 +750,7 @@ int i1905_config_add_interface(struct i1905_config *cfg, const char *ifname)
 
 	list_for_each_entry(p, &cfg->iflist, list) {
 		if ((p->is_regex && regex_match(p->ifname, &ifname[1])) ||
-		    regex_match(p->ifname, ifname)) {
+		    (strlen(p->ifname) == strlen(ifname) && !strncmp(p->ifname, ifname, strlen(p->ifname)))) {
 			return -1;
 		}
 	}
@@ -775,7 +775,7 @@ int i1905_config_exclude_interface(struct i1905_config *cfg, const char *ifname)
 
 	list_for_each_entry(p, &cfg->iflist, list) {
 		if ((p->is_regex && regex_match(p->ifname, &ifname[1])) ||
-		    regex_match(p->ifname, ifname)) {
+		    (strlen(p->ifname) == strlen(ifname) && !strncmp(p->ifname, ifname, strlen(p->ifname)))) {
 			p->exclude = true;
 			return 0;
 		}
@@ -800,7 +800,7 @@ bool i1905_config_interface_excluded(struct i1905_config *cfg, const char *ifnam
 
 	list_for_each_entry(f, &cfg->iflist, list) {
 		if ((f->is_regex && regex_match(f->ifname, &ifname[1])) ||
-		    regex_match(f->ifname, ifname)) {
+		    (strlen(f->ifname) == strlen(ifname) && !strncmp(f->ifname, ifname, strlen(f->ifname)))) {
 			if (f->exclude)
 				exclude = true;
 		}

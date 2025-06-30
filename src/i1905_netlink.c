@@ -370,7 +370,7 @@ static int i1905_is_bridge_ours(struct i1905_private *priv, const char *ifname)
 
 	list_for_each_entry(f, &priv->cfg.iflist, list) {
 		if ((f->is_regex && regex_match(f->ifname, &ifname[1])) ||
-		    regex_match(f->ifname, ifname)) {
+		    (strlen(f->ifname) == strlen(ifname) && !strncmp(f->ifname, ifname, strlen(f->ifname)))) {
 			i1905_dbg(LOG_MAIN, "%s is managed by us\n", ifname);
 			return 1;
 		}

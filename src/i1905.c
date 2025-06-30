@@ -1575,7 +1575,7 @@ int i1905_include_local_interfaces_all(struct i1905_private *priv)
 			if (l->exclude) {
 				if (f->is_regex && regex_match(l->ifname, &f->ifname[1]))
 					l->exclude = 0;
-				else if (regex_match(l->ifname, f->ifname))
+				else if (strlen(l->ifname) == strlen(f->ifname) && !strncmp(l->ifname, f->ifname, strlen(l->ifname)))
 					l->exclude = 0;
 			}
 		}
@@ -1604,8 +1604,7 @@ static void i1905_interface_untagged(struct i1905_private *p, struct i1905_inter
 	list_for_each_entry(ex, &cfg->extaglist, list) {
 		if (ex->is_regex && regex_match(iface->ifname, &ex->ifname[1])) {
 			iface->no_tag = true;
-		}
-		else if (regex_match(iface->ifname, ex->ifname)) {
+		} else if (strlen(iface->ifname) == strlen(ex->ifname) && !strncmp(iface->ifname, ex->ifname, strlen(ex->ifname))) {
 			iface->no_tag = true;
 		}
 	}
