@@ -1042,6 +1042,7 @@ int i1905_config_defaults(struct i1905_config *cfg, struct i1905_useropts *u)
 	cfg->enabled = true;
 	cfg->registrar = 0;
 	cfg->primary_vid = 0;
+	cfg->frag_scheme = CMDU_FRAG_SCHEME_BOUNDARY_OCTET;
 
 	INIT_LIST_HEAD(&cfg->iflist);
 	INIT_LIST_HEAD(&cfg->extaglist);
