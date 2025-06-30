@@ -1510,7 +1510,6 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 	struct blob_attr *msg = (struct blob_attr *)args;
 	struct blob_attr *tb[NUM_I1905_INTERFACE_POLICY];
 	struct blob_buf *bb = (struct blob_buf *)out;
-	struct i1905_master_interface *mif;
 	struct i1905_interface *iface;
 	char ifname[16] = {0};
 	int ret = 0;
@@ -1531,35 +1530,10 @@ int i1905_interface_add(struct i1905_private *priv, void *args, void *out)
 		return -EINVAL;
 	}
 
-	mif = i1905_ifname_to_master_interface(priv, ifname);
-	if (mif && !mif->exclude) {
-		dbg("%s: %s is already a 1905 master interface\n", __func__, ifname);
-		return -EINVAL;
-	}
-
-	if (if_isbridge(ifname)) {
-		char ifnames[32][16] = {0};
-		int num = 32;
-		int i;
-
-		ret = i1905_add_master_interface(priv, ifname);
-		ret |= br_get_iflist(ifname, &num, ifnames);
-		if (ret)
-			return -1;
-
-		for (i = 0; i < num; i++) {
-			iface = i1905_setup_interface(priv, ifnames[i]);
-			if (!iface) {
-				dbg("%s: %s: error setup interface\n", __func__, ifname);
-				ret = 1;
-			}
-		}
-	} else {
-		iface = i1905_setup_interface(priv, ifname);
-		if (!iface) {
-			dbg("%s: %s: error setup interface\n", __func__, ifname);
-			ret = 1;
-		}
+	iface = i1905_setup_interface(priv, ifname);
+	if (!iface) {
+		dbg("%s: %s: error setup interface\n", __func__, ifname);
+		ret = 1;
 	}
 
 	/* reply with status */
@@ -1586,29 +1560,12 @@ int i1905_interface_del(struct i1905_private *priv, void *args, void *out)
 	ifname[15] = '\0';
 
 	iface = i1905_ifname_to_interface(priv, ifname);
-	if (iface) {
-		i1905_teardown_interface(priv, ifname);
-	} else {
-		struct i1905_master_interface *mif = i1905_ifname_to_master_interface(priv, ifname);
-		char ifnames[32][16] = {0};
-		int num = 32;
-		int ret, i;
-
-		if (!mif) {
-			dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
-			return -EINVAL;
-		}
-
-		ret = br_get_iflist(ifname, &num, ifnames);
-		if (ret)
-			return -1;
-
-		for (i = 0; i < num; i++) {
-			i1905_teardown_interface(priv, ifnames[i]);
-		}
-
-		//i1905_free_master_interface(priv, ifname);
+	if (!iface) {
+		dbg("%s: %s is not a 1905 interface\n", __func__, ifname);
+		return -EINVAL;
 	}
+
+	i1905_teardown_interface(priv, ifname);
 
 	/* reply with status */
 	blobmsg_add_string(bb, "status", "ok");

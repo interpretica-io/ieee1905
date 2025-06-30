@@ -1204,7 +1204,6 @@ static int i1905_add_ubus_interface_object(struct i1905_private *priv, const cha
 		} else {
 			dbg("Added object '%s'\n", objname);
 		}
-
 		break;
 	}
 
@@ -1214,6 +1213,7 @@ static int i1905_add_ubus_interface_object(struct i1905_private *priv, const cha
 static int i1905_del_ubus_interface_object(struct i1905_private *priv, const char *ifname)
 {
 	struct i1905_interface *iface = NULL;
+	int ret = -1;
 
 	list_for_each_entry(iface, &priv->dm.self.iflist, list) {
 		struct i1905_interface_private *ifpriv;
@@ -1222,20 +1222,13 @@ static int i1905_del_ubus_interface_object(struct i1905_private *priv, const cha
 			continue;
 
 		iface->invalid = true;
-		if (iface->exclude) {
-			/* no object for excluded interface */
-			return 0;
-		}
-
 		ifpriv = (struct i1905_interface_private *)iface->priv;
 		if (ifpriv->obj.id != OBJECT_INVALID) {
-			int ret;
-
 			free_iface_methods(&ifpriv->obj);
 			ret = ubus_remove_object(priv->ctx, &ifpriv->obj);
 			if (ret) {
-				dbg("Failed to delete '%s', err = %s\n",
-				    ifpriv->obj.name, ubus_strerror(ret));
+				warn("Failed to delete '%s', err = %s\n",
+				     ifpriv->obj.name, ubus_strerror(ret));
 			} else {
 				dbg("Removed object '%s'\n", ifpriv->obj.name);
 			}
@@ -1245,16 +1238,12 @@ static int i1905_del_ubus_interface_object(struct i1905_private *priv, const cha
 		}
 	}
 
-	return 0;
+	return ret;
 }
 
 int i1905_publish_interface_object(struct i1905_private *priv, const char *ifname)
 {
-	struct i1905_master_interface *mif;
-	char ifnames[32][16] = {0};
-	int num = 32;
 	int ret = 0;
-	int i;
 
 	if (!priv || !ifname)
 		return -1;
@@ -1262,57 +1251,18 @@ int i1905_publish_interface_object(struct i1905_private *priv, const char *ifnam
 	if (!if_isbridge(ifname))
 		return i1905_add_ubus_interface_object(priv, ifname);
 
-	/* ifname is bridge */
-	mif = i1905_ifname_to_master_interface(priv, ifname);
-	if (!mif) {
-		dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
-		return -EINVAL;
-	}
-
-	ret = br_get_iflist(ifname, &num, ifnames);
-	if (ret)
-		return -1;
-
-	for (i = 0; i < num; i++) {
-		ret |= i1905_add_ubus_interface_object(priv, ifnames[i]);
-	}
-
 	return ret;
 }
 
 int i1905_remove_interface_object(struct i1905_private *priv, const char *ifname)
 {
-	struct i1905_master_interface *mif;
-	char ifnames[32][16] = {0};
-	int num = 32;
 	int ret = -1;
-	int i;
 
-	if (!priv)
+	if (!priv || !ifname)
 		return -1;
 
 	if (!if_isbridge(ifname))
 		return i1905_del_ubus_interface_object(priv, ifname);
-
-	mif = i1905_ifname_to_master_interface(priv, ifname);
-	if (!mif) {
-		dbg("%s: %s is not a managed 1905 master-interface\n", __func__, ifname);
-		return -EINVAL;
-	}
-
-	if (mif->exclude) {
-		dbg("%s: %s is already excluded\n", __func__, ifname);
-		return -1;
-	}
-
-	mif->exclude = 1;
-	ret = br_get_iflist(ifname, &num, ifnames);
-	if (ret)
-		return -1;
-
-	for (i = 0; i < num; i++) {
-		ret |= i1905_del_ubus_interface_object(priv, ifnames[i]);
-	}
 
 	return ret;
 }

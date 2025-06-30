@@ -1453,9 +1453,6 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	list_add_tail(&iface->list, &priv->dm.self.iflist);
 	priv->dm.self.num_interface++;
 
-	if (i1905_config_interface_excluded(&priv->cfg, ifname))
-		iface->exclude = true;
-
 	br_ifindex = if_isbridge_interface(ifname);
 	if (br_ifindex > 0) {
 		iface->is_brif = true;
@@ -1480,10 +1477,9 @@ int i1905_add_master_interface(struct i1905_private *priv, const char *ifname)
 	struct i1905_master_interface *m = NULL;
 
 
-	m = i1905_ifname_to_master_interface(priv, ifname);
-	if (m) {
-		m->exclude = 0;
-		return 0;
+	list_for_each_entry(m, &priv->dm.self.miflist, list) {
+		if (!strncmp(m->ifname, ifname, 16))
+			return 0;
 	}
 
 	m = calloc(1, sizeof(*m));
