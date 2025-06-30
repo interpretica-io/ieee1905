@@ -78,11 +78,17 @@ Section | Name | Type | Required | Default | Description
 ieee1905 | - | - | - | - | - |
  "       |enabled | boolean | yes | 1 | When set to 0, disables the 1905 stack|
  "       |extension | boolean | no | 0 | When set to 1, allows extension of the 1905 stack through plugins |
- "       |extmodule | string | no | 0 | Specifies name of the extension plugin to lookup, load and start. Example plugin are 'map', 'snoop'. |
+ "       |extmodule | string | no | 0 | Specifies name of the extension plugin to lookup, load and start. Example plugin are 'map', 'topology', 'snoop'. |
  "       |macaddress | MAC address | no | auto | Specifies the 1905 AL macaddress. This can be set to any valid locally administered macaddress or 'auto' for a randomly generated one. |
  "       |registrar | list | no | (none) | List of frequency bands for which the 1905 in this device can act as a WSC Registrar. Possible values are: 2, 5. |
+ "       |manufacturer | string | no | "IOPSYS" | Manufacturer name of this 1905 device. |
+ "       |model_name | string | no | "1905-SampleDev" | Model name of this 1905 device. |
+ "       |device_name | string | no | "1905Device" | Friendly name of this 1905 device. |
+ "       |primary_vid| integer | no | 0 | Primary VLAN ID to be used for sending/receiving 802.1Q tagged CMDUs. |
+ "       |exclude_tagging | string | no | (none) | Interface name which should not tag CMDUs. This field can take regex interface names when prefixed with ':' or '/'. Example - "/eth.\*" |
 al-iface | - | - | - | - | - |
- "       | ifname | string | no | | Specifies the name of the interface that will be part of the 1905 AL. If ifname is a bridge interface, then all enslaved interfaces of ifname will be part of the 1905 AL. Starting with version 8.3.0, ifname can be passed as regular expression, viz. "/wlan.\*" or ":wlan.\*" to include all ifnames starting with 'wlan'. NOTE: a regex ifname must be prefixed with either ':' or '/' to indicate the same. When 'ifname' is not specified in config, all locally available interfaces with non-zero macaddress and capable of doing ARP is considered as part of the 1905 AL. |
+ "       |enabled | boolean | yes | 1 | When set to 0, disables the 'al-iface' config section. |
+ "       | ifname | string | no | | Specifies the name of the interface that will be part of the 1905 AL. If 'ifname' is a bridge interface, then all enslaved interfaces of the bridge will be part of the 1905 AL. Starting with version 8.3.0, 'ifname' can be passed as regular expression. For example, set 'ifname' to "/wlan.\*" or ":wlan.\*" to include all interfaces starting with 'wlan'. NOTE: a regex 'ifname' must be prefixed with either ':' or '/' to differentiate it from non-regex 'ifname'. |
 ap       | - | - | - | - | - |
  "       | band | integer | yes | (none) | Specifies the frequency band for which this AP configuration is applicable. The value here must be one of the values from 'registrar' list. Possible values are: 2, 5. |
  "       | ssid | string | yes | (none) | Specifies the SSID of the AP that can be auto-configured in this frequency band. |
@@ -134,19 +140,25 @@ The 1905 daemon publishes the `ieee1905` object over UBUS.
 ````bash
 root@iopsys:~# ubus -v list ieee1905
 'ieee1905' @1d99fac8
-	"start":{}
-	"stop":{}
-	"status":{}
-	"info":{}
-	"neighbors":{}
-	"others":{}
-	"apconfig":{"ifname":"String","band":"Integer","action":"String"}
-	"refresh":{}
-	"cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","data":"String"}
-	"buildcmdu":{"type":"Integer","ifname":"String","args":"Array"}
-	"rxcmdu":{"src":"String","ifname":"String","type":"String","mid":"Integer","data":"String"}
-	"add_interface":{"ifname":"String"}
-	"del_interface":{"ifname":"String"}
+        "id":{}
+        "log":{"feature":"String","level":"Integer"}
+        "start":{}
+        "stop":{}
+        "status":{}
+        "info":{}
+        "neighbors":{}
+        "links":{}
+        "others":{}
+        "arptable":{}
+        "apconfig":{"ifname":"String","band":"Integer","action":"String"}
+        "refresh":{}
+        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","vid":"Integer","data":"String","ifname":"String"}
+        "buildcmdu":{"type":"Integer","ifname":"String","args":"Array"}
+        "rxcmdu":{"src":"String","ifname":"String","type":"String","mid":"Integer","data":"String"}
+        "add_interface":{"ifname":"String"}
+        "del_interface":{"ifname":"String"}
+        "vlan":{"vid":"Integer"}
+        "frag_scheme":{"dst":"String","mode":"Integer"}
 ````
 
 Per-interface UBUS objects corresponding to the 1905 AL interfaces are also
