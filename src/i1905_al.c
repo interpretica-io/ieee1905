@@ -239,7 +239,8 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		err("%s: %s ifindex mismatch (old = %d, new = %d) rebinding\n",
 			__func__, iface->ifname, iface->ifindex, ifindex);
 
-		i1905_rebind_interface(p, iface->priv);
+		if (!i1905_rebind_interface(p, iface))
+			iface->ifindex = ifindex;
 	}
 
 	if (!strncmp(iface->ifname, "lo", 2))
