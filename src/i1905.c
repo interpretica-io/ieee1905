@@ -49,6 +49,15 @@
 
 static int signal_pending;
 
+static int i1905_init_interface_socket_1905(struct i1905_interface *n,
+					    struct i1905_interface_private *priv);
+static void i1905_free_interface_socket_1905(struct i1905_interface *iface,
+					     struct i1905_interface_private *ifpriv);
+static int i1905_init_interface_socket_lldp(struct i1905_interface *n,
+					    struct i1905_interface_private *priv);
+static void i1905_free_interface_socket_lldp(struct i1905_interface *iface,
+					     struct i1905_interface_private *ifpriv);
+
 static void i1905_sighandler(int sig)
 {
 	signal_pending = sig;
@@ -995,8 +1004,9 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 		  iface->ifname, errno, strerror(errno));
 
 	if (!ifpriv->uloop_1905.registered) {
-		uloop_fd_delete(&ifpriv->uloop_1905);
-		uloop_fd_add(&ifpriv->uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
+		dbg("%s: ULOOP 1905 re-registering...\n", iface->ifname);
+		i1905_free_interface_socket_1905(iface, iface->priv);
+		i1905_init_interface_socket_1905(iface, iface->priv);
 	}
 }
 
@@ -1138,9 +1148,9 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 		  iface->ifname, errno, strerror(errno));
 
 	if (!ifpriv->uloop_lldp.registered) {
-		dbg("%s: ULOOP re-registering...\n", iface->ifname);
-		uloop_fd_delete(&ifpriv->uloop_lldp);
-		uloop_fd_add(&ifpriv->uloop_lldp, ULOOP_READ | ULOOP_EDGE_TRIGGER);
+		dbg("%s: ULOOP lldp re-registering...\n", iface->ifname);
+		i1905_free_interface_socket_lldp(iface, iface->priv);
+		i1905_init_interface_socket_lldp(iface, iface->priv);
 	}
 }
 
