@@ -1080,6 +1080,7 @@ static void i1905_free_interface_socket_1905(struct i1905_interface *iface,
 	setsockopt(ifpriv->sock_1905, SOL_PACKET, PACKET_DROP_MEMBERSHIP,
 		   &mr, sizeof(mr));
 
+	ifpriv->uloop_1905.cb = NULL;
 	uloop_fd_delete(&ifpriv->uloop_1905);
 	close(ifpriv->sock_1905);
 	ifpriv->sock_1905 = -1;
@@ -1223,6 +1224,7 @@ static void i1905_free_interface_socket_lldp(struct i1905_interface *iface,
 	setsockopt(ifpriv->sock_lldp, SOL_PACKET, PACKET_DROP_MEMBERSHIP,
 		   &mr, sizeof(mr));
 
+	ifpriv->uloop_lldp.cb = NULL;
 	uloop_fd_delete(&ifpriv->uloop_lldp);
 	close(ifpriv->sock_lldp);
 	ifpriv->sock_lldp = -1;
