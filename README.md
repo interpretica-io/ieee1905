@@ -219,8 +219,8 @@ The topology plugin publishes a new UBUS object `ieee1905.topology` providing th
 ````bash
 root@iopsys:~# ubus -v list ieee1905.topology
 'ieee1905.topology' @1cd3d8ae
-        "dump":{}
-        "dot":{}
+        "dump":{}    # dumps detailed information about the 1905 nodes and their connections
+        "show":{}    # simple view showing the 1905 nodes and their connections
 ````
 
 ## Code structure ##
