@@ -1705,45 +1705,54 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 	return 0;
 }
 
-void topology_create_dotfile(struct net *root)
-{
-	struct node *p = NULL;
-	struct neighbor *n;
-	FILE *f;
-	char fstr[] = "digraph G {\n"
-			"concentrate=true\n";
-
-	f = fopen("/tmp/topo.dot", "w+");
-	if (!f) {
-		printf("failed to open file topo.dot\n");
-		return;
-	}
-
-	fprintf(f, "%s", fstr);
-	if (root->num_nodes == 1) {
-		p = list_first_entry(&root->probelist, struct node, list);
-		fprintf(f, "\t\"" MACFMT "\"\n", MAC2STR(p->macaddr));
-	} else {
-		list_for_each_entry(p, &root->probelist, list) {
-			list_for_each_entry(n, &p->nbrlist, list) {
-				fprintf(f, "\t\"" MACFMT "\"-> " "\"" MACFMT "\"[taillabel=\"" MACFMT "\"];\n",
-					MAC2STR(p->macaddr), MAC2STR(n->macaddr),
-					MAC2STR(n->local_ifmacaddr));
-			}
-		}
-	}
-
-	fprintf(f, "}\n");
-	fclose(f);
-}
-
-int topology_dot(struct ubus_context *ctx, struct ubus_object *obj,
-			struct ubus_request_data *req, const char *method,
-			struct blob_attr *msg)
+int topology_show(struct ubus_context *ctx, struct ubus_object *obj,
+		  struct ubus_request_data *req, const char *method,
+		  struct blob_attr *msg)
 {
 	struct topology_private *p = container_of(obj, struct topology_private, obj);
+	struct neighbor *nbr = NULL;
+	struct blob_buf bb = {0};
+	struct node *n = NULL;
+	void *a, *aa;
 
-	topology_create_dotfile(p->network);
+	memset(&bb, 0, sizeof(bb));
+	blob_buf_init(&bb, 0);
+
+	blobmsg_add_u32(&bb, "num_nodes", p->network->num_nodes);
+	a = blobmsg_open_array(&bb, "nodes");
+	list_for_each_entry(n, &p->network->probelist, list) {
+		blobmsg_add_macaddr(&bb, "", n->macaddr);
+	}
+	blobmsg_close_array(&bb, a);
+
+	a = blobmsg_open_array(&bb, "connections");
+	list_for_each_entry(n, &p->network->probelist, list) {
+		list_for_each_entry(nbr, &n->nbrlist, list) {
+			struct node_interface *ifs = topology_lookup_interface(nbr->local_ifmacaddr, &n->iflist);
+			//char conn[256] = {0};
+
+			//snprintf(conn, 255, "conn_%02x%02x%02x%02x%02x%02x_%02x%02x%02x%02x%02x%02x",
+			//	 MAC2STR(n->macaddr), MAC2STR(nbr->macaddr));
+
+			aa = blobmsg_open_table(&bb, "");
+			blobmsg_add_macaddr(&bb, "from", n->macaddr);
+			blobmsg_add_macaddr(&bb, "to", nbr->macaddr);
+			blobmsg_add_macaddr(&bb, "from_interface", nbr->local_ifmacaddr);
+			blobmsg_add_macaddr(&bb, "to_interface", nbr->ifmacaddr);
+			if (ifs && ifs->mediatype > MEDIA_TYPE_IEEE_802_11B_2_4_GHZ &&
+			    ifs->mediatype < MEDIA_TYPE_IEEE_1901_WAVELET) {
+				blobmsg_add_string(&bb, "type", "Wi-Fi");
+			} else {
+				blobmsg_add_string(&bb, "type", "Ethernet");
+			}
+			blobmsg_close_table(&bb, aa);
+		}
+	}
+	blobmsg_close_array(&bb, a);
+
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
+
 	return 0;
 }
 
@@ -1754,7 +1763,7 @@ int topology_publish_object(void *priv, const char *objname)
 	struct ubus_method *obj_methods;
 	struct ubus_method m[2] = {
 		UBUS_METHOD_NOARG("dump", topology_dump),
-		UBUS_METHOD_NOARG("dot", topology_dot),
+		UBUS_METHOD_NOARG("show", topology_show),
 	};
 	int num_methods = ARRAY_SIZE(m);
 	struct topology_private *p = (struct topology_private *)priv;
