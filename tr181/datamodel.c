@@ -700,8 +700,7 @@ static int set_IEEE1905ALInterface_SetIntfPowerStateEnabled(char *refparam, stru
 /*#Device.IEEE1905.AL.Interface.{i}.PowerState!UBUS:ieee1905/info//interface[@i-1].power*/
 static int get_IEEE1905ALInterface_PowerState(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	char *power = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "power");
-	*value = !strcasecmp(power, "on") ? "On" : "Off";
+	*value = "Unsupported";
 	return 0;
 }
 
@@ -1269,6 +1268,9 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905Device_IEEE1905Id(char *refparam
 static int get_IEEE1905ALNetworkTopologyIEEE1905Device_Version(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
 	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "version");
+	if (DM_STRLEN(*value) == 0) {
+		*value = "1905.1a";
+	}
 	return 0;
 }
 
