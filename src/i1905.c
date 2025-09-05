@@ -1839,6 +1839,9 @@ int i1905_rebind_interface(const struct i1905_private *priv, struct i1905_interf
 		return -1;
 	}
 
+	if (iface->exclude)
+		return 0;
+
 	i1905_free_interface_socket_1905(iface, iface->priv);
 	i1905_free_interface_socket_lldp(iface, iface->priv);
 
