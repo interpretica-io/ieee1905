@@ -1024,7 +1024,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 
 		/* first check neigh cache */
 		ent = neigh_lookup(&priv->neigh_q, dst);
-		if (ent && ent->state == NEIGH_STATE_REACHABLE) {
+		if (ent && !ent->unreachable && ent->state == NEIGH_STATE_REACHABLE) {
 			char *ifname = ent->ifname;
 
 			if (if_isbridge(ifname))
