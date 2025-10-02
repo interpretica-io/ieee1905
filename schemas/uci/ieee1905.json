@@ -20,11 +20,81 @@
           "description": "Autoload extensions under extmodule"
         },
         {
-          "name": "extmoudle",
+          "name": "extmodule",
           "type": "list",
           "required": "no",
           "default": null,
           "description": "List of extensions to be automatically loaded from /usr/lib/ieee1905/"
+        },
+        {
+          "name": "manufacturer",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device manufacturer name"
+        },
+        {
+          "name": "model_name",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device model name"
+        },
+        {
+          "name": "device_name",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device name"
+        },
+        {
+          "name": "control_url",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device control URL"
+        },
+        {
+          "name": "uuid",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device UUID"
+        },
+        {
+          "name": "model_number",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device model number"
+        },
+        {
+          "name": "serial_number",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device serial number"
+        },
+        {
+          "name": "device_type",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Device type"
+        },
+        {
+          "name": "os_version",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Operating system version"
+        },
+        {
+          "name": "frag_scheme",
+          "type": "integer",
+          "required": "no",
+          "default": "0",
+          "description": "CMDU fragmentation scheme"
         },
         {
           "name": "macaddress",
@@ -32,6 +102,13 @@
           "required": "yes",
           "default": "auto",
           "description": "AL mac address, internal logic will determine mac in case of auto"
+        },
+        {
+          "name": "primary_vid",
+          "type": "integer",
+          "required": "no",
+          "default": "0",
+          "description": "Primary VLAN ID"
         },
         {
           "name": "registrar",
@@ -102,6 +179,20 @@
           "required": "yes",
           "default": "",
           "description": "Interface type, supported types {bridge, eth, wifi}"
+        },
+        {
+          "name": "exclude_ifname",
+          "type": "list",
+          "required": "no",
+          "default": "",
+          "description": "Exclude interfaces from bridge by name"
+        },
+        {
+          "name": "exclude_tagging",
+          "type": "list",
+          "required": "no",
+          "default": "",
+          "description": "Exclude VLAN tagging for specified interfaces"
         }
       ]
     }
