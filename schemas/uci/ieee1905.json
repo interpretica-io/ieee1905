@@ -185,7 +185,7 @@
           "type": "list",
           "required": "no",
           "default": "",
-          "description": "Exclude interfaces from bridge by name"
+          "description": "Interfaces excluded from management by ieee1905d. Applies for interfaces that would otherwise be managed, if ieee1905d is managing a bridge interface."
         },
         {
           "name": "exclude_tagging",
