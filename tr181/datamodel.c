@@ -597,9 +597,9 @@ static int set_IEEE1905AL_LocalOnlyMode(char *refparam, struct dmctx *ctx, void 
 	case VALUESET:
 		en = dmuci_string_to_boolean(value);
 		if (en) {
-			dmuci_set_value("ieee1905", "@al-iface[0]", "enabled", "1");
-		} else {
 			dmuci_set_value("ieee1905", "@al-iface[0]", "enabled", "0");
+		} else {
+			dmuci_set_value("ieee1905", "@al-iface[0]", "enabled", "1");
 		}
 		break;
 	}
