@@ -162,9 +162,9 @@
         {
           "name": "enabled",
           "type": "boolean",
-          "required": "yes",
-          "default": "0",
-          "description": "Enable interface"
+          "required": "no",
+          "default": "1",
+          "description": "Enable management of interface as 1905 AL interface"
         },
         {
           "name": "ifname",

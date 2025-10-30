@@ -582,7 +582,10 @@ static int get_IEEE1905AL_InterfaceNumberOfEntries(char *refparam, struct dmctx 
 
 static int get_IEEE1905AL_LocalOnlyMode(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	return dmuci_get_option_value_string("ieee1905", "@al-iface[0]", "enabled", value);
+	char *enable = dmuci_get_option_value_fallback_def("ieee1905", "@al-iface[0]", "enabled", "1");
+
+	*value = (DM_STRCMP(enable, "1") == 0) ? "0" : "1";
+	return 0;
 }
 
 static int set_IEEE1905AL_LocalOnlyMode(char *refparam, struct dmctx *ctx, void *data, char *instance, char *value, int action)
