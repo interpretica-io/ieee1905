@@ -331,8 +331,18 @@ int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 		return -1;
 
 	ret = wifi_get_oper_stds(ifname, &s);
-	if (ret)
-		return -1;
+	if (ret) {
+		/* if standard detection failed, try parent interface (for WDS/4addr) */
+		char parent[16] = {0};
+
+		if (!platform_wifi_get_4addr_parent(ifname, parent)) {
+			ret = wifi_get_oper_stds(parent, &s);
+			if (ret)
+				return -1;
+		} else {
+			return -1;
+		}
+	}
 
 	info("%s: Oper-Standards: 0x%02x\n", ifname, s);
 
