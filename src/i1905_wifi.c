@@ -227,7 +227,7 @@ int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr,
 		metric->available = 100;
 		metric->max_rate = sta.maxrate;
 		metric->max_phyrate = sta.rate.rate;
-		metric->rssi = wifi_rssi_to_rcpi(sta.rssi[0]);
+		metric->rssi = sta.rssi[0];
 	}
 
 	return ret;
@@ -248,7 +248,7 @@ int platform_wifi_get_interface_metric(const char *ifname, struct i1905_metric *
 		metric->available = 100;
 		metric->max_rate = sta.maxrate;
 		metric->max_phyrate = sta.rate.rate;
-		metric->rssi = wifi_rssi_to_rcpi(sta.rssi[0]);
+		metric->rssi = sta.rssi[0];
 	}
 
 	return ret;
