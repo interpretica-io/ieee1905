@@ -70,7 +70,7 @@ struct i1905_metric {
 	uint32_t available;		/* in percentage */
 	uint32_t max_rate;		/* max throughput at MAC layer */
 	uint32_t max_phyrate;
-	uint8_t rssi;			/* rcpi (0..255) */
+	uint8_t rssi;			/* in dBm, (or 255 when invalid/unavailable) */
 };
 
 /**
