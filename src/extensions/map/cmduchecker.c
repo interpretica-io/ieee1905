@@ -388,6 +388,9 @@ bool DEFINE_FUNC(CMDU_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 
 	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
 
+	if (num_tv > 0 && tlv_validate(MAP_TLV_AP_CAPABILITY, tv[0][0]))
+		return false;
+
 	if (num_tv > 1 && tlv_validate_multi(idx, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[1][idx]))
 		return false;
 
@@ -405,6 +408,35 @@ bool DEFINE_FUNC(CMDU_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 			return false;
 
 		if (num_tv > 6 && tlv_validate(MAP_TLV_CAC_CAPABILITY, tv[6][0]))
+			return false;
+
+		if (num_tv > 7 && tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[7][0]))
+			return false;
+
+		if (num_tv > 8 && tlv_validate(MAP_TLV_METRIC_COLLECTION_INTERVAL, tv[8][0]))
+			return false;
+	}
+
+	if (profile > MULTIAP_PROFILE_2) {
+		if (num_tv > 9 && tlv_validate_multi(idx, MAP_TLV_AP_WIFI6_CAPS, tv[9][idx]))
+			return false;
+
+		if (num_tv > 10 && tlv_validate(MAP_TLV_1905_SECURITY_CAPS, tv[10][0]))
+			return false;
+
+		if (num_tv > 11 && tlv_validate(MAP_TLV_DEVICE_INVENTORY, tv[11][0]))
+			return false;
+
+		if (num_tv > 12 && tlv_validate_multi(idx, MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[12][idx]))
+			return false;
+
+		if (num_tv > 13 && tv[13][0] && tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[13][0]))
+			return false;
+
+		if (num_tv > 14 && tlv_validate_multi(idx, MAP_TLV_WIFI7_AGENT_CAPABILITIES, tv[14][idx]))
+			return false;
+
+		if (num_tv > 15 && tlv_validate_multi(idx, MAP_TLV_EHT_OPERATIONS, tv[15][idx]))
 			return false;
 	}
 
