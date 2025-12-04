@@ -21,7 +21,7 @@ run_compile_test:
     allow_failure: false
     script:
         - "./gitlab-ci/install-dependencies.sh"
-        - "./gitlab-ci/compile-warns.sh"
+        - "./gitlab-ci/build.sh"
 
     artifacts:
         when: always
