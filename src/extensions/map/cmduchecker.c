@@ -419,6 +419,7 @@ bool DEFINE_FUNC(CMDU_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 	}
 
 	if (profile > MULTIAP_PROFILE_2) {
+#if (EASYMESH_VERSION >= 3)
 		if (num_tv > 9 && tlv_validate_multi(idx, MAP_TLV_AP_WIFI6_CAPS, tv[9][idx]))
 			return false;
 
@@ -427,18 +428,23 @@ bool DEFINE_FUNC(CMDU_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 
 		if (num_tv > 11 && tlv_validate(MAP_TLV_DEVICE_INVENTORY, tv[11][0]))
 			return false;
+#endif
 
 		if (num_tv > 12 && tlv_validate_multi(idx, MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[12][idx]))
 			return false;
 
+#if (EASYMESH_VERSION >= 3)
 		if (num_tv > 13 && tv[13][0] && tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[13][0]))
 			return false;
+#endif
 
+#if (EASYMESH_VERSION >= 6)
 		if (num_tv > 14 && tlv_validate_multi(idx, MAP_TLV_WIFI7_AGENT_CAPABILITIES, tv[14][idx]))
 			return false;
 
 		if (num_tv > 15 && tlv_validate_multi(idx, MAP_TLV_EHT_OPERATIONS, tv[15][idx]))
 			return false;
+#endif
 	}
 
 	return true;
