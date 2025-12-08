@@ -477,6 +477,7 @@ int map_subscribe(void *bus, void *publisher, /* struct mapmodule_context *mod, 
 	ret = ubus_subscribe(bus, &mod->sub, oid);
 	if (ret) {
 		fprintf(stderr, "Failed to subscribe: %s\n", ubus_strerror(ret));
+		ubus_unregister_subscriber(bus, &mod->sub);
 		free(mod);
 		return ret;
 	}
