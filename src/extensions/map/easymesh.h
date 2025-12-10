@@ -1467,12 +1467,12 @@ struct tlv_dpp_message {
 /** TLV: Service Prioritization Request (WiFi EasyMesh Specification 17.2.70) */
 struct tlv_spr {
 	uint32_t rule_id;
-	uint8_t  add_remove:1;
-	uint8_t  rsvd1:7;
+#define SPR_FLAG_ADD_REMOVE   0x80
+	uint8_t rule_flags; /* bit 7 = add/remove, bits 0–6 reserved */
 	uint8_t  precedence;
 	uint8_t  output;
-	uint8_t  always_match:1;
-	uint8_t  rsvd2:7;
+#define SPR_FLAG_ALWAYS_MATCH 0x80
+	uint8_t match_flags; /* bit 7 = always_match, bits 0–6 reserved */
 } __attribute__((packed));
 
 /* TLV: DSCP Mapping Table (WiFi EasyMesh Specification 17.2.71)  */
