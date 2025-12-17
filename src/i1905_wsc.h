@@ -20,6 +20,7 @@
 #define ATTR_MSG_TYPE          (0x1022)
 #define WPS_M1                 (0x04)
 #define WPS_M2                 (0x05)
+
 #define ATTR_UUID_E            (0x1047)
 #define ATTR_UUID_R            (0x1048)
 #define ATTR_MAC_ADDR          (0x1020)
@@ -34,6 +35,11 @@
 #define WPS_AUTH_WPA2          (0x0010)
 #define WPS_AUTH_WPA2PSK       (0x0020)
 #define WPS_AUTH_SAE           (0x0040)
+#ifdef WIFI_EASYMESH
+#define WPS_AUTH_DPP           (0x0080)
+#define WPS_AUTH_AKM24         (0x0100)
+#define WPS_AUTH_0x0200        (0x0200)	/* Indicates invalid authtype in M2 */
+#endif
 #define WPS_AUTH_WPA3_T        (WPS_AUTH_WPA2PSK | WPS_AUTH_SAE)
 
 #define ATTR_ENCR_TYPE_FLAGS   (0x1010)
@@ -41,21 +47,25 @@
 #define WPS_ENCR_WEP           (0x0002)	/* deprecated */
 #define WPS_ENCR_TKIP          (0x0004)
 #define WPS_ENCR_AES           (0x0008)
+
 #define ATTR_CONN_TYPE_FLAGS   (0x100d)
 #define WPS_CONN_ESS           (0x01)
 #define WPS_CONN_IBSS          (0x02)
+
 #define ATTR_CONFIG_METHODS    (0x1008)
 #define WPS_CONFIG_VIRT_PUSHBUTTON (0x0280)
 #define WPS_CONFIG_PHY_PUSHBUTTON  (0x0480)
+
 #define ATTR_WPS_STATE         (0x1044)
 #define WPS_STATE_NOT_CONFIGURED (1)
 #define WPS_STATE_CONFIGURED     (2)
+
 #define ATTR_MANUFACTURER      (0x1021)
 #define ATTR_MODEL_NAME        (0x1023)
 #define ATTR_MODEL_NUMBER      (0x1024)
 #define ATTR_SERIAL_NUMBER     (0x1042)
 #define ATTR_PRIMARY_DEV_TYPE  (0x1054)
-#define WPS_DEV_COMPUTER                           (1)
+#define WPS_DEV_COMPUTER                          (1)
 #define WPS_DEV_COMPUTER_PC                       (1)
 #define WPS_DEV_COMPUTER_SERVER                   (2)
 #define WPS_DEV_COMPUTER_MEDIA_CENTER             (3)
@@ -65,7 +75,7 @@
 #define WPS_DEV_COMPUTER_MID                      (7)
 #define WPS_DEV_COMPUTER_NETBOOK                  (8)
 #define WPS_DEV_COMPUTER_TABLET                   (9)
-#define WPS_DEV_INPUT                              (2)
+#define WPS_DEV_INPUT                             (2)
 #define WPS_DEV_INPUT_KEYBOARD                    (1)
 #define WPS_DEV_INPUT_MOUSE                       (2)
 #define WPS_DEV_INPUT_JOYSTICK                    (3)
@@ -75,38 +85,38 @@
 #define WPS_DEV_INPUT_TOUCHSCREEN                 (7)
 #define WPS_DEV_INPUT_BIOMETRIC_READER            (8)
 #define WPS_DEV_INPUT_BARCODE_READER              (9)
-#define WPS_DEV_PRINTER                            (3)
+#define WPS_DEV_PRINTER                           (3)
 #define WPS_DEV_PRINTER_PRINTER                   (1)
 #define WPS_DEV_PRINTER_SCANNER                   (2)
 #define WPS_DEV_PRINTER_FAX                       (3)
 #define WPS_DEV_PRINTER_COPIER                    (4)
 #define WPS_DEV_PRINTER_ALL_IN_ONE                (5)
-#define WPS_DEV_CAMERA                             (4)
+#define WPS_DEV_CAMERA                            (4)
 #define WPS_DEV_CAMERA_DIGITAL_STILL_CAMERA       (1)
 #define WPS_DEV_CAMERA_VIDEO                      (2)
 #define WPS_DEV_CAMERA_WEB                        (3)
 #define WPS_DEV_CAMERA_SECURITY                   (4)
-#define WPS_DEV_STORAGE                            (5)
+#define WPS_DEV_STORAGE                           (5)
 #define WPS_DEV_STORAGE_NAS                       (1)
-#define WPS_DEV_NETWORK_INFRA                      (6)
+#define WPS_DEV_NETWORK_INFRA                     (6)
 #define WPS_DEV_NETWORK_INFRA_AP                  (1)
 #define WPS_DEV_NETWORK_INFRA_ROUTER              (2)
 #define WPS_DEV_NETWORK_INFRA_SWITCH              (3)
 #define WPS_DEV_NETWORK_INFRA_GATEWAY             (4)
 #define WPS_DEV_NETWORK_INFRA_BRIDGE              (5)
-#define WPS_DEV_DISPLAY                            (7)
+#define WPS_DEV_DISPLAY                           (7)
 #define WPS_DEV_DISPLAY_TV                        (1)
 #define WPS_DEV_DISPLAY_PICTURE_FRAME             (2)
 #define WPS_DEV_DISPLAY_PROJECTOR                 (3)
 #define WPS_DEV_DISPLAY_MONITOR                   (4)
-#define WPS_DEV_MULTIMEDIA                         (8)
+#define WPS_DEV_MULTIMEDIA                        (8)
 #define WPS_DEV_MULTIMEDIA_DAR                    (1)
 #define WPS_DEV_MULTIMEDIA_PVR                    (2)
 #define WPS_DEV_MULTIMEDIA_MCX                    (3)
 #define WPS_DEV_MULTIMEDIA_SET_TOP_BOX            (4)
 #define WPS_DEV_MULTIMEDIA_MEDIA_SERVER           (5)
 #define WPS_DEV_MULTIMEDIA_PORTABLE_VIDEO_PLAYER  (6)
-#define WPS_DEV_GAMING                             (9)
+#define WPS_DEV_GAMING                            (9)
 #define WPS_DEV_GAMING_XBOX                       (1)
 #define WPS_DEV_GAMING_XBOX360                    (2)
 #define WPS_DEV_GAMING_PLAYSTATION                (3)
@@ -126,18 +136,25 @@
 #define WPS_DEV_AUDIO_HEADPHONES                  (5)
 #define WPS_DEV_AUDIO_MICROPHONE                  (6)
 #define WPS_DEV_AUDIO_HOME_THEATRE                (7)
+
 #define ATTR_DEV_NAME          (0x1011)
 #define ATTR_RF_BANDS          (0x103c)
 #define WPS_RF_24GHZ           (0x01)
-#define WPS_RF_50GHZ           (0x02)
+#define WPS_RF_50GHZ           (0x02)	/* deprecated. use WPS_RF_5GHZ */
+#define WPS_RF_5GHZ            (0x02)
 #define WPS_RF_60GHZ           (0x04)
+#define WPS_RF_6GHZ            (0x08)
+
 #define ATTR_ASSOC_STATE       (0x1002)
 #define WPS_ASSOC_NOT_ASSOC     (0)
 #define WPS_ASSOC_CONN_SUCCESS  (1)
+
 #define ATTR_DEV_PASSWORD_ID   (0x1012)
 #define DEV_PW_PUSHBUTTON      (0x0004)
+
 #define ATTR_CONFIG_ERROR      (0x1009)
 #define WPS_CFG_NO_ERROR       (0)
+
 #define ATTR_OS_VERSION        (0x102d)
 #define ATTR_VENDOR_EXTENSION  (0x1049)
 #define WPS_VENDOR_ID_WFA_1    (0x00)
@@ -164,6 +181,9 @@
 #define ATTR_KEY_WRAP_AUTH     (0x101e)
 #define ATTR_ENCR_SETTINGS     (0x1018)
 #define ATTR_AUTHENTICATOR     (0x1005)
+
+#define ATTR_DPP_URI           (0x1bbb)
+#define ATTR_BSS_INDEX         (0x1bbc)
 
 #define WPS_DEFAULT_DEVICE_TYPE         (uint8_t *)"\x00\x06\x00\x50\xf2\x04\x00\x02"
 #define WPS_DEFAULT_UUID                "12345678-9abc-def0-1234-56789abcdef0"
