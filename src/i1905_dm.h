@@ -440,7 +440,7 @@ struct i1905_selfdevice {
 	struct i1905_topology topology;	/**< network topology */
 
 	struct i1905_security security;	/**< 1905 security */
-	uint8_t netregistrar[3][6];	/**< macaddress of WSC registrars in the network */
+	uint8_t netregistrar[IEEE80211_FREQUENCY_BAND_NUM][6];	/**< macaddress of WSC registrars in the network */
 };
 
 

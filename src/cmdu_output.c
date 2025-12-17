@@ -948,7 +948,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_search(struct i1905_interface *iface
 	int ret = 0;
 
 
-	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+	if (freqband > IEEE80211_FREQUENCY_BAND_MAX_NUM) {
 		i1905_dbg(LOG_TX, "%s: Invalid band %u\n", __func__, freqband);
 		return NULL;
 	}
@@ -1024,7 +1024,7 @@ int i1905_send_ap_autoconfig_search(struct i1905_private *priv, uint8_t freqband
 	if (!priv)
 		return -1;
 
-	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+	if (freqband > IEEE80211_FREQUENCY_BAND_MAX_NUM) {
 		i1905_dbg(LOG_TX, "%s: Invalid band %u\n", __func__, freqband);
 		return -1;
 	}
@@ -1065,7 +1065,7 @@ struct cmdu_buff *i1905_build_ap_autoconfig_renew(struct i1905_interface *iface,
 	struct tlv *t;
 	int ret = 0;
 
-	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+	if (freqband > IEEE80211_FREQUENCY_BAND_MAX_NUM) {
 		i1905_dbg(LOG_TX, "%s: Invalid band %u\n", __func__, freqband);
 		return NULL;
 	}
@@ -1141,7 +1141,7 @@ int i1905_send_ap_autoconfig_renew(struct i1905_private *priv, uint8_t freqband)
 	if (!priv)
 		return -1;
 
-	if (freqband > IEEE80211_FREQUENCY_BAND_60_GHZ) {
+	if (freqband > IEEE80211_FREQUENCY_BAND_MAX_NUM) {
 		i1905_dbg(LOG_TX, "%s: Invalid band %u\n", __func__, freqband);
 		return -EINVAL;
 	}

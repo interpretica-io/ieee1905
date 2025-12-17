@@ -794,6 +794,10 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 
 		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_60_GHZ], macstr);
 		blobmsg_add_string(bb, "registrar_60", macstr);
+#ifdef WIFI_EASYMESH
+		hwaddr_ntoa(self->netregistrar[IEEE80211_FREQUENCY_BAND_6_GHZ], macstr);
+		blobmsg_add_string(bb, "registrar_6", macstr);
+#endif
 	}
 	blobmsg_close_table(bb, a);
 
@@ -1365,6 +1369,11 @@ int i1905_do_cmdu_prepare(struct i1905_private *priv, void *args, void *out)
 			case 60:
 				freqband = IEEE80211_FREQUENCY_BAND_60_GHZ;
 				break;
+#ifdef WIFI_EASYMESH
+			case 6:
+				freqband = IEEE80211_FREQUENCY_BAND_6_GHZ;
+				break;
+#endif
 			default:
 				ret = -EINVAL;
 				goto out;

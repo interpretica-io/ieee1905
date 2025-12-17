@@ -346,6 +346,11 @@ static int i1905_config_get_base(struct i1905_config *cfg, struct uci_section *s
 
 			if (strstr(val, "60"))
 				cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_60G);
+
+#ifdef WIFI_EASYMESH
+			if (strstr(val, "6"))
+				cfg->registrar |= BIT(I1905_CONFIG_REGISTRAR_6G);
+#endif
 		}
 	}
 

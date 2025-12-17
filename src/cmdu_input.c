@@ -124,6 +124,9 @@ int i1905_handle_topology_discovery(const char *ifname, uint8_t *from,
 
 	ret |= i1905_send_ap_autoconfig_search(priv, IEEE80211_FREQUENCY_BAND_2_4_GHZ);
 	ret |= i1905_send_ap_autoconfig_search(priv, IEEE80211_FREQUENCY_BAND_5_GHZ);
+#ifdef WIFI_EASYMESH
+	ret |= i1905_send_ap_autoconfig_search(priv, IEEE80211_FREQUENCY_BAND_6_GHZ);
+#endif
 
 	return ret;
 }
@@ -635,9 +638,14 @@ int i1905_handle_ap_autoconfig_response(const char *ifname, uint8_t *from,
 		}
 
 		if ((i1905_interface_supports_freqband(ifs, 2) &&
-		     freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ) ||
-		    (i1905_interface_supports_freqband(ifs, 5) &&
-		     freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ)) {
+		     freq->band == IEEE80211_FREQUENCY_BAND_2_4_GHZ)
+		    || (i1905_interface_supports_freqband(ifs, 5) &&
+		     freq->band == IEEE80211_FREQUENCY_BAND_5_GHZ)
+#ifdef WIFI_EASYMESH
+		    || (i1905_interface_supports_freqband(ifs, 6) &&
+		     freq->band == IEEE80211_FREQUENCY_BAND_6_GHZ)
+#endif
+		    ) {
 
 			if (!((struct i1905_interface_private *)ifs->priv)->configured) {
 				ret = i1905_send_ap_autoconfig_wsc_m1(iface->priv, ifs->priv, from);
@@ -819,7 +827,11 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	i1905_dbg(LOG_RX, "####################################################\n");
 	i1905_dbg(LOG_RX, "Ssid : %s   (len = %zu)\n", out.ssid, out.ssidlen);
 	i1905_dbg(LOG_RX, "Key  : %s   (len = %zu)\n", out.key, out.keylen);
-	i1905_dbg(LOG_RX, "Band : %d\n", wsc->cred.band == WPS_RF_24GHZ ? 2 : 5);
+	i1905_dbg(LOG_RX, "Band : %d\n", wsc->cred.band == WPS_RF_24GHZ ? 2 :
+					 wsc->cred.band == WPS_RF_5GHZ ? 5 :
+					 wsc->cred.band == WPS_RF_60GHZ ? 60 :
+					 wsc->cred.band == WPS_RF_6GHZ ? 6 :
+					 0);
 	i1905_dbg(LOG_RX, "####################################################\n");
 #endif
 
@@ -830,9 +842,13 @@ static int i1905_wsc_process_m2(struct i1905_interface_private *pif,
 	ap.enc_type = out.enc_type;
 	memcpy(ap.key, out.key, out.keylen);
 	ap.keylen = out.keylen;
-	ap.band = wsc->cred.band == WPS_RF_24GHZ ?
-			IEEE80211_FREQUENCY_BAND_2_4_GHZ :
-			IEEE80211_FREQUENCY_BAND_5_GHZ;
+	ap.band = wsc->cred.band == WPS_RF_24GHZ ? IEEE80211_FREQUENCY_BAND_2_4_GHZ :
+		  wsc->cred.band == WPS_RF_5GHZ ? IEEE80211_FREQUENCY_BAND_5_GHZ :
+		  wsc->cred.band == WPS_RF_60GHZ ? IEEE80211_FREQUENCY_BAND_60_GHZ :
+#ifdef WIFI_EASYMESH
+		  wsc->cred.band == WPS_RF_6GHZ ? IEEE80211_FREQUENCY_BAND_6_GHZ :
+#endif
+		  IEEE80211_FREQUENCY_BAND_UNKNOWN;
 
 	i1905_config_update_ap(&priv->cfg, &ap);
 	return 0;

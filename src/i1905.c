@@ -370,6 +370,10 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 			} else if (IS_MEDIA_WIFI_5GHZ(n->media) &&
 				   i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_5_GHZ)) {
 				n->is_registrar = true;
+#ifdef WIFI_EASYMESH
+			} else if (i1905_has_registrar(priv, IEEE80211_FREQUENCY_BAND_6_GHZ)) {
+				n->is_registrar = true;
+#endif
 			}
 		}
 
@@ -1317,12 +1321,12 @@ static int i1905_init_interface_private_wsc(struct i1905_interface *n)
 	if (i1905_interface_supports_freqband(n, 2))
 		band = WPS_RF_24GHZ;
 	else if (i1905_interface_supports_freqband(n, 5))
-		band = WPS_RF_50GHZ;
+		band = WPS_RF_5GHZ;
 	else if (i1905_interface_supports_freqband(n, 60))
 		band = WPS_RF_60GHZ;
-#if 0	//FIXME
-	else
-		band = n->band;
+#ifdef WIFI_EASYMESH
+	else if (i1905_interface_supports_freqband(n, 6))
+		band = WPS_RF_6GHZ;
 #endif
 
 	ret = i1905_get_apsettings_for_band(priv, band, &wsc->cred);
@@ -1985,6 +1989,9 @@ bool i1905_has_registrar(void *priv, uint8_t freqband)
 	case IEEE80211_FREQUENCY_BAND_2_4_GHZ:
 	case IEEE80211_FREQUENCY_BAND_5_GHZ:
 	case IEEE80211_FREQUENCY_BAND_60_GHZ:
+#ifdef WIFI_EASYMESH
+	case IEEE80211_FREQUENCY_BAND_6_GHZ:
+#endif
 		return !!(p->cfg.registrar & BIT(freqband));
 	default:
 		break;
@@ -2050,10 +2057,12 @@ int i1905_get_apsettings_for_band(void *priv, uint8_t band,
 
 			if (!!(band & WPS_RF_24GHZ))
 				cred->band = WPS_RF_24GHZ;
-			else if (!!(band & WPS_RF_50GHZ))
-				cred->band = WPS_RF_50GHZ;
+			else if (!!(band & WPS_RF_5GHZ))
+				cred->band = WPS_RF_5GHZ;
 			else if (!!(band & WPS_RF_60GHZ))
 				cred->band = WPS_RF_60GHZ;
+			else if (!!(band & WPS_RF_6GHZ))
+				cred->band = WPS_RF_6GHZ;
 			else
 				continue;
 		}
@@ -2090,7 +2099,11 @@ int i1905_apconfig_request(void *priv, uint8_t band)
 	int i;
 	uint8_t bands[] = { IEEE80211_FREQUENCY_BAND_2_4_GHZ,
 			  IEEE80211_FREQUENCY_BAND_5_GHZ,
-			  IEEE80211_FREQUENCY_BAND_60_GHZ };
+			  IEEE80211_FREQUENCY_BAND_60_GHZ,
+#ifdef WIFI_EASYMESH
+			  IEEE80211_FREQUENCY_BAND_6_GHZ,
+#endif
+			};
 
 
 	switch (band) {
@@ -2107,6 +2120,11 @@ int i1905_apconfig_request(void *priv, uint8_t band)
 	case 60:
 		freqband = IEEE80211_FREQUENCY_BAND_60_GHZ;
 		break;
+#ifdef WIFI_EASYMESH
+	case 6:
+		freqband = IEEE80211_FREQUENCY_BAND_6_GHZ;
+		break;
+#endif
 	default:
 		return -EINVAL;
 	}
@@ -2135,7 +2153,11 @@ int i1905_apconfig_renew(void *priv, uint8_t band)
 	uint8_t freqband = IEEE80211_FREQUENCY_BAND_UNKNOWN;
 	uint8_t bands[] = { IEEE80211_FREQUENCY_BAND_2_4_GHZ,
 			  IEEE80211_FREQUENCY_BAND_5_GHZ,
-			  IEEE80211_FREQUENCY_BAND_60_GHZ };
+			  IEEE80211_FREQUENCY_BAND_60_GHZ,
+#ifdef WIFI_EASYMESH
+			  IEEE80211_FREQUENCY_BAND_6_GHZ,
+#endif
+			};
 	bool forall_radios = false;
 	int ret = 0;
 	int i;
@@ -2155,6 +2177,11 @@ int i1905_apconfig_renew(void *priv, uint8_t band)
 	case 60:
 		freqband = IEEE80211_FREQUENCY_BAND_60_GHZ;
 		break;
+#ifdef WIFI_EASYMESH
+	case 6:
+		freqband = IEEE80211_FREQUENCY_BAND_6_GHZ;
+		break;
+#endif
 	default:
 		return -EINVAL;
 	}
