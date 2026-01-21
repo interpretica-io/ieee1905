@@ -917,6 +917,58 @@ out:
 	return ret;
 }
 
+static int i1905_create_raw_socket(struct i1905_interface *n)
+{
+	unsigned int ifindex = 0;
+	struct sockaddr_ll sa;
+	struct packet_mreq mr;
+	int reuse = 1;
+	int flags;
+	int sk;
+
+	sk = socket(AF_PACKET, SOCK_RAW, htons(ETHERTYPE_1905));
+	if (sk < 0) {
+		warn("%s: socket() %s\n", __func__, strerror(errno));
+		return -1;
+	}
+
+	flags = fcntl(sk, F_GETFL, 0);
+	if (flags != -1) {
+		fcntl(sk, F_SETFL, flags | O_NONBLOCK);
+	}
+
+	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
+		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
+		close(sk);
+		return -1;
+	}
+
+	ifindex = if_nametoindex(n->ifname);
+	sa.sll_family = PF_PACKET;
+	sa.sll_protocol = htons(ETHERTYPE_1905);
+	sa.sll_halen = ETH_ALEN;
+	sa.sll_ifindex = ifindex;
+	if ((bind(sk, (struct sockaddr *)&sa, sizeof(struct sockaddr_ll))) != 0) {
+		warn("%s: %s: bind() %s\n", __func__, n->ifname, strerror(errno));
+		close(sk);
+		return -1;
+	}
+
+	/* subscribe to 1905 multicast */
+	memset(&mr,0,sizeof(mr));
+	mr.mr_ifindex = sa.sll_ifindex;
+	mr.mr_type = PACKET_MR_MULTICAST;
+	mr.mr_alen = 6;
+	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x13", 6);
+	if (setsockopt(sk, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr)) < 0) {
+		warn("%s: %s: setsockopt() %s\n", __func__, n->ifname, strerror(errno));
+		close(sk);
+		return -1;
+	}
+
+	return sk;
+}
+
 static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 {
 	struct i1905_interface_private *ifpriv =
@@ -924,6 +976,19 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 	struct i1905_interface *iface = i1905_interface_priv(ifpriv);
 	struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
 
+	if (fd->error) {
+		i1905_dbg(LOG_RX, "%s: socket error. events = 0x%x\n", iface->ifname, events);
+		close(ifpriv->sock_1905);
+		ifpriv->sock_1905 = i1905_create_raw_socket(iface);
+		if (ifpriv->sock_1905 < 0)
+			return;
+
+		ifpriv->uloop_1905.fd = ifpriv->sock_1905;
+		fd->error = false;
+
+		uloop_fd_add(&ifpriv->uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
+		return;
+	}
 
 	for (;;) {
 		struct cmdu_buff *rxf = NULL;
@@ -1013,52 +1078,13 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 static int i1905_init_interface_socket_1905(struct i1905_interface *n,
 					    struct i1905_interface_private *priv)
 {
-	unsigned int ifindex = 0;
-	struct sockaddr_ll sa;
-	struct packet_mreq mr;
-	int reuse = 1;
-	int flags;
 	int ret;
 	int sk;
 
 
-	sk = socket(AF_PACKET, SOCK_RAW, htons(ETHERTYPE_1905));
+	sk = i1905_create_raw_socket(n);
 	if (sk < 0) {
 		warn("%s: socket() %s\n", __func__, strerror(errno));
-		return -1;
-	}
-
-	flags = fcntl(sk, F_GETFL, 0);
-	if (flags != -1) {
-		fcntl(sk, F_SETFL, flags | O_NONBLOCK);
-	}
-
-	if (setsockopt(sk, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
-		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
-		close(sk);
-		return -1;
-	}
-
-	ifindex = if_nametoindex(n->ifname);
-	sa.sll_family = PF_PACKET;
-	sa.sll_protocol = htons(ETHERTYPE_1905);
-	sa.sll_halen = ETH_ALEN;
-	sa.sll_ifindex = ifindex;
-	if ((bind(sk, (struct sockaddr *)&sa, sizeof(struct sockaddr_ll))) != 0) {
-		warn("%s: bind() %s\n", __func__, strerror(errno));
-		close(sk);
-		return -1;
-	}
-
-	/* subscribe to 1905 multicast */
-	memset(&mr,0,sizeof(mr));
-	mr.mr_ifindex = sa.sll_ifindex;
-	mr.mr_type = PACKET_MR_MULTICAST;
-	mr.mr_alen = 6;
-	memcpy(mr.mr_address, "\x01\x80\xC2\x00\x00\x13", 6);
-	if (setsockopt(sk, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr)) < 0) {
-		warn("%s: setsockopt() %s\n", __func__, strerror(errno));
-		close(sk);
 		return -1;
 	}
 
