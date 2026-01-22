@@ -95,14 +95,22 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 			nif->media = iface->media;
 
 		if (!IS_MEDIA_WIFI(iface->media)) {
+			uint32_t rate = 0;
+
 			nif->metric.br_present = iface->is_brif ? true : false;
 			nif->metric.tx_errors = s.tx_errors;
 			nif->metric.rx_errors = s.rx_errors;
 			nif->metric.tx_packets = s.tx_packets;
 			nif->metric.rx_packets = s.rx_packets;
 			nif->metric.available = 100;
-			//nif->metric.max_rate;
-			//nif->metric.max_phyrate;
+			if (!eth_get_linkspeed(iface->ifname, &rate)) {
+				nif->metric.max_rate = rate;
+				nif->metric.max_phyrate = rate;
+			} else {
+				nif->metric.max_rate = 0xffff;
+				nif->metric.max_phyrate = 0xffff;
+			}
+
 			nif->metric.rssi = 255;
 		} else {
 			struct i1905_wifi_mediainfo *mediainfo =

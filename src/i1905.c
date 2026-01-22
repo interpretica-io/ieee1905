@@ -402,9 +402,14 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		if (wpsstatus == I1905_WPS_STATUS_PROCESSING)
 			n->pbc_ongoing = true;
 	} else {
+		uint32_t phyrate = 0;
+		int ret;
+
 		info("%s: is Ethernet\n", ifname);
 		n->mediatype = IF_MEDIA_ETH;
-		n->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET;	//FIXME
+		ret = eth_get_linkspeed(ifname, &phyrate);
+		n->media = (!ret && phyrate > 1000) ? MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET :
+						      MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET;
 		n->mediainfo = NULL;
 		n->num_mediainfo = 0;
 		n->authenticated = true;
@@ -415,8 +420,6 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 done:
 	n->allow_ifpower = true;
 	n->power = I1905_IFPOWER_ON;	// TODO: if_get_powerstate()
-
-	//n->genphy.	// TODO
 
 	INIT_LIST_HEAD(&n->vendorlist);
 	INIT_LIST_HEAD(&n->nbriflist);		/* interface.link[] */

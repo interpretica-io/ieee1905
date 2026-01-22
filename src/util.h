@@ -67,6 +67,14 @@ enum if_mediatype {
 int if_brportnum(const char *ifname);
 int if_getcarrier(const char *ifname, int *carrier);
 
+#if defined __has_include
+#  if __has_include (<linux/ethtool_netlink.h>)
+#    define HAVE_ETHTOOL_NETLINK 1
+#  endif
+#endif
+
+int eth_get_linkspeed(const char *ifname, uint32_t *speed);
+
 const char *regex_match(const char *str, const char *pattern);
 
 #ifndef BIT

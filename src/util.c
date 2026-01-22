@@ -38,6 +38,17 @@
 #include "debug.h"
 #include "util.h"
 
+#ifdef HAVE_ETHTOOL_NETLINK
+#include <linux/ethtool_netlink.h>
+#else
+#include <linux/sockios.h>
+#include <linux/ethtool.h>
+
+#ifndef ETHTOOL_LINK_MODE_MASK_MAX_KERNEL_NU32
+#define ETHTOOL_LINK_MODE_MASK_MAX_KERNEL_NU32	32
+#endif
+#endif /* HAVE_ETHTOOL_NETLINK */
+
 
 #ifndef uuid_strtob
 int uuid_strtob(char *uuidstr, uint8_t *uuid)
@@ -335,3 +346,118 @@ char *strstr_exact(char *haystack, const char *needle)
 	free(str);
 	return s;
 }
+
+#ifdef HAVE_ETHTOOL_NETLINK
+static int linkmodes_cb(struct nl_msg *msg, void *arg)
+{
+	struct nlattr *tb[ETHTOOL_A_LINKMODES_MAX + 1];
+	struct genlmsghdr *ghdr = nlmsg_data(nlmsg_hdr(msg));
+	int *speed = arg;
+
+	nla_parse(tb, ETHTOOL_A_LINKMODES_MAX, genlmsg_attrdata(ghdr, 0), genlmsg_attrlen(ghdr, 0), NULL);
+
+	if (tb[ETHTOOL_A_LINKMODES_SPEED])
+		*speed = nla_get_u32(tb[ETHTOOL_A_LINKMODES_SPEED]);
+
+	return NL_OK;
+}
+
+int eth_get_linkspeed(const char *ifname, uint32_t *speed)
+{
+	struct nl_sock *sk = NULL;
+	struct nl_msg *msg = NULL;
+	int ret = -1;
+	int ifindex;
+	int family;
+
+	*speed = 0xffffffff;
+	ifindex = if_nametoindex(ifname);
+	if (!ifindex)
+		return -1;
+
+	sk = nl_socket_alloc();
+	if (!sk)
+		return -1;
+
+	if (genl_connect(sk))
+		goto out;
+
+	family = genl_ctrl_resolve(sk, ETHTOOL_GENL_NAME);
+	if (family < 0)
+		goto out;
+
+	msg = nlmsg_alloc();
+	if (!msg)
+		goto out;
+
+	genlmsg_put(msg, NL_AUTO_PORT, NL_AUTO_SEQ, family, 0, NLM_F_REQUEST,
+		    ETHTOOL_MSG_LINKMODES_GET, ETHTOOL_GENL_VERSION);
+
+	nla_put_u32(msg, ETHTOOL_A_LINKMODES_HEADER, ifindex);
+	nl_socket_modify_cb(sk, NL_CB_VALID, NL_CB_CUSTOM, linkmodes_cb, speed);
+
+	if (nl_send_auto(sk, msg) < 0)
+		goto out;
+
+	if (nl_recvmsgs_default(sk) < 0)
+		goto out;
+
+	ret = 0;
+
+out:
+	nlmsg_free(msg);
+	nl_socket_free(sk);
+
+	return ret;
+}
+#else
+int eth_get_linkspeed(const char *ifname, uint32_t *speed)
+{
+	struct {
+		struct ethtool_link_settings req;
+		__u32 link_mode_data[3 * ETHTOOL_LINK_MODE_MASK_MAX_KERNEL_NU32];
+	} ecmd = {0};
+	int ifindex = if_nametoindex(ifname);
+	struct ifreq ifr = {0};
+	int fd;
+
+	*speed = UINT32_MAX;
+	if (ifindex <= 0)
+		return -1;
+
+	fd = socket(AF_INET, SOCK_DGRAM, 0);
+	if (fd < 0)
+		return -1;
+
+	strncpy(ifr.ifr_name, ifname, IFNAMSIZ - 1);
+	ifr.ifr_ifindex = ifindex;
+	ecmd.req.cmd = ETHTOOL_GLINKSETTINGS;
+	ifr.ifr_data = (void *)&ecmd;
+	if (ioctl(fd, SIOCETHTOOL, &ifr) < 0) {
+		close(fd);
+		return -1;
+	}
+
+	if (ecmd.req.link_mode_masks_nwords >= 0 || ecmd.req.cmd != ETHTOOL_GLINKSETTINGS) {
+		close(fd);
+		return -1;
+	}
+
+	ecmd.req.link_mode_masks_nwords = -ecmd.req.link_mode_masks_nwords;
+	ifr.ifr_ifindex = ifindex;
+	ifr.ifr_data = (void *)&ecmd;
+	if (ioctl(fd, SIOCETHTOOL, &ifr) < 0) {
+		close(fd);
+		return -1;
+	}
+
+	if (ecmd.req.link_mode_masks_nwords <= 0 || ecmd.req.cmd != ETHTOOL_GLINKSETTINGS) {
+		close(fd);
+		return -1;
+	}
+
+	close(fd);
+	*speed = ecmd.req.speed;
+	return 0;
+}
+#endif	/* HAVE_ETHTOOL_NETLINK */
