@@ -197,13 +197,13 @@ bool DEFINE_FUNC(CMDU_TYPE_TOPOLOGY_RESPONSE)(struct cmdu_buff *cmdu,
 #endif
 	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
 
-	if (tlv_validate(MAP_TLV_SUPPORTED_SERVICE, tv[6][0]))
+	if (tv[6][0] && tlv_validate(MAP_TLV_SUPPORTED_SERVICE, tv[6][0]))
 		return false;
 
 	if (tlv_validate(MAP_TLV_AP_OPERATIONAL_BSS, tv[7][0]))
 		return false;
 
-	if (tlv_validate(MAP_TLV_ASSOCIATED_CLIENTS, tv[8][0]))
+	if (tv[8][0] && tlv_validate(MAP_TLV_ASSOCIATED_CLIENTS, tv[8][0]))
 		return false;
 
 	if (tlv_validate(MAP_TLV_MULTIAP_PROFILE, tv[9][0]))
@@ -286,7 +286,8 @@ bool DEFINE_FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE)(struct cmdu_buff *cmdu
 {
 	trace("SA = " MACFMT ", profile = %d\n", MAC2STR(cmdu->origin), profile);
 
-	if (tlv_validate(MAP_TLV_SUPPORTED_SERVICE, tv[AP_CONFIG_RESP_ATTR_SUPPORTED_SERVICE][0]))
+	if (tv[AP_CONFIG_RESP_ATTR_SUPPORTED_SERVICE][0] &&
+	    tlv_validate(MAP_TLV_SUPPORTED_SERVICE, tv[AP_CONFIG_RESP_ATTR_SUPPORTED_SERVICE][0]))
 		return false;
 
 	return true;
@@ -394,13 +395,13 @@ bool DEFINE_FUNC(CMDU_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 	if (num_tv > 1 && tlv_validate_multi(idx, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[1][idx]))
 		return false;
 
-	if (num_tv > 2 && tlv_validate_multi(idx, MAP_TLV_AP_HT_CAPABILITIES, tv[2][idx]))
+	if (num_tv > 2 && tv[2][0] && tlv_validate_multi(idx, MAP_TLV_AP_HT_CAPABILITIES, tv[2][idx]))
 		return false;
 
-	if (num_tv > 3 && tlv_validate_multi(idx, MAP_TLV_AP_VHT_CAPABILITIES, tv[3][idx]))
+	if (num_tv > 3 && tv[3][0] && tlv_validate_multi(idx, MAP_TLV_AP_VHT_CAPABILITIES, tv[3][idx]))
 		return false;
 
-	if (num_tv > 4 && tlv_validate_multi(idx, MAP_TLV_AP_HE_CAPABILITIES, tv[4][idx]))
+	if (num_tv > 4 && tv[4][0] && tlv_validate_multi(idx, MAP_TLV_AP_HE_CAPABILITIES, tv[4][idx]))
 		return false;
 
 	if (profile > MULTIAP_PROFILE_1) {
@@ -455,19 +456,19 @@ bool DEFINE_FUNC(CMDU_AP_METRICS_RESPONSE)(struct cmdu_buff *cmdu,
 	if (num_tv > 0 && tlv_validate_multi(idx, MAP_TLV_AP_METRICS, tv[0][idx]))
 		return false;
 
-	if (num_tv > 1 && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, tv[1][idx]))
+	if (num_tv > 1 && tv[1][0] && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_TRAFFIC_STATS, tv[1][idx]))
 		return false;
 
-	if (num_tv > 2 && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_LINK_METRICS, tv[2][idx]))
+	if (num_tv > 2 && tv[2][0] && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_LINK_METRICS, tv[2][idx]))
 		return false;
 
 	if (num_tv > 3 && tlv_validate_multi(idx, MAP_TLV_AP_EXTENDED_METRICS, tv[3][idx]))
 		return false;
 
-	if (num_tv > 4 && tlv_validate_multi(idx, MAP_TLV_RADIO_METRICS, tv[4][idx]))
+	if (num_tv > 4 && tv[4][0] && tlv_validate_multi(idx, MAP_TLV_RADIO_METRICS, tv[4][idx]))
 		return false;
 
-	if (num_tv > 5 && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, tv[5][idx]))
+	if (num_tv > 5 && tv[5][0] && tlv_validate_multi(idx, MAP_TLV_ASSOCIATED_STA_EXT_LINK_METRICS, tv[5][idx]))
 		return false;
 
 	return true;
@@ -600,7 +601,7 @@ bool DEFINE_FUNC(CMDU_BSS_CONFIG_REQUEST)(struct cmdu_buff *cmdu,
 	if (num_tv > 3 && tlv_validate_multi(i, MAP_TLV_AP_RADIO_BASIC_CAPABILITIES, tv[3][i]))
 		return false;
 
-	if (num_tv > 4 && tlv_validate_multi(i, MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY, tv[4][i]))
+	if (num_tv > 4 && tv[4][0] && tlv_validate_multi(i, MAP_TLV_BACKHAUL_STA_RADIO_CAPABILITY, tv[4][i]))
 		return false;
 
 	if (num_tv > 5 && tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[5][0]))
