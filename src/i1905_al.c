@@ -222,8 +222,8 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	struct ip_address ips[32] = {0};
 	enum if_mediatype mtype;
 	int num = 32;
-	int ret;
 	int ifindex;
+	int ret;
 
 
 	if (!iface)
@@ -317,15 +317,19 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 						  &iface->num_mediainfo,
 						  (void **)&iface->mediainfo);
 	} else {
+		uint32_t phyrate = 0;
+
 		if (iface->mediainfo) {
 			free(iface->mediainfo);
 			iface->mediainfo = NULL;
 			iface->num_mediainfo = 0;
 		}
 
-		iface->mediatype = IF_MEDIA_ETH;
-		iface->media = MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET; //FIXME
 		iface->mediainfo = NULL;
+		iface->mediatype = IF_MEDIA_ETH;
+		ret = eth_get_linkspeed(iface->ifname, &phyrate);
+		iface->media = (!ret && phyrate > 1000) ? MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET :
+						      MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET;
 	}
 
 	i1905_dm_update_interface_linkmetrics(p, iface);
