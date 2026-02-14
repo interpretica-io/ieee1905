@@ -50,8 +50,8 @@
 
 
 #define prlink(m,a,b,c,d)	\
-	i1905_dbg(LOG_DM, "%s: %s {" MACFMT ", " MACFMT " ---- " MACFMT ", " MACFMT "}\n", \
-	    __func__, m, MAC2STR(a), MAC2STR(b), MAC2STR(c), MAC2STR(d));
+	i1905_dbg(LOG_DM, "%s {" MACFMT ", " MACFMT " ---> " MACFMT ", " MACFMT "}\n", \
+		  m, MAC2STR(a), MAC2STR(b), MAC2STR(c), MAC2STR(d));
 
 
 static void i1905_dm_interface_peer_staletimer_cb(atimer_t *t)
@@ -167,11 +167,13 @@ struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface
 	}
 
 	ifpeer->iface = iface;
+	memcpy(ifpeer->macaddr, iface->macaddr, 6);
 	ifpeer->tsp = time(NULL);
 	timer_init(&ifpeer->staletimer, i1905_dm_interface_peer_staletimer_cb);
 	timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 	ifpeer->media = I1905_MEDIA_UNKNOWN;
 	ifpeer->has_bridge = true;
+	ifpeer->invalid = false;
 
 	return ifpeer;
 }
@@ -195,23 +197,69 @@ struct i1905_neighbor_interface *i1905_remote_link_create(struct i1905_interface
 	}
 
 	link->iface = rif;
+	memcpy(link->macaddr, rif->macaddr, 6);
 	link->tsp = time(NULL);
 	timer_init(&link->staletimer, i1905_remote_link_ageout_cb);
 	link->media = I1905_MEDIA_UNKNOWN;
 	link->has_bridge = true;
+	link->invalid = false;
 
 	return link;
 }
 
+/* lookup link {l_macaddr} --> {?, r_aladdr} */
 struct i1905_neighbor_interface *i1905_remote_link_lookup(struct i1905_interface *rif,
-							  uint8_t *macaddr, uint8_t *aladdr)
+							  uint8_t *l_macaddr, uint8_t *r_aladdr)
 {
 	struct i1905_neighbor_interface *rlink = NULL;
 
 	list_for_each_entry(rlink, &rif->nbriflist, list) {
-		prlink("Lookup remote link", rif->macaddr, rif->aladdr, rlink->macaddr, rlink->aladdr);
-		if (hwaddr_equal(rlink->macaddr, macaddr) &&
-		    hwaddr_equal(rlink->aladdr, aladdr)) {
+		prlink("link", rlink->macaddr, rif->aladdr, rlink->r_macaddr, rlink->aladdr);
+
+		if (hwaddr_equal(rlink->macaddr, l_macaddr) &&
+		    hwaddr_equal(rlink->aladdr, r_aladdr)) {
+			rlink->tsp = time(NULL);
+			return rlink;
+		}
+	}
+
+	return NULL;
+}
+
+/* same as i1905_remote_link_lookup() but returns first matching invalid link */
+struct i1905_neighbor_interface *i1905_remote_invalid_link_lookup(struct i1905_interface *rif,
+								  uint8_t *l_macaddr,
+								  uint8_t *r_aladdr)
+{
+	struct i1905_neighbor_interface *rlink = NULL;
+
+	list_for_each_entry(rlink, &rif->nbriflist, list) {
+		prlink("link", rlink->macaddr, rif->aladdr, rlink->r_macaddr, rlink->aladdr);
+
+		if (rlink->invalid &&
+		    hwaddr_equal(rlink->macaddr, l_macaddr) &&
+		    hwaddr_equal(rlink->aladdr, r_aladdr)) {
+			rlink->tsp = time(NULL);
+			return rlink;
+		}
+	}
+
+	return NULL;
+}
+
+/* lookup link {rif->macaddr} --- {r_macaddr, r_aladdr} */
+struct i1905_neighbor_interface *i1905_remote_link_lookup_unique(struct i1905_interface *rif,
+								 uint8_t *r_macaddr,
+								 uint8_t *r_aladdr)
+{
+	struct i1905_neighbor_interface *rlink = NULL;
+
+	list_for_each_entry(rlink, &rif->nbriflist, list) {
+		prlink("link", rlink->macaddr, rif->aladdr, rlink->r_macaddr, rlink->aladdr);
+
+		if (hwaddr_equal(rlink->macaddr, rif->macaddr) &&
+		    hwaddr_equal(rlink->r_macaddr, r_macaddr) &&
+		    hwaddr_equal(rlink->aladdr, r_aladdr)) {
 			rlink->tsp = time(NULL);
 			return rlink;
 		}
@@ -263,15 +311,36 @@ struct i1905_neighbor_interface *i1905_find_neighbor_link(struct i1905_selfdevic
 }
 
 struct i1905_neighbor_interface *i1905_link_lookup(struct i1905_interface *iface,
-						   uint8_t *macaddr, uint8_t *aladdr)
+						   uint8_t *l_macaddr,
+						   uint8_t *r_aladdr)
+{
+	struct i1905_neighbor_interface *link = NULL;
+
+	list_for_each_entry(link, &iface->nbriflist, list) {
+		prlink("link ", link->macaddr, iface->aladdr, link->r_macaddr, link->aladdr);
+
+		if (hwaddr_equal(link->macaddr, l_macaddr) &&
+		    hwaddr_equal(link->aladdr, r_aladdr)) {
+			link->tsp = time(NULL);
+			timer_set(&link->staletimer, I1905_IFLINK_AGEOUT);
+			return link;
+		}
+	}
+
+	return NULL;
+}
+
+struct i1905_neighbor_interface *i1905_link_lookup_partial(struct i1905_interface *iface,
+							   uint8_t *r_macaddr,
+							   uint8_t *r_aladdr)
 {
 	struct i1905_neighbor_interface *ifpeer = NULL;
 
 	list_for_each_entry(ifpeer, &iface->nbriflist, list) {
-		prlink("Lookup link", iface->aladdr, iface->macaddr, ifpeer->macaddr, ifpeer->aladdr);
+		prlink("Lookup link partial ", ifpeer->macaddr, iface->aladdr, ifpeer->r_macaddr, ifpeer->aladdr);
 
-		if (hwaddr_equal(ifpeer->aladdr, aladdr) ||
-		    hwaddr_equal(ifpeer->macaddr, macaddr)) {
+		if (hwaddr_equal(ifpeer->macaddr, iface->macaddr) &&
+		    (hwaddr_equal(ifpeer->aladdr, r_aladdr) || hwaddr_equal(ifpeer->r_macaddr, r_macaddr))) {
 			ifpeer->tsp = time(NULL);
 			timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 			return ifpeer;
@@ -351,7 +420,7 @@ void i1905_invalidate_links(struct i1905_interface *iface)
 
 	list_for_each_entry(link, &iface->nbriflist, list) {
 		link->invalid = true;
-		prlink("Invalidate link", link->aladdr, link->macaddr, iface->macaddr, iface->aladdr);
+		prlink("Invalidate link", link->macaddr, iface->aladdr, link->r_macaddr, link->aladdr);
 	}
 }
 
@@ -367,7 +436,7 @@ void i1905_remote_link_free_invalid(struct i1905_interface *rif)
 		if (timer_pending(&link->staletimer))
 			timer_del(&link->staletimer);
 
-		prlink("Free invalid link", link->aladdr, link->macaddr, rif->macaddr, rif->aladdr);
+		prlink("Free invalid link", link->macaddr, rif->aladdr, link->r_macaddr, link->aladdr);
 		list_del(&link->list);
 		rif->num_links--;
 		free(link);
@@ -390,6 +459,31 @@ void i1905_remote_link_free_all_invalid(struct i1905_interface *iface, uint8_t *
 			i += rif->num_links;
 		}
 		dev->num_neighbor_1905 = i;
+	}
+}
+
+void i1905_remote_link_update(struct i1905_topology *topo, struct i1905_neighbor_interface *link)
+{
+	struct i1905_interface *rif = NULL;
+	struct i1905_device *dev = NULL;
+
+	list_for_each_entry(dev, &topo->devlist, list) {
+		struct i1905_neighbor_interface *rlink;
+
+		if (hwaddr_equal(dev->aladdr, link->iface->aladdr))
+			continue;
+
+		list_for_each_entry(rif, &dev->iflist, list) {
+			if (rif->num_links == 0)
+				continue;
+
+			list_for_each_entry(rlink, &rif->nbriflist, list) {
+				if (hwaddr_equal(rlink->aladdr, link->iface->aladdr)) {
+					memcpy(link->r_macaddr, rlink->macaddr, 6);
+					return;
+				}
+			}
+		}
 	}
 }
 
@@ -707,10 +801,10 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 		struct i1905_neighbor_interface *nif = NULL;
 
 
-		nif = i1905_remote_link_lookup(rif, nbr->local_macaddr, nbr->nbr[j].aladdr);
+		nif = i1905_remote_invalid_link_lookup(rif, nbr->local_macaddr, nbr->nbr[j].aladdr);
 		if (nif) {
 			nif->invalid = false;
-			prlink("Valid link", rif->aladdr, nbr->local_macaddr, nif->macaddr, nif->aladdr);
+			prlink("Valid link ", nif->macaddr, rif->aladdr, nif->r_macaddr, nif->aladdr);
 		} else {
 			nif = i1905_remote_link_create(rif);
 			if (!nif) {
@@ -718,12 +812,18 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 				return -1;
 			}
 			memcpy(nif->aladdr, nbr->nbr[j].aladdr, 6);
-			memcpy(nif->macaddr, rif->macaddr, 6);
+			/* NOTE: 'r_macaddr' = 0.
+			 * In i1905_remote_link_update(), r_macaddr may get set with
+			 * valid remote interface macaddr.
+			 */
 			list_add_tail(&nif->list, &rif->nbriflist);
 			rif->num_links++;
 		}
 
 		nif->has_bridge = nbr->nbr[j].has_bridge;
+
+		/* update link's r_macaddr based on other 1905-devices' nbrlist */
+		i1905_remote_link_update(&self->topology, nif);
 
 		/* create neighbor-neighbor device if not known */
 		if (!hwaddr_equal(nif->aladdr, self->aladdr)) {
@@ -1030,8 +1130,9 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			txlinfo = (struct tx_link_info *)&txl->link[j];
 
 
-			nif = i1905_remote_link_lookup(rif, txlinfo->neighbor_macaddr, txl->neighbor_aladdr);
+			nif = i1905_remote_link_lookup(rif, txlinfo->local_macaddr, txl->neighbor_aladdr);
 			if (nif) {
+				memcpy(nif->r_macaddr, txlinfo->neighbor_macaddr, 6);
 				nif->invalid = false;
 			} else {
 				nif = i1905_remote_link_create(rif);
@@ -1040,10 +1141,12 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 					return -1;
 				}
 				newlink = 1;
+				memcpy(nif->r_macaddr, txlinfo->neighbor_macaddr, 6);
+				memcpy(nif->aladdr, txl->neighbor_aladdr, 6);
+				i1905_dbg(LOG_DM, "%s: Created new link from interface "MACFMT"\n",
+					  __func__, MAC2STR(rif->macaddr));
 			}
 
-			memcpy(nif->aladdr, txl->neighbor_aladdr, 6);
-			memcpy(nif->macaddr, txlinfo->neighbor_macaddr, 6);
 			BUF_PUT_BE16(nif->media, txlinfo->mediatype);
 			nif->has_bridge = txlinfo->has_bridge == 0 ? false : true;
 			nif->metric.br_present = txlinfo->has_bridge == 0 ? false : true;
@@ -1058,8 +1161,9 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			rxlinfo = (struct rx_link_info *)&rxl->link[j];
 
 
-			nif = i1905_remote_link_lookup(rif, rxlinfo->neighbor_macaddr, rxl->neighbor_aladdr);
+			nif = i1905_remote_link_lookup(rif, rxlinfo->local_macaddr, rxl->neighbor_aladdr);
 			if (nif) {
+				memcpy(nif->r_macaddr, rxlinfo->neighbor_macaddr, 6);
 				nif->invalid = false;
 			} else {
 				nif = i1905_remote_link_create(rif);
@@ -1068,10 +1172,12 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 					return -1;
 				}
 				newlink = 1;
+				memcpy(nif->r_macaddr, rxlinfo->neighbor_macaddr, 6);
+				memcpy(nif->aladdr, rxl->neighbor_aladdr, 6);
+				i1905_dbg(LOG_DM, "%s: Created new link from interface "MACFMT"\n",
+					  __func__, MAC2STR(rif->macaddr));
 			}
 
-			memcpy(nif->aladdr, rxl->neighbor_aladdr, 6);
-			memcpy(nif->macaddr, rxlinfo->neighbor_macaddr, 6);
 			BUF_PUT_BE16(nif->media, rxlinfo->mediatype);
 			BUF_PUT_BE32(nif->metric.rx_errors, rxlinfo->errors);
 			BUF_PUT_BE32(nif->metric.rx_packets, rxlinfo->packets);
@@ -1395,39 +1501,36 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 
 	if (hwaddr_equal(aladdr, macaddr)) {
 		/* check if _any_ link to this nbr exists or not */
-		if_peer = i1905_link_lookup(iface, macaddr, aladdr);
+		if_peer = i1905_link_lookup_partial(iface, aladdr, aladdr);
 		if (!if_peer) {
 			if_peer = i1905_link_create(iface);
 			if (if_peer) {
 				newlink = true;
-				memcpy(if_peer->macaddr, macaddr, 6);
+				//NOTE: r_macaddr = 0
 				memcpy(if_peer->aladdr, aladdr, 6);
 				list_add_tail(&if_peer->list, &iface->nbriflist);
 				iface->num_links++;
-				prlink("Created link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+				prlink("Created partial link", if_peer->macaddr, iface->aladdr,
+				       if_peer->r_macaddr, if_peer->aladdr);
 			}
 		}
 	} else {
 		rif = i1905_dm_neighbor_interface_lookup(rdev, macaddr);
 		if (rif) {
-			if_peer = i1905_link_lookup(iface, macaddr, aladdr);
+			/* lookup {l_macaddr --> r_aladdr} and complete r_macaddr if found */
+			if_peer = i1905_link_lookup(iface, iface->macaddr, aladdr);
 			if (if_peer) {
-				if (hwaddr_equal(if_peer->macaddr, aladdr)) {
-					/* replace link's macaddr with true srcmac */
-					memcpy(if_peer->macaddr, macaddr, 6);
-					if_peer->tsp = time(NULL);
-					timer_set(&if_peer->staletimer, I1905_IFLINK_AGEOUT);
-					prlink("Updated link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
-				}
+				memcpy(if_peer->r_macaddr, macaddr, 6);
 			} else {
 				if_peer = i1905_link_create(iface);
 				if (if_peer) {
 					newlink = true;
-					memcpy(if_peer->macaddr, macaddr, 6);
+					memcpy(if_peer->r_macaddr, macaddr, 6);
 					memcpy(if_peer->aladdr, aladdr, 6);
 					list_add_tail(&if_peer->list, &iface->nbriflist);
 					iface->num_links++;
-					prlink("Created link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+					prlink("Created link", if_peer->macaddr, iface->aladdr,
+					       if_peer->r_macaddr, if_peer->aladdr);
 				}
 			}
 		} else {
@@ -1445,25 +1548,20 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 			list_add_tail(&rif->list, &rdev->iflist);
 			rdev->num_interface++;
 
-			/* create link towards it if not present */
-			if_peer = i1905_link_lookup(iface, macaddr, aladdr);
+			/* create link towards it */
+			if_peer = i1905_link_lookup(iface, iface->macaddr, aladdr);
 			if (if_peer) {
-				if (hwaddr_equal(if_peer->macaddr, aladdr)) {
-					/* replace link's macaddr with true srcmac */
-					memcpy(if_peer->macaddr, macaddr, 6);
-					if_peer->tsp = time(NULL);
-					timer_set(&if_peer->staletimer, I1905_IFLINK_AGEOUT);
-					prlink("Updated link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
-				}
+				memcpy(if_peer->r_macaddr, macaddr, 6);
 			} else {
 				if_peer = i1905_link_create(iface);
 				if (if_peer) {
 					newlink = true;
-					memcpy(if_peer->macaddr, macaddr, 6);
+					memcpy(if_peer->r_macaddr, macaddr, 6);
 					memcpy(if_peer->aladdr, aladdr, 6);
 					list_add_tail(&if_peer->list, &iface->nbriflist);
 					iface->num_links++;
-					prlink("Created link", iface->aladdr, iface->macaddr, if_peer->macaddr, if_peer->aladdr);
+					prlink("Created link", if_peer->macaddr, iface->aladdr,
+					       if_peer->r_macaddr, if_peer->aladdr);
 				}
 			}
 		}

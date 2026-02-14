@@ -1220,7 +1220,7 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 			/* override with real aladdr of the sender if a
 			 * valid link is found with this sender.
 			 */
-			link = i1905_link_lookup(iface, src, src);
+			link = i1905_link_lookup_partial(iface, src, src);
 			if (link && !hwaddr_is_zero(link->aladdr))
 				memcpy(rxf->aladdr, link->aladdr, 6);
 		}
@@ -1299,7 +1299,7 @@ int i1905_process_lldp(struct i1905_private *priv, struct cmdu_buff *rxf)
 
 		iface = i1905_ifname_to_interface(priv, rxf->dev_ifname);
 		if (iface && src && !hwaddr_is_zero(src)) {
-			link = i1905_link_lookup(iface, src, src);
+			link = i1905_link_lookup_partial(iface, src, src);
 			if (link)
 				link->has_bridge = false;
 		}

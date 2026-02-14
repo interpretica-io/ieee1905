@@ -444,16 +444,12 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		blobmsg_add_u32(bb, "num_links", iface->num_links);
 		a = blobmsg_open_array(bb, "links");
 		list_for_each_entry(link, &iface->nbriflist, list) {
-			char peer_macstr[18] = {0};
-			char peer_almacstr[18] = {0};
 			struct i1905_device *rdev;
 			void *t, *tt;
 
 			t = blobmsg_open_table(bb, "");
-			hwaddr_ntoa(link->macaddr, peer_macstr);
-			blobmsg_add_string(bb, "macaddress", peer_macstr);
-			hwaddr_ntoa(link->aladdr, peer_almacstr);
-			blobmsg_add_string(bb, "ieee1905id", peer_almacstr);
+			blobmsg_add_macaddr(bb, "macaddress", link->r_macaddr);
+			blobmsg_add_macaddr(bb, "ieee1905id", link->aladdr);
 			blobmsg_add_u8(bb, "direct", link->direct ? true : false);
 			blobmsg_add_string(bb, "media", media_type2str(link->media));
 
@@ -740,23 +736,17 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 			struct i1905_neighbor_interface *nnlink = NULL;
 
 			list_for_each_entry(nnlink, &rif->nbriflist, list) {
-				char macstr[18] = {0};
-				char alstr[18] = {0};
-				char mmacstr[18] = {0};
 				void *ttt;
 
 
 				tt = blobmsg_open_table(bb, "");
-				hwaddr_ntoa(rif->macaddr, macstr);
-				hwaddr_ntoa(nnlink->aladdr, alstr);
-				blobmsg_add_string(bb, "macaddress", macstr);
-				blobmsg_add_string(bb, "neighbor_device_id", alstr);
-				blobmsg_add_u32(bb, "num_metrics", 1);	/* always latest one */
+				blobmsg_add_macaddr(bb, "macaddress", rif->macaddr);
+				blobmsg_add_macaddr(bb, "neighbor_device_id", nnlink->aladdr);
+				blobmsg_add_u32(bb, "num_metrics", rif->num_links);
 
 				aaaa = blobmsg_open_array(bb, "metric");
 				ttt = blobmsg_open_table(bb, "");
-				hwaddr_ntoa(nnlink->macaddr, mmacstr);
-				blobmsg_add_string(bb, "neighbor_macaddress", mmacstr);
+				blobmsg_add_macaddr(bb, "neighbor_macaddress", nnlink->r_macaddr);
 				blobmsg_add_u8(bb, "has_bridge", nnlink->has_bridge ? true : false);
 				blobmsg_add_u32(bb, "tx_errors", nnlink->metric.tx_errors);
 				blobmsg_add_u32(bb, "rx_errors", nnlink->metric.rx_errors);

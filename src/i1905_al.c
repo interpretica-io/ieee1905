@@ -121,14 +121,17 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 			int res = -1;
 
 			memset(&metric, 0, sizeof(struct i1905_metric));
-			if (wifi->role == IEEE80211_ROLE_AP)
-				res = platform_wifi_get_assoc_sta_metric(iface->ifname, nif->macaddr, &metric);
-			else if (wifi->role == IEEE80211_ROLE_STA)
+			if (wifi->role == IEEE80211_ROLE_AP) {
+				res = platform_wifi_get_assoc_sta_metric(iface->ifname, nif->r_macaddr, &metric);
+			} else if (wifi->role == IEEE80211_ROLE_STA) {
 				res = platform_wifi_get_interface_metric(iface->ifname, &metric);
+			}
 
 			if (!res) {
 				memcpy(&nif->metric, &metric, sizeof(struct i1905_metric));
 				nif->metric.br_present = iface->is_brif ? true : false;
+			} else {
+				i1905_dbg(LOG_DM, "%s: Failed to update metrics\n", iface->ifname);
 			}
 		}
 	}
