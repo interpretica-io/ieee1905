@@ -111,7 +111,7 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 				nif->metric.max_phyrate = 0xffff;
 			}
 
-			nif->metric.rssi = 255;
+			nif->metric.rssi = -1;
 		} else {
 			struct i1905_wifi_mediainfo *mediainfo =
 				(struct i1905_wifi_mediainfo *)iface->mediainfo;

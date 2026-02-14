@@ -475,7 +475,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 
 			blobmsg_add_u32(bb, "max_macrate", link->metric.max_rate);
 			blobmsg_add_u32(bb, "max_phyrate", link->metric.max_phyrate);
-			blobmsg_add_u32(bb, "rssi", link->metric.rssi);
+			blobmsg_add_u32(bb, "rssi", (int)link->metric.rssi);
 			blobmsg_close_table(bb, tt);
 
 			blobmsg_close_table(bb, t);
@@ -765,7 +765,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 				blobmsg_add_u32(bb, "max_macrate", nnlink->metric.max_rate);
 				blobmsg_add_u32(bb, "max_phyrate", nnlink->metric.max_phyrate);
 				blobmsg_add_u32(bb, "link_available", nnlink->metric.available);
-				blobmsg_add_u32(bb, "rssi", nnlink->metric.rssi);
+				blobmsg_add_u32(bb, "rssi", (int)nnlink->metric.rssi);
 				blobmsg_close_table(bb, ttt);
 				blobmsg_close_array(bb, aaaa);
 				blobmsg_close_table(bb, tt);
