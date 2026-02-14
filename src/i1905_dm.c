@@ -1606,6 +1606,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 					if_peer->aladdr,
 					if_peer->macaddr,
 					if_peer->direct);
+
+		i1905_send_link_metric_query(iface, aladdr);
 	}
 
 	return 0;
