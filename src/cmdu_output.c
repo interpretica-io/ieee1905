@@ -516,7 +516,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 			if (rem >= sizeof(*nbr)) {
 				t->len += sizeof(*nbr);
 				memcpy(nbr->aladdr, nif->aladdr, 6);
-				nbr->has_bridge = nif->has_bridge ? 0x8 : 0;
+				nbr->has_bridge = nif->has_bridge ? 0x80 : 0;
 				dbg(MACFMT"\n", MAC2STR(nbr->aladdr));
 				rem -= sizeof(*nbr);
 				i++;

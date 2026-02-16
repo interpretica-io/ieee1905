@@ -172,7 +172,7 @@ struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface
 	timer_init(&ifpeer->staletimer, i1905_dm_interface_peer_staletimer_cb);
 	timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
 	ifpeer->media = I1905_MEDIA_UNKNOWN;
-	ifpeer->has_bridge = true;
+	ifpeer->has_bridge = iface->is_brif ? true : false;
 	ifpeer->invalid = false;
 
 	return ifpeer;
@@ -201,7 +201,7 @@ struct i1905_neighbor_interface *i1905_remote_link_create(struct i1905_interface
 	link->tsp = time(NULL);
 	timer_init(&link->staletimer, i1905_remote_link_ageout_cb);
 	link->media = I1905_MEDIA_UNKNOWN;
-	link->has_bridge = true;
+	link->has_bridge = false;
 	link->invalid = false;
 
 	return link;
@@ -820,7 +820,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 			rif->num_links++;
 		}
 
-		nif->has_bridge = nbr->nbr[j].has_bridge;
+		nif->has_bridge = !!(nbr->nbr[j].has_bridge & 0x80);
 
 		/* update link's r_macaddr based on other 1905-devices' nbrlist */
 		i1905_remote_link_update(&self->topology, nif);
@@ -1148,8 +1148,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 			}
 
 			BUF_PUT_BE16(nif->media, txlinfo->mediatype);
-			nif->has_bridge = txlinfo->has_bridge == 0 ? false : true;
-			nif->metric.br_present = txlinfo->has_bridge == 0 ? false : true;
+			nif->metric.br_present = !!(txlinfo->has_bridge == 0x01);
 			BUF_PUT_BE32(nif->metric.tx_errors, txlinfo->errors);
 			BUF_PUT_BE32(nif->metric.tx_packets, txlinfo->packets);
 			BUF_PUT_BE16(nif->metric.available, txlinfo->availability);

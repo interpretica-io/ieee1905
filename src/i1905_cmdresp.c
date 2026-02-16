@@ -743,7 +743,7 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 				aaaa = blobmsg_open_array(bb, "metric");
 				ttt = blobmsg_open_table(bb, "");
 				blobmsg_add_macaddr(bb, "neighbor_macaddress", nnlink->r_macaddr);
-				blobmsg_add_u8(bb, "has_bridge", nnlink->has_bridge ? true : false);
+				blobmsg_add_u8(bb, "has_bridge", nnlink->metric.br_present ? true : false);
 				blobmsg_add_u32(bb, "tx_errors", nnlink->metric.tx_errors);
 				blobmsg_add_u32(bb, "rx_errors", nnlink->metric.rx_errors);
 				blobmsg_add_u32(bb, "tx_packets", nnlink->metric.tx_packets);

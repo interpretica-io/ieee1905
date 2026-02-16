@@ -97,6 +97,7 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 		if (!IS_MEDIA_WIFI(iface->media)) {
 			uint32_t rate = 0;
 
+			nif->has_bridge = iface->is_brif ? true : false;
 			nif->metric.br_present = iface->is_brif ? true : false;
 			nif->metric.tx_errors = s.tx_errors;
 			nif->metric.rx_errors = s.rx_errors;
@@ -129,6 +130,7 @@ int i1905_dm_update_interface_linkmetrics(struct i1905_private *priv,
 
 			if (!res) {
 				memcpy(&nif->metric, &metric, sizeof(struct i1905_metric));
+				nif->has_bridge = iface->is_brif ? true : false;
 				nif->metric.br_present = iface->is_brif ? true : false;
 			} else {
 				i1905_dbg(LOG_DM, "%s: Failed to update metrics\n", iface->ifname);
