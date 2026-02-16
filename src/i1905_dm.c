@@ -77,7 +77,7 @@ static void i1905_dm_interface_peer_staletimer_cb(atimer_t *t)
 					iface->aladdr,
 					iface->macaddr,
 					ifpeer->aladdr,
-					ifpeer->macaddr,
+					ifpeer->r_macaddr,
 					1);
 	}
 
@@ -402,7 +402,7 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 						iface->aladdr,
 						iface->macaddr,
 						ifpeer->aladdr,
-						ifpeer->macaddr,
+						ifpeer->r_macaddr,
 						0);
 		}
 
@@ -1600,12 +1600,21 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		struct i1905_interface_private *ifpriv = iface->priv;
 		struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
 
-		i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
-					iface->aladdr,
-					iface->macaddr,
-					if_peer->aladdr,
-					if_peer->macaddr,
-					if_peer->direct);
+		if (hwaddr_is_zero(if_peer->r_macaddr)) {
+			i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
+						iface->aladdr,
+						iface->macaddr,
+						if_peer->aladdr,
+						if_peer->aladdr,
+						if_peer->direct);
+		} else {
+			i1905_extmodules_notify(priv, IEEE1905_LINK_ADDED,
+						iface->aladdr,
+						iface->macaddr,
+						if_peer->aladdr,
+						if_peer->r_macaddr,
+						if_peer->direct);
+		}
 
 		i1905_send_link_metric_query(iface, aladdr);
 	}
