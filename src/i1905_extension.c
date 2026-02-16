@@ -481,7 +481,7 @@ int ieee1905_get_links(void *ieee1905, void *buf, size_t *sz)
 		list_for_each_entry(link, &lif->nbriflist, list) {
 			struct i1905_ifneighbor_link *el = &ent->link[i];
 
-			memcpy(el->macaddr, link->macaddr, 6);
+			memcpy(el->macaddr, link->r_macaddr, 6);
 			memcpy(el->aladdr, link->aladdr, 6);
 			el->direct = link->direct;
 			el->media = link->media;
