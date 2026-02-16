@@ -737,7 +737,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 					txlinfo = (struct tx_link_info *)&txl->link[i];
 
 					memcpy(txlinfo->local_macaddr, lif->macaddr, 6);
-					memcpy(txlinfo->neighbor_macaddr, nif->macaddr, 6);
+					memcpy(txlinfo->neighbor_macaddr, nif->r_macaddr, 6);
 					BUF_PUT_BE16(txlinfo->mediatype, nif->media);
 					txlinfo->has_bridge = nif->has_bridge ? 1 : 0;
 					BUF_PUT_BE32(txlinfo->errors, nif->metric.tx_errors);
@@ -804,7 +804,7 @@ struct cmdu_buff *i1905_build_link_metric_response(struct i1905_interface *iface
 					rxlinfo = (struct rx_link_info *)&rxl->link[i];
 
 					memcpy(rxlinfo->local_macaddr, lif->macaddr, 6);
-					memcpy(rxlinfo->neighbor_macaddr, nif->macaddr, 6);
+					memcpy(rxlinfo->neighbor_macaddr, nif->r_macaddr, 6);
 					BUF_PUT_BE16(rxlinfo->mediatype, nif->media);
 					BUF_PUT_BE32(rxlinfo->errors, nif->metric.rx_errors);
 					BUF_PUT_BE32(rxlinfo->packets, nif->metric.rx_packets);
