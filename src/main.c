@@ -73,7 +73,7 @@ int main(int argc, char **argv)
 	for (;;) {
 		int ch;
 
-		ch = getopt_long(argc, argv, "vhdDRp:s:O:d:c:o:fl", lopts, &lidx);
+		ch = getopt_long(argc, argv, "vhdDRp:s:O:dc:o:fl", lopts, &lidx);
 		if (ch == -1)
 			break;
 
