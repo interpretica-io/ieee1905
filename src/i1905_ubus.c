@@ -384,9 +384,7 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 	struct i1905_interface_private *ifp =
 			container_of(obj, struct i1905_interface_private, obj);
 	struct i1905_interface *iface = i1905_interface_priv(ifp);
-	//struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
-	//struct i1905_device *rdev = NULL;
-	char almacstr[18] = {0};
+	struct i1905_neighbor_interface *nif = NULL;
 	struct blob_buf bb;
 	void *a, *b;
 
@@ -395,32 +393,10 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 	blob_buf_init(&bb, 0);
 	a = blobmsg_open_array(&bb, "neighbors");
 
-#if 0
-	list_for_each_entry(rdev, &self->topology.devlist, list) {
-		struct i1905_interface *rif;
-		char ifmacstr[18] = {0};
-
-		b = blobmsg_open_table(&bb, "");
-		hwaddr_ntoa(rdev->aladdr, almacstr);
-		blobmsg_add_string(&bb, "aladdr", almacstr);
-		list_for_each_entry(rif, &rdev->iflist, list) {
-			hwaddr_ntoa(rif->macaddr, ifmacstr);
-			blobmsg_add_string(&bb, "macaddress", ifmacstr);
-			blobmsg_add_string(&bb, "media", IS_MEDIA_WIFI(rif->media) ?
-					   "wifi" : "ethernet");
-		}
-		blobmsg_close_table(&bb, b);
-	}
-#endif
-	struct i1905_neighbor_interface *nif = NULL;
 	list_for_each_entry(nif, &iface->nbriflist, list) {
-		char ifmacstr[18] = {0};
-
 		b = blobmsg_open_table(&bb, "");
-		hwaddr_ntoa(nif->aladdr, almacstr);
-		hwaddr_ntoa(nif->macaddr, ifmacstr);
-		blobmsg_add_string(&bb, "aladdr", almacstr);
-		blobmsg_add_string(&bb, "macaddress", ifmacstr);
+		blobmsg_add_macaddr(&bb, "aladdr", nif->aladdr);
+		blobmsg_add_macaddr(&bb, "macaddress", nif->r_macaddr);
 		blobmsg_add_string(&bb, "media", IS_MEDIA_WIFI(nif->media) ?
 				   "wifi" : "ethernet");
 		blobmsg_add_u8(&bb, "direct", nif->direct ? true : false);
@@ -433,7 +409,6 @@ int i1905_ubus_iface_neighbors(struct ubus_context *ctx, struct ubus_object *obj
 
 	return 0;
 }
-
 
 /* cmdu tx policy */
 enum {

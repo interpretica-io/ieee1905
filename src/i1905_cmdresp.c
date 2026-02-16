@@ -177,15 +177,11 @@ int i1905_dump_links(struct i1905_private *priv, void *out)
 
 		aa = blobmsg_open_array(bb, "links");
 		list_for_each_entry(link, &iface->nbriflist, list) {
-			char nalstr[18] = {0};
-			char nifstr[18] = {0};
 			void *tt;
 
 			tt = blobmsg_open_table(bb, "");
-			hwaddr_ntoa(link->aladdr, nalstr);
-			hwaddr_ntoa(link->macaddr, nifstr);
-			blobmsg_add_string(bb, "nbr_ieee1905id", nalstr);
-			blobmsg_add_string(bb, "nbr_macaddress", nifstr);
+			blobmsg_add_macaddr(bb, "nbr_ieee1905id", link->aladdr);
+			blobmsg_add_macaddr(bb, "nbr_macaddress", link->r_macaddr);
 			blobmsg_add_u8(bb, "direct", link->direct ? true : false);
 			blobmsg_add_u32(bb, "ageout", timer_remaining_ms(&link->staletimer));
 			blobmsg_close_table(bb, tt);
