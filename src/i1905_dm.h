@@ -107,6 +107,11 @@ enum i1905_fwdrule_mask {
 enum i1905_mediatype {
 	I1905_802_3U_FAST_ETHERNET       = (0x0000),
 	I1905_802_3AB_GIGABIT_ETHERNET   = (0x0001),
+#ifdef ETH_MEDIA_EXTENSION
+	I1905_802_3BZ_2_5G_ETHERNET      = (0x0002),
+	I1905_802_3BZ_5G_ETHERNET        = (0x0003),
+	I1905_802_3AE_10G_ETHERNET       = (0x0004),
+#endif
 	I1905_802_11B_2_4_GHZ            = (0x0100),
 	I1905_802_11G_2_4_GHZ            = (0x0101),
 	I1905_802_11A_5_GHZ              = (0x0102),

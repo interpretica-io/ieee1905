@@ -64,6 +64,34 @@ static struct i1905_ipv6 *alloc_ipv6(void)
 }
 #endif
 
+static enum i1905_mediatype eth_get_mediatype(const char *ifname)
+{
+	uint32_t speed = 0;
+	int ret;
+
+	ret = eth_get_linkspeed(ifname, &speed);
+	if (ret)
+		return I1905_MEDIA_UNKNOWN;
+
+	switch (speed) {
+	case 100:
+		return I1905_802_3U_FAST_ETHERNET;
+	case 1000:
+		return I1905_802_3AB_GIGABIT_ETHERNET;
+#ifdef ETH_MEDIA_EXTENSION
+	case 2500:
+		return I1905_802_3BZ_2_5G_ETHERNET;
+	case 5000:
+		return I1905_802_3BZ_5G_ETHERNET;
+	case 10000:
+		return I1905_802_3AE_10G_ETHERNET;
+#endif
+	default:
+		break;
+	}
+
+	return I1905_MEDIA_UNKNOWN;
+}
 
 int i1905_get_link_info(struct i1905_interface *iface, uint8_t *peer_macaddr)
 {
@@ -322,8 +350,6 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 						  &iface->num_mediainfo,
 						  (void **)&iface->mediainfo);
 	} else {
-		uint32_t phyrate = 0;
-
 		if (iface->mediainfo) {
 			free(iface->mediainfo);
 			iface->mediainfo = NULL;
@@ -332,10 +358,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 
 		iface->mediainfo = NULL;
 		iface->mediatype = IF_MEDIA_ETH;
-		ret = eth_get_linkspeed(iface->ifname, &phyrate);
-		iface->media = (!ret && phyrate >= 1000) ?
-					MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET :
-					MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET;
+		iface->media = eth_get_mediatype(iface->ifname);
 	}
 
 	i1905_dm_update_interface_linkmetrics(p, iface);

@@ -160,6 +160,11 @@ static const char *media_type2str(uint16_t m)
 	switch (m) {
 	case 0x0000: return "IEEE_802_3U_FAST_ETHERNET";
 	case 0x0001: return "IEEE_802_3AB_GIGABIT_ETHERNET";
+#ifdef ETH_MEDIA_EXTENSION
+	case 0x0002: return "IEEE_802_3BZ_2_5G_ETHERNET";
+	case 0x0003: return "IEEE_802_3BZ_5G_ETHERNET";
+	case 0x0004: return "IEEE_802_3AE_10G_ETHERNET";
+#endif
 	case 0x0100: return "IEEE_802_11B_2_4_GHZ";
 	case 0x0101: return "IEEE_802_11G_2_4_GHZ";
 	case 0x0102: return "IEEE_802_11A_5_GHZ";
