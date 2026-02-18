@@ -333,8 +333,9 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		iface->mediainfo = NULL;
 		iface->mediatype = IF_MEDIA_ETH;
 		ret = eth_get_linkspeed(iface->ifname, &phyrate);
-		iface->media = (!ret && phyrate > 1000) ? MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET :
-						      MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET;
+		iface->media = (!ret && phyrate >= 1000) ?
+					MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET :
+					MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET;
 	}
 
 	i1905_dm_update_interface_linkmetrics(p, iface);

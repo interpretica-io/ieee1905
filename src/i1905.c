@@ -408,8 +408,9 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 		info("%s: is Ethernet\n", ifname);
 		n->mediatype = IF_MEDIA_ETH;
 		ret = eth_get_linkspeed(ifname, &phyrate);
-		n->media = (!ret && phyrate > 1000) ? MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET :
-						      MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET;
+		n->media = (!ret && phyrate >= 1000) ?
+					MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET :
+					MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET;
 		n->mediainfo = NULL;
 		n->num_mediainfo = 0;
 		n->authenticated = true;
