@@ -525,6 +525,23 @@ static char *get_datamodel_media_type(void *data)
 		return (char *)media;
 }
 
+static uint8_t convert_rssi_str_to_uint8(const char *rssi_str)
+{
+	char *endptr = NULL;
+	long rssi_long;
+
+	if (!rssi_str)
+		return 0;
+
+	errno = 0;
+	rssi_long = strtol(rssi_str, &endptr, 10);
+
+	if (errno != 0 || endptr == rssi_str || *endptr != '\0')
+		return 0;
+
+	return (uint8_t)rssi_long;
+}
+
 /*************************************************************
 * GET & SET PARAM
 **************************************************************/
@@ -859,7 +876,8 @@ static int get_IEEE1905ALInterfaceLinkMetric_PHYRate(char *refparam, struct dmct
 /*#Device.IEEE1905.AL.Interface.{i}.Link.{i}.Metric.RSSI!UBUS:ieee1905/info//interface[@i-1].links[@i-1].metric.rssi*/
 static int get_IEEE1905ALInterfaceLinkMetric_RSSI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rssi");
+	char *rssi = dmjson_get_value(((struct dm_data *)data)->json_object, 2, "metric", "rssi");
+	dmasprintf(value, "%u", convert_rssi_str_to_uint8(rssi));
 	return 0;
 }
 
@@ -1725,7 +1743,8 @@ static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_PHY
 /*#Device.IEEE1905.AL.NetworkTopology.IEEE1905Device.{i}.IEEE1905Neighbor.{i}.Metric.{i}.RSSI!UBUS:ieee1905/info//topology.device[@i-1].ieee1905_neighbors[@i-1].metric[@i-1].rssi*/
 static int get_IEEE1905ALNetworkTopologyIEEE1905DeviceIEEE1905NeighborMetric_RSSI(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
-	*value = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "rssi");
+	char *rssi = dmjson_get_value(((struct dm_data *)data)->json_object, 1, "rssi");
+	dmasprintf(value, "%u", convert_rssi_str_to_uint8(rssi));
 	return 0;
 }
 
