@@ -308,6 +308,7 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 		}
 	}
 
+	i1905_remote_link_invalidate_all(iface, aladdr_origin);
 	/* 1905 neighbor list */
 	if (tv[3][0]) {
 		int num = 0;

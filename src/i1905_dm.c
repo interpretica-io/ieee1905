@@ -424,6 +424,20 @@ void i1905_invalidate_links(struct i1905_interface *iface)
 	}
 }
 
+void i1905_remote_link_invalidate_all(struct i1905_interface *iface, uint8_t *aladdr)
+{
+	struct i1905_device *dev;
+
+	dev = i1905_dm_neighbor_lookup(iface, aladdr);
+	if (dev) {
+		struct i1905_interface *rif = NULL;
+
+		list_for_each_entry(rif, &dev->iflist, list) {
+			i1905_invalidate_links(rif);
+		}
+	}
+}
+
 void i1905_remote_link_free_invalid(struct i1905_interface *rif)
 {
 	struct i1905_neighbor_interface *link = NULL, *tmp;
@@ -453,12 +467,17 @@ void i1905_remote_link_free_all_invalid(struct i1905_interface *iface, uint8_t *
 		int i = 0;
 
 		list_for_each_entry(rif, &dev->iflist, list) {
+			i1905_dbg(LOG_DM, "Interface " MACFMT ", num-links = %d\n",
+				  MAC2STR(rif->macaddr), rif->num_links);
 			i1905_remote_link_free_invalid(rif);
-			dbg("Interface " MACFMT ", num-links = %d\n",
-			    MAC2STR(rif->macaddr), rif->num_links);
 			i += rif->num_links;
 		}
 		dev->num_neighbor_1905 = i;
+		i1905_dbg(LOG_DM, "%s: 1905-Device "MACFMT" has %d links\n",
+			  __func__, MAC2STR(aladdr), dev->num_neighbor_1905);
+	} else {
+		i1905_warn(LOG_DM, "%s: 1905-Device "MACFMT" not found in topology!\n",
+			   __func__, MAC2STR(aladdr));
 	}
 }
 
@@ -790,9 +809,6 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 		list_add_tail(&rif->list, &rdev->iflist);
 		rdev->num_interface++;
 	}
-
-	/* invalidate current links over 'rif' */
-	i1905_invalidate_links(rif);
 
 	remlen -= 6;	/* local_macaddr */
 	j = 0;
