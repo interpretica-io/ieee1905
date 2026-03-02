@@ -135,7 +135,7 @@ int platform_wifi_get_mediainfo(const char *ifname, enum i1905_mediatype *media,
 			else if (link[i].mode == WIFI_MODE_STA)
 				winfo[i].info.role = IEEE80211_ROLE_STA;
 
-			winfo[i].info.ap_bandwidth = link[i].bandwidth;
+			winfo[i].info.ap_bandwidth = wifi_bw_to_enum_bw(link[i].bandwidth);
 			winfo[i].info.ap_channel_seg0_idx = link[i].ccfs0;
 			winfo[i].info.ap_channel_seg1_idx = link[i].ccfs1;
 			winfo[i].band = wifi_band_to_mhz(link[i].band);
@@ -167,7 +167,7 @@ int platform_wifi_get_mediainfo(const char *ifname, enum i1905_mediatype *media,
 	if (!ret) {
 		winfo->info.ap_channel_seg0_idx = seg0_idx;
 		winfo->info.ap_channel_seg1_idx = seg1_idx;
-		winfo->info.ap_bandwidth = bandwidth;
+		winfo->info.ap_bandwidth = wifi_bw_to_enum_bw(bandwidth);
 
 		if (band == 0) {
 			if (channel > 0 && channel <= 14)
@@ -271,8 +271,8 @@ int platform_wifi_get_channel(const char *ifname, uint32_t *channel,
 		*channel_seg0_idx = ch.ccfs0;
 		*channel_seg1_idx = ch.ccfs1;
 
-		dbg("%s: channel = %u, bandwidth = %u\n",
-		    ifname, *channel, *bandwidth);
+		i1905_dbg(LOG_DM, "%s: channel = %u, bandwidth = %u, ccfs0 = %u, ccfs1 = %u\n",
+			  ifname, *channel, *bandwidth, *channel_seg0_idx, *channel_seg1_idx);
 	}
 
 	return ret;
