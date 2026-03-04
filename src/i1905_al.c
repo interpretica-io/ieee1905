@@ -45,25 +45,6 @@
 #include "i1905_wifi.h"
 
 
-
-#if 0
-static struct i1905_ipv4 *alloc_ipv4(void)
-{
-	struct i1905_ipv4 *ip;
-
-	ip = calloc(1, sizeof(*ip));
-	return ip;
-}
-
-static struct i1905_ipv6 *alloc_ipv6(void)
-{
-	struct i1905_ipv6 *ip;
-
-	ip = calloc(1, sizeof(*ip));
-	return ip;
-}
-#endif
-
 static enum i1905_mediatype eth_get_mediatype(const char *ifname)
 {
 	uint32_t speed = 0;
@@ -173,18 +154,16 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 					   struct i1905_interface *iface)
 {
 	struct neigh_queue *q = (struct neigh_queue *)&p->neigh_q;
-	//struct i1905_device *rdevs[NEIGH_ENTRIES_MAX] = {0};
 	struct i1905_selfdevice *self = &p->dm.self;
 	struct i1905_device *rdev = NULL;
 	struct neigh_entry *e = NULL;
 	uint8_t stas[768] = {0};
-	//int num_rdevs = 0;
 	int numb = 128;
 	int idx = 0;
 	int i, k;
 
 
-	/* delete current non1905-neighbors through this interface */
+	/* delete non1905-neighbors of this interface */
 	list_flush(&iface->non1905_nbrlist, struct i1905_non1905_neighbor, list);
 	iface->num_neighbor_non1905 = 0;
 
@@ -194,6 +173,7 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 	/* get associated STAs */
 	platform_wifi_get_assoclist(iface->ifname, stas, &numb);
 
+	/* get neigh entries reachable through this interface */
 	for (idx = 0; idx < NEIGH_ENTRIES_MAX; idx++) {
 		hlist_for_each_entry(e, &q->table[idx], hlist) {
 			if (e->is1905 || e->is1905_slave || e->unreachable)
@@ -226,7 +206,6 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 			}
 		}
 	}
-
 
 	/* discard non1905-neighbors reported by our downstream neighbors */
 	list_for_each_entry(rdev, &self->topology.devlist, list) {
@@ -262,22 +241,22 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 	if (!iface)
 		return -1;
 
-	dbg("%s: %s\n", __func__, iface->ifname);
+	i1905_dbg(LOG_DM, "%s: %s\n", __func__, iface->ifname);
 
 	ifindex = if_nametoindex(iface->ifname);
 	if (!ifindex) {
-		err("%s: %s not found\n", __func__, iface->ifname);
+		i1905_err(LOG_DM, "%s: %s not found\n", __func__, iface->ifname);
 		return -1;
 	}
 
 	if_getflags(iface->ifname, &iface->ifstatus);
 	if (!(iface->ifstatus & IFF_UP)) {
-		err("%s: %s not up\n", __func__, iface->ifname);
+		i1905_err(LOG_DM, "%s: %s not up\n", __func__, iface->ifname);
 		return 0;
 	}
 
 	if (ifindex != iface->ifindex) {
-		err("%s: %s ifindex mismatch (old = %d, new = %d) rebinding\n",
+		i1905_dbg(LOG_DM, "%s: %s ifindex mismatch (old = %d, new = %d) rebinding\n",
 			__func__, iface->ifname, iface->ifindex, ifindex);
 
 		if (!i1905_rebind_interface(p, iface))
@@ -308,7 +287,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 		if (num > 0) {
 			iface->ipaddrs = calloc(num, sizeof(struct ip_address));
 			if (!iface->ipaddrs) {
-				err("%s\n", "-ENOMEM!");
+				i1905_err(LOG_DM, "%s\n", "-ENOMEM!");
 				return -1;
 			}
 
@@ -324,7 +303,7 @@ int i1905_dm_update_interface_self(struct i1905_private *p,
 				else
 					inet_ntop(AF_INET6, &ips[i].addr.ip6, buf, sz);
 
-				dbg("%s: ip = %s\n", iface->ifname, buf);
+				i1905_dbg(LOG_DM, "%s: ip = %s\n", iface->ifname, buf);
 			}
 #endif	//debug
 		}
@@ -378,18 +357,18 @@ int i1905_dm_update_master_interfaces(struct i1905_private *p)
 
 		ifindex = if_nametoindex(m->ifname);
 		if (!ifindex) {
-			err("%s: %s vanished!\n", __func__, m->ifname);
+			i1905_dbg(LOG_DM, "%s: %s vanished!\n", __func__, m->ifname);
 			continue;
 		}
 
 		m->ifindex = ifindex;
 		if_getflags(m->ifname, &m->ifstatus);
 		if (!(m->ifstatus & IFF_UP)) {
-			dbg("%s: %s not up\n", __func__, m->ifname);
+			i1905_dbg(LOG_DM, "%s: %s not up\n", __func__, m->ifname);
 			continue;
 		}
 
-		dbg("%s: %s\n", __func__, m->ifname);
+		i1905_dbg(LOG_DM, "%s: %s\n", __func__, m->ifname);
 		ret = if_getaddrs(m->ifname, ips, &num);
 		if (!ret) {
 			if (m->num_ipaddrs > 0) {
@@ -403,7 +382,7 @@ int i1905_dm_update_master_interfaces(struct i1905_private *p)
 					m->num_ipaddrs = num;
 					memcpy(m->ipaddrs, ips, num * sizeof(struct ip_address));
 				} else {
-					dbg("%s: -ENOMEM!\n", __func__);
+					i1905_err(LOG_DM, "%s: -ENOMEM!\n", __func__);
 				}
 			}
 		}
@@ -424,11 +403,11 @@ int i1905_dm_refresh_self(struct i1905_private *p)
 
 		ifindex = if_nametoindex(iface->ifname);
 		if (!ifindex) {
-			err("%s: %s vanished! Removing object....\n", __func__, iface->ifname);
+			i1905_dbg(LOG_DM, "%s: %s vanished! Removing object...\n", __func__, iface->ifname);
 			ret = i1905_remove_interface_object(p, iface->ifname);
 
 			i1905_teardown_interface(p, iface->ifname);
-			err("%s: %s\n", __func__, !ret ? "SUCCESS" : "FAILED");
+			i1905_dbg(LOG_DM, "%s: %s\n", __func__, !ret ? "SUCCESS" : "FAILED");
 			continue;
 		}
 
