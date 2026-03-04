@@ -74,8 +74,6 @@ struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 	getcurrtime(&tsp);
 	e->ageing_time = timeout;
 	timeradd_msecs(&tsp, e->ageing_time, &e->ageing_tmo);
-
-	//e->ageing_tmo.tv_usec = roundup(e->ageing_tmo.tv_usec, 1000);
 	e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
 	e->cookie = cookie;
 
@@ -160,6 +158,7 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 					/* give few secs for updating the entry if arp resp received */
 					e->ageing_time = 1000 + NEIGH_AGEOUT_PROBE;
 					timeradd_msecs(&now, e->ageing_time, &e->ageing_tmo);
+					e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
 
 					timersub(&e->ageing_tmo, &now, &new_next_tmo);
 					if (!timercmp(min_next_tmo, &new_next_tmo, <)) {
@@ -193,6 +192,7 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 				/* reset entry ageout */
 				e->ageing_time = NEIGH_AGEOUT_DEFAULT;
 				timeradd_msecs(&now, e->ageing_time, &e->ageing_tmo);
+				e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
 			}
 		} else {
 			timersub(&e->ageing_tmo, &now, &new_next_tmo);
@@ -545,8 +545,8 @@ struct neigh_entry *neigh_enqueue(void *nq, uint8_t *macaddr, uint16_t state,
 		/* reduce timeout of non-reachable entry for quick probing */
 		if (state != NEIGH_STATE_REACHABLE) {
 			nbr_dbg("Adjust timeout of " MACFMT " to 2s\n", MAC2STR(macaddr));
-				e->ageing_time = NEIGH_AGEOUT_QUICK;
 
+			e->ageing_time = NEIGH_AGEOUT_QUICK;
 			timeradd_msecs(&tsp, NEIGH_AGEOUT_QUICK, &e->ageing_tmo);
 			e->ageing_tmo.tv_usec = (e->ageing_tmo.tv_usec / 1000) * 1000;
 		}

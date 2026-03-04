@@ -186,7 +186,7 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 				if (mtype == IF_MEDIA_ETH) {
 					new = neigh_enqueue(&priv->neigh_q,
 							    fdbs[i].macaddr,
-							    NEIGH_STATE_REACHABLE,
+							    NEIGH_STATE_UNKNOWN,
 							    ifname,
 							    NEIGH_TYPE_ETH,
 							    NULL,
