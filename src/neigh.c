@@ -189,6 +189,10 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 								0,
 								macaddr);
 				}
+			} else {
+				/* reset entry ageout */
+				e->ageing_time = NEIGH_AGEOUT_DEFAULT;
+				timeradd_msecs(&now, e->ageing_time, &e->ageing_tmo);
 			}
 		} else {
 			timersub(&e->ageing_tmo, &now, &new_next_tmo);
