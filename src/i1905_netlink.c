@@ -177,6 +177,7 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 			/* update br-portnum where this neigh was last seen */
 			t->brport = fdbs[i].port;
 			timersub_msecs(&now, fdbs[i].ageing_timer_value, &t->last_seen);
+			t->unreachable = fdbs[i].ageing_timer_value > NEIGH_AGEOUT_DEFAULT ? 1 : 0;
 
 			if (ifname) {
 				memset(t->ifname, 0, 16);
@@ -200,6 +201,11 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 							    NULL);
 					if (new) {
 						timersub_msecs(&now, fdbs[i].ageing_timer_value, &new->last_seen);
+
+						new->unreachable =
+							fdbs[i].ageing_timer_value > NEIGH_AGEOUT_DEFAULT ?
+							true : false;
+
 						i1905_send_topology_notification(priv, ifname);
 
 						i1905_extmodules_notify(priv,

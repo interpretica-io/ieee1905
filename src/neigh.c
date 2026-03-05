@@ -121,10 +121,8 @@ static void neigh_entry_ageout(struct neigh_queue *st, struct hlist_head *head,
 
 	hlist_for_each_entry_safe(e, tmp, head, hlist) {
 		if (!timercmp(&e->ageing_tmo, &now, >)) { /* cppcheck-suppress syntaxError */
-			/* schedule a one-time probing for this entry after 1s.
-			 * If it does not become reachable within 15s, then delete it.
-			 */
-			if (e->state != NEIGH_STATE_REACHABLE) {
+			if (e->state != NEIGH_STATE_REACHABLE && e->unreachable) {
+				/* arp probe this entry. If nonresponsive, then delete it. */
 				if (!e->probing) {
 					nbr_dbg("probing timer started for " MACFMT " probe count = %d \n",
 						MAC2STR(e->macaddr), e->probe_cnt);
