@@ -28,27 +28,6 @@
 #define nbr_dbg(fmt,...)	log_message(LOG_NEIGH, LOGLEVEL_DEBUG, fmt, ## __VA_ARGS__)
 #define nbr_err(fmt,...)	log_message(LOG_NEIGH, LOGLEVEL_ERROR, fmt, ## __VA_ARGS__)
 
-//TODO: move to utils
-static int getcurrtime(struct timeval *out)
-{
-	struct timespec nowts = { 0 };
-	struct timeval now = { 0 };
-	int ret;
-
-	ret = clock_gettime(CLOCK_MONOTONIC_RAW, &nowts);
-	if (!ret) {
-		now.tv_sec = nowts.tv_sec;
-		now.tv_usec = nowts.tv_nsec / 1000;
-	} else {
-		ret = gettimeofday(&now, NULL);
-	}
-
-	now.tv_usec = (now.tv_usec / 1000) * 1000;
-	out->tv_sec = now.tv_sec;
-	out->tv_usec = now.tv_usec;
-
-	return ret;
-}
 
 struct neigh_entry *neigh_entry_create(uint8_t *macaddr, uint16_t state,
 				       const char *ifname, enum neigh_type type,

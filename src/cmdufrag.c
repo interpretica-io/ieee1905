@@ -233,27 +233,6 @@ struct cmdu_buff *cmdu_fragment(uint8_t *data, int datalen, int scheme)
 	return cmdu_fragment_octet(data, datalen);
 }
 
-static int getcurrtime(struct timeval *out)
-{
-	struct timespec nowts = { 0 };
-	struct timeval now = { 0 };
-	int ret;
-
-	ret = clock_gettime(CLOCK_MONOTONIC_RAW, &nowts);
-	if (!ret) {
-		now.tv_sec = nowts.tv_sec;
-		now.tv_usec = nowts.tv_nsec / 1000;
-	} else {
-		ret = gettimeofday(&now, NULL);
-	}
-
-	now.tv_usec = (now.tv_usec / 1000) * 1000;
-	out->tv_sec = now.tv_sec;
-	out->tv_usec = now.tv_usec;
-
-	return ret;
-}
-
 static struct cmdu_frag_rx *cmdufrag_lookup(void *rxfq, uint16_t type,
 					    uint16_t mid, uint8_t fid,
 					    uint8_t *origin)

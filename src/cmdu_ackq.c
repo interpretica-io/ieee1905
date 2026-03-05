@@ -16,6 +16,7 @@
 
 #include <easy/easy.h>
 
+#include "util.h"
 #include "timer.h"
 #include "cmdu_ackq.h"
 
@@ -34,46 +35,6 @@
 })
 #endif
 
-static int timeradd_msecs(struct timeval *a, unsigned long msecs,
-			  struct timeval *res)
-{
-	if (res) {
-		struct timeval t = { 0 };
-
-		if (msecs > 1000) {
-			t.tv_sec += msecs / 1000;
-			t.tv_usec = (msecs % 1000) * 1000;
-		} else {
-			t.tv_usec = msecs * 1000;
-		}
-
-		timeradd(a, &t, res);
-		return 0;
-	}
-
-	return -1;
-}
-
-static int getcurrtime(struct timeval *out)
-{
-	struct timespec nowts = { 0 };
-	struct timeval now = { 0 };
-	int ret;
-
-	ret = clock_gettime(CLOCK_MONOTONIC_RAW, &nowts);
-	if (!ret) {
-		now.tv_sec = nowts.tv_sec;
-		now.tv_usec = nowts.tv_nsec / 1000;
-	} else {
-		ret = gettimeofday(&now, NULL);
-	}
-
-	now.tv_usec = (now.tv_usec / 1000) * 1000;
-	out->tv_sec = now.tv_sec;
-	out->tv_usec = now.tv_usec;
-
-	return ret;
-}
 
 struct cmdu_ackq_entry *cmdu_ackq_create_msg(uint16_t type, uint16_t mid,
 					     uint8_t *dest, uint32_t timeout,

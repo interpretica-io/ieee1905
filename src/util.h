@@ -48,7 +48,10 @@ struct i1905_useropts {
 
 
 void do_daemonize(const char *pidfile);
+
+int getcurrtime(struct timeval *out);
 int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res);
+int timersub_msecs(struct timeval *a, unsigned long msecs, struct timeval *res);
 void get_random_bytes(int num, uint8_t *buf);
 void bufprintf(uint8_t *buf, int len, const char *label);
 

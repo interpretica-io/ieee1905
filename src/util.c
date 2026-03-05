@@ -160,24 +160,53 @@ void do_daemonize(const char *pidfile)
 	}
 }
 
-/* TODO: move following three functions to separate file */
-int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res)
+int getcurrtime(struct timeval *out)
 {
-	if (res) {
-		struct timeval t = { 0 };
+	struct timespec nowts = { 0 };
+	struct timeval now = { 0 };
+	int ret;
 
-		if (msecs > 1000) {
-			t.tv_sec += msecs / 1000;
-			t.tv_usec = (msecs % 1000) * 1000;
-		} else {
-			t.tv_usec = msecs * 1000;
-		}
-
-		timeradd(a, &t, res);
-		return 0;
+	ret = clock_gettime(CLOCK_MONOTONIC_RAW, &nowts);
+	if (!ret) {
+		now.tv_sec = nowts.tv_sec;
+		now.tv_usec = nowts.tv_nsec / 1000;
+	} else {
+		ret = gettimeofday(&now, NULL);
 	}
 
-	return -1;
+	now.tv_usec = (now.tv_usec / 1000) * 1000;
+	out->tv_sec = now.tv_sec;
+	out->tv_usec = now.tv_usec;
+
+	return ret;
+}
+
+int timeradd_msecs(struct timeval *a, unsigned long msecs, struct timeval *res)
+{
+	struct timeval t;
+
+	if (!a || !res)
+		return -1;
+
+	t.tv_sec = msecs / 1000;
+	t.tv_usec = (msecs % 1000) * 1000;
+	timeradd(a, &t, res);
+
+	return 0;
+}
+
+int timersub_msecs(struct timeval *a, unsigned long msecs, struct timeval *res)
+{
+	struct timeval t;
+
+	if (!a || !res)
+		return -1;
+
+	t.tv_sec  = msecs / 1000;
+	t.tv_usec = (msecs % 1000) * 1000;
+	timersub(a, &t, res);
+
+	return 0;
 }
 
 void get_random_bytes(int num, uint8_t *buf)
