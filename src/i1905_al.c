@@ -44,6 +44,7 @@
 #include "i1905.h"
 #include "i1905_wifi.h"
 
+extern int i1905_update_neigh_brport(struct i1905_private *priv, char *brname);
 
 static enum i1905_mediatype eth_get_mediatype(const char *ifname)
 {
@@ -184,6 +185,13 @@ int i1905_dm_update_interface_non1905_nbrs(struct i1905_private *p,
 				struct i1905_non1905_neighbor *nnbr;
 
 				if (e->type != NEIGH_TYPE_WIFI) {
+					struct timeval res, now = { 0 };
+
+					getcurrtime(&now);
+					timersub(&now, &e->last_seen, &res);
+					if (res.tv_sec >= NEIGH_AGEOUT_DEFAULT)
+						continue;
+
 					nnbr = calloc(1, sizeof(*nnbr));
 					if (nnbr) {
 						memcpy(nnbr->macaddr, e->macaddr, 6);
@@ -386,6 +394,9 @@ int i1905_dm_update_master_interfaces(struct i1905_private *p)
 				}
 			}
 		}
+
+		if (if_isbridge(m->ifname))
+			i1905_update_neigh_brport(p, m->ifname);
 	}
 
 	return 0;
