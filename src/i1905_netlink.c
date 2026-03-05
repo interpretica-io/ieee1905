@@ -105,6 +105,7 @@ static struct event_socket rtnl_event = {
 struct br_fdb_entry {
 	uint8_t macaddr[6];
 	uint16_t port;
+	uint32_t ageing_timer_value;
 };
 
 /* defined in linux/if_bridge.h */
@@ -122,6 +123,7 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 {
 	struct br_fdb_entry fdbs[512];
 	struct __fdb_entry fdb[256];
+	struct timeval now = {0};
 	bool skiplocal = true;
 	char path[512] = {0};
 	long offset = 0;
@@ -129,6 +131,8 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 	int num = 0;
 	FILE *f;
 
+
+	getcurrtime(&now);
 
 	snprintf(path, 512, "/sys/class/net/%s/brforward", brname);
 	f = fopen(path, "r"); /* cppcheck-suppress cert-MSC24-C */
@@ -152,6 +156,7 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 
 			memcpy(fdbs[num].macaddr, fdb[i].mac_addr, 6);
 			fdbs[num].port = fdb[i].port_no;
+			fdbs[num].ageing_timer_value = fdb[i].ageing_timer_value * 10;	/* in ms */
 			num++;
 		}
 		offset += n;
@@ -163,14 +168,15 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 		struct neigh_entry *t;
 		char *ifname = NULL;
 
-		i1905_dbg(LOG_NEIGH, "FDB[%d] : " MACFMT "  port = %hu\n", i,
-			  MAC2STR(fdbs[i].macaddr), fdbs[i].port);
+		i1905_dbg(LOG_NEIGH, "FDB[%d] : " MACFMT "  port = %hu  time-elapsed = %us\n", i,
+			  MAC2STR(fdbs[i].macaddr), fdbs[i].port, fdbs[i].ageing_timer_value / 1000);
 
 		t = neigh_lookup(&priv->neigh_q, fdbs[i].macaddr);
 		ifname = i1905_brport_to_ifname(priv, fdbs[i].port);
 		if (t) {
 			/* update br-portnum where this neigh was last seen */
 			t->brport = fdbs[i].port;
+			timersub_msecs(&now, fdbs[i].ageing_timer_value, &t->last_seen);
 
 			if (ifname) {
 				memset(t->ifname, 0, 16);
@@ -193,6 +199,7 @@ int i1905_update_neigh_brport(struct i1905_private *priv, char *brname)
 							    NEIGH_AGEOUT_DEFAULT,
 							    NULL);
 					if (new) {
+						timersub_msecs(&now, fdbs[i].ageing_timer_value, &new->last_seen);
 						i1905_send_topology_notification(priv, ifname);
 
 						i1905_extmodules_notify(priv,

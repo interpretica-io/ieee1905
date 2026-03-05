@@ -60,7 +60,7 @@ struct neigh_entry {
 	atimer_t probing_timer;
 
 	uint32_t ageing_time;    /* in msecs */
-	struct timeval ageing_tmo;
+	struct timeval last_seen, ageing_tmo;
 	int probe_cnt;
 };
 
