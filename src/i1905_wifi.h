@@ -25,6 +25,7 @@ int is_wifi_interface(const char *ifname);
 int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr, struct i1905_metric *metric);
 int platform_wifi_get_interface_metric(const char *ifname, struct i1905_metric *metric);
 int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std);
+int platform_wifi_get_supp_standard(const char *ifname, enum i1905_mediatype *std);
 int platform_wifi_get_channel(const char *ifname, uint32_t *ch, uint32_t *bw, uint32_t *cf0, uint32_t *cf1);
 int platform_wifi_get_freqband(const char *ifname, uint32_t *band);
 int platform_wifi_get_bssid(const char *ifname, uint8_t *bssid);
@@ -42,7 +43,8 @@ static inline int is_wifi_interface(const char *ifname)
 	return 0;
 }
 
-static inline int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr, struct i1905_metric *metric)
+static inline int platform_wifi_get_assoc_sta_metric(const char *ifname, uint8_t *sta_macaddr,
+						     struct i1905_metric *metric)
 {
 	return -1;
 }
@@ -57,7 +59,13 @@ static inline int platform_wifi_get_standard(const char *ifname, enum i1905_medi
 	return -1;
 }
 
-static inline int platform_wifi_get_channel(const char *ifname, uint32_t *ch, uint32_t *bw, uint32_t *cf0, uint32_t *cf1)
+static inline int platform_wifi_get_supp_standard(const char *ifname, enum i1905_mediatype *std)
+{
+	return -1;
+}
+
+static inline int platform_wifi_get_channel(const char *ifname, uint32_t *ch,
+					    uint32_t *bw, uint32_t *cf0, uint32_t *cf1)
 {
 	return -1;
 }

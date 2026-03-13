@@ -152,49 +152,59 @@ int platform_wifi_get_mediainfo(const char *ifname, enum i1905_mediatype *media,
 	if (!winfo)
 		return -1;
 
-	winfo->media = I1905_MEDIA_UNKNOWN;
+	/* get role */
+	ret = platform_wifi_get_role(ifname, &role);
+	if (!ret)
+		winfo->info.role = role;
+
+	/* get bssid */
+	ret = platform_wifi_get_bssid(ifname, winfo->info.bssid);
+	if (!ret)
+		i1905_dbg(LOG_DM, "%s: bssid = "MACFMT"\n", ifname, MAC2STR(winfo->info.bssid));
+	else
+		i1905_warn(LOG_DM, "error platform_wifi_get_bssid()\n");
 
 	/* get operating band */
 	ret = platform_wifi_get_freqband(ifname, &band);
 	if (!ret)
 		winfo->band = band;
 
-	/* get channel and bandwidth */
-	ret = platform_wifi_get_channel(ifname, &channel,
-					&bandwidth,
-					&seg0_idx,
-					&seg1_idx);
-	if (!ret) {
-		winfo->info.ap_channel_seg0_idx = seg0_idx;
-		winfo->info.ap_channel_seg1_idx = seg1_idx;
-		winfo->info.ap_bandwidth = wifi_bw_to_enum_bw(bandwidth);
+	/* get ap channel and bandwidth */
+	if (role == IEEE80211_ROLE_AP ||
+	    (role == IEEE80211_ROLE_STA && !hwaddr_is_zero(winfo->info.bssid))) {
+		ret = platform_wifi_get_channel(ifname, &channel,
+						&bandwidth,
+						&seg0_idx,
+						&seg1_idx);
+		if (!ret) {
+			winfo->info.ap_channel_seg0_idx = seg0_idx;
+			winfo->info.ap_channel_seg1_idx = seg1_idx;
+			winfo->info.ap_bandwidth = bandwidth;
 
-		if (band == 0) {
-			if (channel > 0 && channel <= 14)
-				band = 2;
-			else if (channel >= 36 && channel < 200)
-				band = 5;
+			if (band == 0) {
+				if (channel > 0 && channel <= 14)
+					band = 2;
+				else if (channel >= 36 && channel < 200)
+					band = 5;
+			}
 		}
 	}
 
 	/* get standard */
-	ret = platform_wifi_get_standard(ifname, &std);
-	if (!ret)
-		winfo->media = std;
+	if (role == IEEE80211_ROLE_AP) {
+		ret = platform_wifi_get_standard(ifname, &std);
+	} else if (role == IEEE80211_ROLE_STA) {
+		if (hwaddr_is_zero(winfo->info.bssid))
+			ret = platform_wifi_get_supp_standard(ifname, &std);
+		else
+			ret = platform_wifi_get_standard(ifname, &std);
+	}
+
+	winfo->media = std;
 
 	/* if cannot determine media, assume based on band */
 	if (winfo->media == I1905_MEDIA_UNKNOWN)
 		winfo->media = band == 2 ? I1905_802_11G_2_4_GHZ : I1905_802_11AC_5_GHZ;
-
-	/* get bssid */
-	ret = platform_wifi_get_bssid(ifname, winfo->info.bssid);
-	if (ret)
-		warn("error platform_wifi_get_bssid()\n");
-
-	/* get role */
-	ret = platform_wifi_get_role(ifname, &role);
-	if (!ret)
-		winfo->info.role = role;
 
 	*media = winfo->media;
 	*num_mediainfo = 1;
@@ -344,33 +354,84 @@ int platform_wifi_get_standard(const char *ifname, enum i1905_mediatype *std)
 		}
 	}
 
-	info("%s: Oper-Standards: 0x%02x\n", ifname, s);
+	i1905_dbg(LOG_DM, "%s: Oper-Standards: 0x%02x\n", ifname, s);
 
 #ifdef WIFI_EASYMESH
 	/* report the highest supported standard from current oper stds */
 	if (!!(s & WIFI_BE)) {
-		info("%s: 802.11be\n", ifname);
+		i1905_dbg(LOG_DM, "%s: 802.11be\n", ifname);
 		*std = I1905_802_11BE;
 	} else if (!!(s & WIFI_AX)) {
-		info("%s: 802.11ax\n", ifname);
+		i1905_dbg(LOG_DM, "%s: 802.11ax\n", ifname);
 		*std = I1905_802_11AX;
 	} else
 #endif
 	if (!!(s & WIFI_AC)) {
 		*std = I1905_802_11AC_5_GHZ;
-		info("%s: 802.11ac\n", ifname);
+		i1905_dbg(LOG_DM, "%s: 802.11ac\n", ifname);
 	} else if (!!(s & WIFI_N)) {
 		*std = b == BAND_2 ? I1905_802_11N_2_4_GHZ : I1905_802_11N_5_GHZ;
-		info("%s: 802.11n\n", ifname);
+		i1905_dbg(LOG_DM, "%s: 802.11n\n", ifname);
 	} else if (!!(s & WIFI_A)) {
 		*std = I1905_802_11A_5_GHZ;
-		info("%s: 802.11a\n", ifname);
+		i1905_dbg(LOG_DM, "%s: 802.11a\n", ifname);
 	} else if (!!(s & WIFI_G)) {
 		*std = I1905_802_11G_2_4_GHZ;
-		info("%s: 802.11g\n", ifname);
+		i1905_dbg(LOG_DM, "%s: 802.11g\n", ifname);
 	} else {
 		*std = I1905_802_11B_2_4_GHZ;
-		info("%s: 802.11b\n", ifname);
+		i1905_dbg(LOG_DM, "%s: 802.11b\n", ifname);
+	}
+
+	return 0;
+}
+
+int platform_wifi_get_supp_standard(const char *ifname, enum i1905_mediatype *std)
+{
+	struct wifi_channel ch = {0};
+	enum wifi_band b;
+	uint8_t s = 0;
+	int ret;
+
+	ret = wifi_interface_get_channel(ifname, &ch);
+	if (ret)
+		return -1;
+
+	b = wifi_freq_to_band(ch.freq);
+	if (b == BAND_UNKNOWN)
+		return -1;
+
+	ret = wifi_get_supp_stds(ifname, &s);
+	if (ret)
+		return -1;
+
+	i1905_dbg(LOG_DM, "%s: Supp-Standards: 0x%02x\n", ifname, s);
+
+#ifdef WIFI_EASYMESH
+	/* report highest supported standard */
+	if (!!(s & WIFI_BE)) {
+		i1905_dbg(LOG_DM, "%s: 802.11be\n", ifname);
+		*std = I1905_802_11BE;
+	} else if (!!(s & WIFI_AX)) {
+		i1905_dbg(LOG_DM, "%s: 802.11ax\n", ifname);
+		*std = I1905_802_11AX;
+	} else
+#endif
+	if (!!(s & WIFI_AC)) {
+		*std = I1905_802_11AC_5_GHZ;
+		i1905_dbg(LOG_DM, "%s: 802.11ac\n", ifname);
+	} else if (!!(s & WIFI_N)) {
+		*std = b == BAND_2 ? I1905_802_11N_2_4_GHZ : I1905_802_11N_5_GHZ;
+		i1905_dbg(LOG_DM, "%s: 802.11n\n", ifname);
+	} else if (!!(s & WIFI_A)) {
+		*std = I1905_802_11A_5_GHZ;
+		i1905_dbg(LOG_DM, "%s: 802.11a\n", ifname);
+	} else if (!!(s & WIFI_G)) {
+		*std = I1905_802_11G_2_4_GHZ;
+		i1905_dbg(LOG_DM, "%s: 802.11g\n", ifname);
+	} else {
+		*std = I1905_802_11B_2_4_GHZ;
+		i1905_dbg(LOG_DM, "%s: 802.11b\n", ifname);
 	}
 
 	return 0;
