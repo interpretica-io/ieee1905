@@ -404,10 +404,14 @@ int i1905_dm_update_master_interfaces(struct i1905_private *p)
 
 int i1905_dm_refresh_self(struct i1905_private *p)
 {
+	size_t lsz = 16 * p->dm.self.num_interface + p->dm.self.num_interface; /* , separated */
 	struct i1905_interface *iface = NULL, *tmp;
+	struct i1905_selfdevice_interface *ifl = NULL;
+	char local_ifnames[lsz];
 	int ret;
 
 
+	memset(local_ifnames, 0, lsz);
 	i1905_print_interfaces(p);
 	list_for_each_entry_safe(iface, tmp, &p->dm.self.iflist, list) {
 		int ifindex;
@@ -423,10 +427,42 @@ int i1905_dm_refresh_self(struct i1905_private *p)
 		}
 
 		i1905_dm_update_interface_self(p, iface);
+		snprintf(local_ifnames + strlen(local_ifnames),
+			 lsz - strlen(local_ifnames), ",%s", iface->ifname);
+	}
+
+
+	list_for_each_entry(ifl, &p->dm.self.local_iflist, list) {
+		enum if_mediatype mtype;
+
+		if (ifl->exclude || ifl->is_bridge || hwaddr_is_zero(ifl->macaddr) ||
+		    strstr_exact(local_ifnames, ifl->ifname))
+			continue;
+
+		if_getflags(ifl->ifname, &ifl->ifstatus);
+		if_getmediatype(ifl->ifname, &mtype);
+		if (mtype == IF_MEDIA_WIFI) {
+			enum i1905_mediatype mediatype = I1905_MEDIA_UNKNOWN;
+			uint8_t *mediainfo = NULL;
+			int num_mediainfo = 0;
+
+			platform_wifi_get_mediainfo(ifl->ifname,
+						    &mediatype,
+						    &num_mediainfo,
+						    (void **)&mediainfo);
+			if (num_mediainfo > 0) {
+				ifl->mediatype = mediatype;
+				memset(ifl->mediainfo, 0, sizeof(ifl->mediainfo));
+				memcpy(ifl->mediainfo, mediainfo, sizeof(struct i1905_wifi_mediainfo));
+				free(mediainfo);
+			}
+		} else {
+			iface->mediatype = eth_get_mediatype(iface->ifname);
+			memset(ifl->mediainfo, 0, sizeof(ifl->mediainfo));
+		}
 	}
 
 	i1905_dm_update_master_interfaces(p);
-
 
 	return 0;
 }

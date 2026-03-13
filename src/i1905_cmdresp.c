@@ -505,8 +505,28 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		hwaddr_ntoa(ifl->macaddr, ifmacstr);
 		blobmsg_add_string(bb, "macaddress", ifmacstr);
 		blobmsg_add_string(bb, "status", !!(ifl->ifstatus & IFF_UP) ? "up" : "down");
-		blobmsg_add_string(bb, "media", media_type2str(ifl->mediatype));
-		blobmsg_add_u32(bb, "band", 0);		//FIXME
+		if (IS_MEDIA_WIFI(ifl->mediatype)) {
+			blobmsg_add_u32(bb, "num_mediainfo", 1);
+			a = blobmsg_open_array(bb, "mediainfo");
+				struct i1905_wifi_mediainfo *w;
+				void *t;
+
+				w = (struct i1905_wifi_mediainfo *)ifl->mediainfo;
+
+				t = blobmsg_open_table(bb, "");
+				blobmsg_add_string(bb, "media", media_type2str(w->media));
+				blobmsg_add_u32(bb, "band", w->band);
+				blobmsg_add_macaddr(bb, "bssid", w->info.bssid);
+				blobmsg_add_string(bb, "role", role_type2str(w->info.role));
+				blobmsg_add_u32(bb, "bandwidth", wifi_bw_enum2MHz(w->info.ap_bandwidth));
+				blobmsg_add_u32(bb, "freq_seg0_idx", w->info.ap_channel_seg0_idx);
+				blobmsg_add_u32(bb, "freq_seg1_idx", w->info.ap_channel_seg1_idx);
+				blobmsg_close_table(bb, t);
+			blobmsg_close_array(bb, a);
+		} else {
+			blobmsg_add_string(bb, "media", media_type2str(ifl->mediatype));
+			blobmsg_add_u32(bb, "band", 0);
+		}
 
 		blobmsg_add_string(bb, "genphy_oui", "000000");
 		blobmsg_add_string(bb, "genphy_variant", "");
