@@ -343,7 +343,8 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 	list_for_each_entry(ifl, &self->local_iflist, list) {
 		struct local_interface *liface;
 
-		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge || hwaddr_is_zero(ifl->macaddr) ||
+		    strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		ptr += offset;
@@ -351,6 +352,10 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 
 		memcpy(liface->macaddr, ifl->macaddr, 6);
 		BUF_PUT_BE16(liface->mediatype, ifl->mediatype);
+
+		i1905_dbg(LOG_DM, "%s: [%s] media = 0x%04x, macaddr = " MACFMT " (also added)\n",
+			  __func__, ifl->ifname, ifl->mediatype, MAC2STR(ifl->macaddr));
+
 		if (IS_MEDIA_WIFI(ifl->mediatype)) {
 			liface->sizeof_mediainfo = sizeof(struct ieee80211_info);
 #ifdef WIFI_EASYMESH
