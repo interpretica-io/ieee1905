@@ -492,7 +492,9 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		char ifmacstr[18] = {0};
 		char parent[16] = {0};
 
-		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge ||
+		    hwaddr_is_zero(ifl->macaddr) ||
+		    strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		aaa = blobmsg_open_table(bb, "");
