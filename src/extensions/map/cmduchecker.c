@@ -355,6 +355,9 @@ bool DEFINE_FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC)(struct cmdu_buff *cmdu,
 
 		if (num_tv > 5 && tv[5][0] && tlv_validate(MAP_TLV_BACKHAUL_STA_MLD_CONFIG, tv[5][0]))
 			return false;
+
+		if (num_tv > 6 && tv[6][0] && tlv_validate(MAP_TLV_BSS_ADVANCED_CONFIG, tv[6][0]))
+			return false;
 #endif
 	}
 

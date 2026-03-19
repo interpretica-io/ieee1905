@@ -252,6 +252,7 @@
 #define MAP_TLV_AFFILIATED_AP_METRICS                  0xE5
 #define MAP_TLV_TID_TO_LINK_MAPPING_POLICY             0xE6
 #define MAP_TLV_EHT_OPERATIONS                         0xE7
+#define MAP_TLV_BSS_ADVANCED_CONFIG                    0xEC
 #endif /* >= 6 */
 
 
@@ -1784,6 +1785,22 @@ struct tlv_mld_structure {
 		uint8_t macaddr[6];
 		uint8_t rsvd2[26];
 	} __attribute__ ((packed)) affiliated[];
+} __attribute__ ((packed));
+
+/** TLV: BSS Advanced Configuration */
+struct tlv_bss_adv_config {
+	uint8_t num_radio;
+	struct bss_adv_config_radio {
+		uint8_t ruid[6];
+		uint8_t num_bss;
+		struct bss_adv_config_bss {
+			uint8_t bssid[6];
+			uint8_t bss_index;
+			uint8_t flags;
+#define BSS_ADV_CONFIG_SSID_ADVERTISEMENT	BIT(7)
+			uint8_t reserved[4];
+		} __attribute__ ((packed)) bss[];
+	} __attribute__ ((packed)) radio[];
 } __attribute__ ((packed));
 
 #endif /* >= 6 */
