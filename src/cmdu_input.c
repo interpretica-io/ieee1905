@@ -1218,6 +1218,13 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 		return -1;
 	}
 
+	if (priv->paused) {
+		i1905_dbg(LOG_RX, "%s: stack paused, dropping RX CMDU 0x%04x\n",
+			  __func__, cmdu_get_type(rxf));
+
+		return 0;
+	}
+
 	type = cmdu_get_type(rxf);
 	mid = cmdu_get_mid(rxf);
 	src = cmdu_get_origin(rxf);

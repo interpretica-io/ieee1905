@@ -198,13 +198,27 @@ int i1905_extension_stop(struct i1905_private *p, char *name)
 
 int i1905_start(struct i1905_private *p)
 {
-	dbg("%s: -TODO-\n", __func__);
+	if (!p)
+		return -1;
+
+	if (!p->paused)
+		return 0;
+
+	p->paused = false;
+	dbg("%s: 1905 Tx/Rx started\n", __func__);
 	return 0;
 }
 
 int i1905_stop(struct i1905_private *p)
 {
-	dbg("%s: -TODO-\n", __func__);
+	if (!p)
+		return -1;
+
+	if (p->paused)
+		return 0;
+
+	p->paused = true;
+	dbg("%s: 1905 Tx/Rx stopped\n", __func__);
 	return 0;
 }
 
@@ -576,6 +590,13 @@ int i1905_send_cmdu(struct i1905_interface_private *ifpriv, uint16_t vid,
 
 	if (!frm)
 		return -1;
+
+	if (ifpriv->i1905private &&
+	    ((struct i1905_private *)ifpriv->i1905private)->paused) {
+		i1905_dbg(LOG_TX, "%s: stack paused, dropping TX CMDU\n",
+			  __func__);
+		return 0;
+	}
 
 	/* override tagging if interface in exlude tagging list */
 	if (iface->no_tag)

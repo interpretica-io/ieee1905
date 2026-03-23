@@ -93,7 +93,7 @@ struct i1905_private *i1905_selfdevice_to_context(struct i1905_selfdevice *dev);
 int i1905_init(void **priv, void *user_opts);
 int i1905_exit(void *priv);
 void i1905_run(void *priv);
-int i1905_start();
+int i1905_start(struct i1905_private *p);
 int i1905_stop(struct i1905_private *p);
 
 int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u);

@@ -251,12 +251,15 @@ int i1905_ubus_status(struct ubus_context *ctx, struct ubus_object *obj,
 			struct ubus_request_data *req, const char *method,
 			struct blob_attr *msg)
 {
-	//struct i1905_private *p = container_of(obj, struct i1905_private, obj);
-	int ret = 0;
+	struct i1905_private *p = container_of(obj, struct i1905_private, obj);
+	struct blob_buf bb = {0};
 
-	//ret = i1905_get_status(p);	// TODO
+	blob_buf_init(&bb, 0);
+	blobmsg_add_string(&bb, "status", p->paused ? "stopped" : "running");
+	ubus_send_reply(ctx, req, bb.head);
+	blob_buf_free(&bb);
 
-	return ret;
+	return 0;
 }
 
 int i1905_ubus_aladdr(struct ubus_context *ctx, struct ubus_object *obj,
