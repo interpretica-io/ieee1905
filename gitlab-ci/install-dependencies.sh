@@ -22,7 +22,7 @@ exec_cmd apt install -y iproute2
 # wifimngr
 cd /opt/dev
 rm -fr wifimngr
-exec_cmd git clone -b devel https://dev.iopsys.eu/iopsys/wifimngr.git
+exec_cmd git clone -b devel https://dev.iopsys.eu/hal/wifimngr.git
 cd wifimngr
 exec_cmd ./gitlab-ci/install-dependencies.sh
 exec_cmd ./gitlab-ci/setup.sh
