@@ -404,6 +404,8 @@ int i1905_start_cmdserver(struct i1905_private *priv, struct i1905_useropts *u)
 	if (ret) {
 		close(s);
 		priv->cmdsock = -1;
+		free(priv->cmdpath);
+		priv->cmdpath = NULL;
 		i1905_warn(LOG_CMD, "%s: uloop_fd_add() %s\n", __func__, strerror(errno));
 		return -1;
 	}

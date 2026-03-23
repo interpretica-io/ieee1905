@@ -303,6 +303,8 @@ int map_publish_object(void *priv, const char *objname)
 		fprintf(stderr, "Failed to add '%s' (err = %s)\n",
 			objname, ubus_strerror(ret));
 
+		free((char *)obj->name);
+		obj->name = NULL;
 		free(obj_methods);
 		free(obj_type);
 

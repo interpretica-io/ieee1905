@@ -803,6 +803,8 @@ int i1905_publish_interface_objects(struct i1905_private *p)
 		if (ret) {
 			err("Failed to add '%s' err = %s\n", objname,
 			    ubus_strerror(ret));
+			free((char *)priv->obj.name);
+			priv->obj.name = NULL;
 			goto out_rollback;
 		}
 
@@ -1054,6 +1056,8 @@ int i1905_publish_extension_object(struct i1905_private *p, const char *objname)
 	if (ret) {
 		i1905_dbg(LOG_DM, "Failed to add '%s' err = %s\n",
 			  ubus_strerror(ret), objname);
+		free((char *)obj->name);
+		obj->name = NULL;
 		free(obj_methods);
 		free(obj_type);
 
