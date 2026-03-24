@@ -487,6 +487,12 @@ static char *get_datamodel_media_type(void *data)
 		return "IEEE 802.3u";
 	else if (!DM_LSTRCMP(media, "IEEE 802_3AB_GIGABIT_ETHERNET"))
 		return "IEEE 802.3ab";
+#ifdef ETH_MEDIA_EXTENSION
+	else if (!DM_LSTRNCMP(media, "IEEE 802_3BZ", 12))
+		return "IEEE 802.3bz";
+	else if (!DM_LSTRCMP(media, "IEEE 802_3AE_10G_ETHERNET"))
+		return "IEEE 802.3ae";
+#endif
 	else if (!DM_LSTRCMP(media, "IEEE 802_11B") || !DM_LSTRCMP(media, "IEEE 802_11B_2_4_GHZ"))
 		return "IEEE 802.11b";
 	else if (!DM_LSTRCMP(media, "IEEE 802_11G") || !DM_LSTRCMP(media, "IEEE 802_11G_2_4_GHZ"))
