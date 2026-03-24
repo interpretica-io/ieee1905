@@ -457,7 +457,7 @@ int i1905_dm_refresh_self(struct i1905_private *p)
 				free(mediainfo);
 			}
 		} else {
-			iface->mediatype = eth_get_mediatype(iface->ifname);
+			ifl->mediatype = eth_get_mediatype(ifl->ifname);
 			memset(ifl->mediainfo, 0, sizeof(ifl->mediainfo));
 		}
 	}
