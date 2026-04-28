@@ -252,7 +252,12 @@
 #define MAP_TLV_AFFILIATED_AP_METRICS                  0xE5
 #define MAP_TLV_TID_TO_LINK_MAPPING_POLICY             0xE6
 #define MAP_TLV_EHT_OPERATIONS                         0xE7
+#define MAP_TLV_AVAILABLE_SPECTRUM_INQUIRY_REQUEST     0xE8
+#define MAP_TLV_AVAILABLE_SPECTRUM_INQUIRY_RESPONSE    0xE9
+#define MAP_TLV_RSN_DIAGNOSTIC_REPORT                  0xEA
+#define MAP_TLV_RSN_PARAMETERS_CONFIG                  0xEB
 #define MAP_TLV_BSS_ADVANCED_CONFIG                    0xEC
+#define MAP_TLV_SUPPORTED_CIPHER_SUITES                0xED
 #endif /* >= 6 */
 
 
@@ -1787,6 +1792,47 @@ struct tlv_mld_structure {
 	} __attribute__ ((packed)) affiliated[];
 } __attribute__ ((packed));
 
+/** TLV: Available Spectrum Inquiry Request */
+struct tlv_available_spectrum_inquiry_request {
+	uint8_t json[0];
+} __attribute__ ((packed));
+
+/** TLV: Available Spectrum Inquiry Response */
+struct tlv_available_spectrum_inquiry_response {
+	uint8_t json[0];
+} __attribute__ ((packed));
+
+/** TLV: RSN Diagnostic Report */
+struct tlv_rsn_diagnostic_report {
+	uint8_t error;
+	uint8_t rsvd[3];
+	uint16_t framelen;
+	uint8_t frame[];
+} __attribute__ ((packed));
+
+
+struct rsn_parameters_config_bss_security {
+	uint16_t ielen;
+	uint8_t ie[];
+} __attribute__ ((packed));
+
+/** TLV: RSN Parameters Configuration */
+struct tlv_rsn_parameters_config {
+	uint8_t num_radio;
+	struct rsn_parameters_config_radio {
+		uint8_t ruid[6];
+		uint8_t num_bss;
+		struct rsn_parameters_config_bss {
+			uint8_t bssid[6];
+			uint8_t bss_index;
+			struct rsn_parameters_config_bss_security security;
+			uint8_t rsvd1[16];
+		} __attribute__ ((packed)) bss[];
+		/* uint8_t rsvd2[]; */	/* 16 octets */
+	} __attribute__ ((packed)) radio[];
+} __attribute__ ((packed));
+
+
 /** TLV: BSS Advanced Configuration */
 struct tlv_bss_adv_config {
 	uint8_t num_radio;
@@ -1801,6 +1847,15 @@ struct tlv_bss_adv_config {
 			uint8_t reserved[4];
 		} __attribute__ ((packed)) bss[];
 	} __attribute__ ((packed)) radio[];
+} __attribute__ ((packed));
+
+/** TLV: Supported Cipher Suites */
+struct tlv_supported_cipher_suites {
+	uint8_t num;
+	struct {
+		uint8_t oui[3];
+		uint8_t type;
+	} __attribute__ ((packed)) cipher[];
 } __attribute__ ((packed));
 
 #endif /* >= 6 */
