@@ -1919,6 +1919,12 @@ int FUNC(MAP_TLV_BSS_ADVANCED_CONFIG)(const uint8_t *data, size_t datalen)
 	/* TODO */
 	return 0;
 }
+
+int FUNC(MAP_TLV_RSN_PARAMETERS_CONFIG)(const uint8_t *data, size_t datalen)
+{
+	/* TODO */
+	return 0;
+}
 #endif
 
 /* List of TLV validators */
@@ -2044,5 +2050,6 @@ struct tlv_validator tlv_validators[] = {
 	DEFINE_VALIDATOR(MAP_TLV_TID_TO_LINK_MAPPING_POLICY),
 	DEFINE_VALIDATOR(MAP_TLV_EHT_OPERATIONS),
 	DEFINE_VALIDATOR(MAP_TLV_BSS_ADVANCED_CONFIG),
+	DEFINE_VALIDATOR(MAP_TLV_RSN_PARAMETERS_CONFIG),
 #endif /* >= 6 */
 };
