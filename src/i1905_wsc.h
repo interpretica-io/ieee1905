@@ -35,11 +35,10 @@
 #define WPS_AUTH_WPA2          (0x0010)
 #define WPS_AUTH_WPA2PSK       (0x0020)
 #define WPS_AUTH_SAE           (0x0040)
-#ifdef WIFI_EASYMESH
 #define WPS_AUTH_DPP           (0x0080)
 #define WPS_AUTH_AKM24         (0x0100)
 #define WPS_AUTH_0x0200        (0x0200)	/* Indicates invalid authtype in M2 */
-#endif
+#define WPS_AUTH_INVALID       (0x0200)
 #define WPS_AUTH_WPA3_T        (WPS_AUTH_WPA2PSK | WPS_AUTH_SAE)
 
 #define ATTR_ENCR_TYPE_FLAGS   (0x1010)
