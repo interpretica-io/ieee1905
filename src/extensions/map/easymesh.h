@@ -336,6 +336,7 @@ struct tlv_ap_cap {
 #define UNASSOC_STA_REPORTING_ONCHAN	0x80
 #define UNASSOC_STA_REPORTING_OFFCHAN	0x40
 #define AGENT_SUPPORTS_RCPI_STEER       0x20
+#define RSN_OVERRIDING                  0x08
 	uint8_t cap;
 } __attribute__((packed));
 
