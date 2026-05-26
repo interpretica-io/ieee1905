@@ -832,7 +832,7 @@ int i1905_dm_neighbor_update_nbrlist(struct i1905_interface *iface,
 			 * In i1905_remote_link_update(), r_macaddr may get set with
 			 * valid remote interface macaddr.
 			 */
-			list_add_tail(&nif->list, &rif->nbriflist);
+			list_add(&nif->list, &rif->nbriflist);
 			rif->num_links++;
 		}
 
@@ -1202,7 +1202,7 @@ int i1905_dm_neighbor_update_link_metric(struct i1905_device *rdev, struct tlv *
 		}
 
 		if (newlink) {
-			list_add_tail(&nif->list, &rif->nbriflist);
+			list_add(&nif->list, &rif->nbriflist);
 			rif->num_links++;
 		}
 
@@ -1523,7 +1523,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 				newlink = true;
 				//NOTE: r_macaddr = 0
 				memcpy(if_peer->aladdr, aladdr, 6);
-				list_add_tail(&if_peer->list, &iface->nbriflist);
+				list_add(&if_peer->list, &iface->nbriflist);
 				iface->num_links++;
 				prlink("Created partial link", if_peer->macaddr, iface->aladdr,
 				       if_peer->r_macaddr, if_peer->aladdr);
@@ -1542,7 +1542,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 					newlink = true;
 					memcpy(if_peer->r_macaddr, macaddr, 6);
 					memcpy(if_peer->aladdr, aladdr, 6);
-					list_add_tail(&if_peer->list, &iface->nbriflist);
+					list_add(&if_peer->list, &iface->nbriflist);
 					iface->num_links++;
 					prlink("Created link", if_peer->macaddr, iface->aladdr,
 					       if_peer->r_macaddr, if_peer->aladdr);
@@ -1573,7 +1573,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 					newlink = true;
 					memcpy(if_peer->r_macaddr, macaddr, 6);
 					memcpy(if_peer->aladdr, aladdr, 6);
-					list_add_tail(&if_peer->list, &iface->nbriflist);
+					list_add(&if_peer->list, &iface->nbriflist);
 					iface->num_links++;
 					prlink("Created link", if_peer->macaddr, iface->aladdr,
 					       if_peer->r_macaddr, if_peer->aladdr);
