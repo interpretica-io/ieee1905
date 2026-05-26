@@ -1027,7 +1027,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 		ret = i1905_cmdu_tx(ifpriv, vid, dst, src, type, &mid,
 				    data, data_len, true);
 	} else {
-		struct i1905_neighbor_interface *nif;
+		struct i1905_txpath *txp = NULL;
 		struct neigh_entry *ent = NULL;
 
 		ret = -1;
@@ -1058,18 +1058,16 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 			}
 		}
 
-		/* check available link(s) to dst */
-		list_for_each_entry(iface, &priv->dm.self.iflist, list) {
-			list_for_each_entry(nif, &iface->nbriflist, list) {
-				if (hwaddr_equal(nif->aladdr, dst)) {
-					ret = i1905_cmdu_tx(iface->priv, vid, dst,
-							    src, type, &mid,
-							    data, data_len, true);
-					if (!ret)
-						goto done;
+		/* check txpaths to dst */
+		list_for_each_entry(txp, &priv->dm.self.txpaths, list) {
+			if (hwaddr_equal(txp->aladdr, dst)) {
+				ret = i1905_cmdu_tx(txp->iface->priv, vid, dst,
+						    src, type, &mid,
+						    data, data_len, true);
+				if (!ret)
+					goto done;
 
-					i1905_warn(LOG_TX, "%s: cmdu tx failed\n", __func__);
-				}
+				i1905_warn(LOG_TX, "%s: cmdu tx failed\n", __func__);
 			}
 		}
 	}

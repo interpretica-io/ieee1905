@@ -1247,6 +1247,8 @@ int i1905_process_cmdu(struct i1905_private *priv, struct cmdu_buff *rxf)
 			link = i1905_link_lookup_partial(iface, src, src);
 			if (link && !hwaddr_is_zero(link->aladdr))
 				memcpy(rxf->aladdr, link->aladdr, 6);
+
+			i1905_update_txpath(iface, rxf->aladdr);
 		}
 	}
 

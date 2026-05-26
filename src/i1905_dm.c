@@ -178,6 +178,78 @@ struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface
 	return ifpeer;
 }
 
+static int i1905_add_txpath(struct i1905_interface *iface, uint8_t *aladdr)
+{
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_txpath *txp;
+
+	txp = calloc(1, sizeof(*txp));
+	if (!txp) {
+		err("-ENOMEM\n");
+		return -1;
+	}
+
+	memcpy(txp->aladdr, aladdr, 6);
+	txp->iface = iface;
+	list_add(&txp->list, &self->txpaths);
+	self->num_txpaths++;
+
+	return 0;
+}
+
+void i1905_free_interface_txpaths(struct i1905_interface *iface)
+{
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_txpath *txp = NULL, *tmp;
+
+	list_for_each_entry_safe(txp, tmp, &self->txpaths, list) {
+		if (txp->iface == iface) {
+			list_del(&txp->list);
+			self->num_txpaths--;
+			free(txp);
+		}
+	}
+}
+
+void i1905_free_all_txpaths(struct i1905_selfdevice *self)
+{
+	struct i1905_txpath *txp = NULL, *tmp;
+
+	list_for_each_entry_safe(txp, tmp, &self->txpaths, list) {
+		list_del(&txp->list);
+		free(txp);
+	}
+	self->num_txpaths = 0;
+}
+
+void i1905_free_txpaths_to_neighbor(struct i1905_selfdevice *self, uint8_t *aladdr)
+{
+	struct i1905_txpath *txp = NULL, *tmp;
+
+	list_for_each_entry_safe(txp, tmp, &self->txpaths, list) {
+		if (hwaddr_equal(txp->aladdr, aladdr)) {
+			list_del(&txp->list);
+			self->num_txpaths--;
+			free(txp);
+		}
+	}
+}
+
+int i1905_update_txpath(struct i1905_interface *iface, uint8_t *aladdr)
+{
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_txpath *txp = NULL, *tmp;
+
+	list_for_each_entry_safe(txp, tmp, &self->txpaths, list) {
+		if (txp->iface == iface && hwaddr_equal(txp->aladdr, aladdr)) {
+			list_move(&txp->list, &self->txpaths);
+			return 0;
+		}
+	}
+
+	return i1905_add_txpath(iface, aladdr);
+}
+
 static void i1905_remote_link_ageout_cb(atimer_t *t)
 {
 	struct i1905_neighbor_interface *rlink =
@@ -567,6 +639,8 @@ void i1905_dm_neighbor_remove(struct i1905_device *rdev)
 			memset(self->netregistrar[i], 0, 6);
 	}
 
+	i1905_free_txpaths_to_neighbor(self, rdev->aladdr);
+
 	dbg("free neighbor device " MACFMT "\n", MAC2STR(rdev->aladdr));
 	i1905_dm_neighbor_free(rdev);
 }
@@ -613,6 +687,8 @@ void i1905_free_interface_neighbors(struct i1905_interface *iface)
 						iface->ifname, 0, 1, aladdr);
 		}
 	}
+
+	i1905_free_interface_txpaths(iface);
 }
 
 static void i1905_dm_immediate_neighbor_agetimer_cb(atimer_t *t)
@@ -1693,6 +1769,9 @@ int i1905_dm_init(struct i1905_dm *dm, struct i1905_config *cfg)
 	self->num_master_interface = 0;
 	INIT_LIST_HEAD(&self->miflist);
 
+	self->num_txpaths = 0;
+	INIT_LIST_HEAD(&self->txpaths);
+
 	self->fwd.allow = true;
 	INIT_LIST_HEAD(&self->fwd.rulelist);
 
@@ -1717,12 +1796,11 @@ int i1905_dm_free(struct i1905_dm *dm)
 		self->url = NULL;
 	}
 
-	if (self->topology.num_devices == 0)
-		return 0;
-
 	list_for_each_entry_safe(rdev, tmp, &self->topology.devlist, list) {
 		i1905_dm_neighbor_remove(rdev);
 	}
+
+	i1905_free_all_txpaths(self);
 
 	return 0;
 }

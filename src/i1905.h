@@ -395,6 +395,11 @@ void i1905_free_interface_links(struct i1905_interface *iface);
 
 void i1905_free_interface_neighbors(struct i1905_interface *iface);
 
+int i1905_update_txpath(struct i1905_interface *iface, uint8_t *aladdr);
+void i1905_free_interface_txpaths(struct i1905_interface *iface);
+void i1905_free_all_txpaths(struct i1905_selfdevice *self);
+void i1905_free_txpaths_to_neighbor(struct i1905_selfdevice *self, uint8_t *aladdr);
+
 void i1905_remote_link_invalidate_all(struct i1905_interface *iface, uint8_t *aladdr);
 void i1905_remote_link_free_all_invalid(struct i1905_interface *iface, uint8_t *aladdr);
 

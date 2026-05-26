@@ -205,6 +205,15 @@ struct i1905_neighbor_interface {
 };
 
 /**
+ * @brief Defines a 1905 link between selfdevice -> neighbor device.
+ */
+struct i1905_txpath {
+	uint8_t aladdr[6];		/**< ALID of the neighbor device */
+	struct i1905_interface *iface;	/**< selfdevice interface */
+	struct list_head list;
+};
+
+/**
  * @brief Defines a non-1905 device in the network.
  *
  * The non-1905 devices are identified through any implementation specific manner,
@@ -436,6 +445,9 @@ struct i1905_selfdevice {
 
 	uint32_t num_master_interface;	/**< number of master interfaces */
 	struct list_head miflist;	/**< list of struct i1905_master_interface */
+
+	int num_txpaths;
+	struct list_head txpaths;	/* list of struct i1905_txpath */
 
 	int num_non1905_neighbor;
 
