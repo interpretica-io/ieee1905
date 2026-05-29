@@ -303,6 +303,7 @@ const char *map_tlv_type2str(uint8_t type)
 	T2STR(AFFILIATED_AP_METRICS)
 	T2STR(TID_TO_LINK_MAPPING_POLICY)
 	T2STR(EHT_OPERATIONS)
+	T2STR(SUPPORTED_CIPHER_SUITES)
 #endif /* >= 6 */
 	}
 

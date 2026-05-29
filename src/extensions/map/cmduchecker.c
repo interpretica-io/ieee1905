@@ -733,6 +733,11 @@ bool DEFINE_FUNC(CMDU_EARLY_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 			return false;
 	}
 
+	if (num_tv > 15 && tv[15][0]) {
+		if (tlv_validate(MAP_TLV_SUPPORTED_CIPHER_SUITES, tv[15][0]))
+			return false;
+	}
+
 	return true;
 }
 #endif /* EASYMESH_VERSION > 5 */

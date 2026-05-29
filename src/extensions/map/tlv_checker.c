@@ -1925,6 +1925,17 @@ int FUNC(MAP_TLV_RSN_PARAMETERS_CONFIG)(const uint8_t *data, size_t datalen)
 	/* TODO */
 	return 0;
 }
+
+int FUNC(MAP_TLV_SUPPORTED_CIPHER_SUITES)(const uint8_t *data, size_t datalen)
+{
+	uint8_t num;
+
+	if (datalen < 1)
+		return -1;
+
+	num = data[0];
+	return datalen != 1 + (size_t)num * 4 ? -1 : 0;
+}
 #endif
 
 /* List of TLV validators */
@@ -2051,5 +2062,6 @@ struct tlv_validator tlv_validators[] = {
 	DEFINE_VALIDATOR(MAP_TLV_EHT_OPERATIONS),
 	DEFINE_VALIDATOR(MAP_TLV_BSS_ADVANCED_CONFIG),
 	DEFINE_VALIDATOR(MAP_TLV_RSN_PARAMETERS_CONFIG),
+	DEFINE_VALIDATOR(MAP_TLV_SUPPORTED_CIPHER_SUITES),
 #endif /* >= 6 */
 };
