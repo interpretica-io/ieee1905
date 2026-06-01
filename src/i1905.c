@@ -1137,6 +1137,8 @@ static void i1905_free_interface_socket_1905(struct i1905_interface *iface,
 {
 	struct packet_mreq mr;
 
+	if (ifpriv->sock_1905 < 0)
+		return;
 
 	memset(&mr,0,sizeof(mr));
 	mr.mr_ifindex = iface->ifindex;
@@ -1281,6 +1283,8 @@ static void i1905_free_interface_socket_lldp(struct i1905_interface *iface,
 {
 	struct packet_mreq mr;
 
+	if (ifpriv->sock_lldp < 0)
+		return;
 
 	memset(&mr,0,sizeof(mr));
 	mr.mr_ifindex = iface->ifindex;
