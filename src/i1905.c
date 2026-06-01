@@ -1519,7 +1519,7 @@ struct i1905_interface *i1905_setup_interface(struct i1905_private *priv,
 	ret = i1905_init_interface(priv, iface, i1905_setup_interface_priv);
 	if (ret) {
 		i1905_dbg(LOG_MAIN, "%s: Error init interface %s\n", __func__, ifname);
-		//TODO: free
+		i1905_free_interface(priv, iface, i1905_free_interface_priv);
 		return NULL;
 	}
 
@@ -1729,7 +1729,12 @@ static int i1905_init_interfaces(struct i1905_private *p)
 				iface->brport = if_brportnum(ifnames[i]);
 				iface->br_ifindex = br_ifindex;
 				iface->nomaster = 0;
-				i1905_init_interface(p, iface, i1905_setup_interface_priv);
+				ret = i1905_init_interface(p, iface, i1905_setup_interface_priv);
+				if (ret) {
+					i1905_warn(LOG_MAIN, "%s: Error init interface %s\n", __func__, iface->ifname);
+					i1905_free_interface(p, iface, i1905_free_interface_priv);
+					continue;
+				}
 
 				list_add_tail(&iface->list, &p->dm.self.iflist);
 				p->dm.self.num_interface++;
@@ -1755,10 +1760,18 @@ static int i1905_init_interfaces(struct i1905_private *p)
 			iface = i1905_alloc_interface(p, f->ifname,
 						      sizeof(struct i1905_interface_private));
 			if (iface) {
+				int ret;
+
 				if (i1905_config_interface_excluded(cfg, iface->ifname))
 					iface->exclude = true;
 
-				i1905_init_interface(p, iface, i1905_setup_interface_priv);
+				ret = i1905_init_interface(p, iface, i1905_setup_interface_priv);
+				if (ret) {
+					i1905_warn(LOG_MAIN, "%s: Error init interface %s\n", __func__, iface->ifname);
+					i1905_free_interface(p, iface, i1905_free_interface_priv);
+					continue;
+				}
+
 				iface->is_brif = false;
 				iface->brport = 0xffffffff;
 				i1905_dbg(LOG_MAIN, "%s: aladdr = " MACFMT "\n",
