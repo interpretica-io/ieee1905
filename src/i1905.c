@@ -363,6 +363,7 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 
 		if (ret) {
 			err("%s: %s - error getting wifi mediainfo.\n", __func__, ifname);
+			free(n);
 			return NULL;
 		}
 
