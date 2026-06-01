@@ -239,9 +239,11 @@ int i1905_send_topology_query(struct i1905_interface *iface, uint8_t *dest)
 
 		resp_type = cmdu_expect_response(CMDU_TYPE_TOPOLOGY_QUERY);
 		if (resp_type != CMDU_TYPE_NONE) {
-			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
-					  2 * CMDU_DEFAULT_TIMEOUT, 0,
-					  strdup(iface->ifname));
+			char *cookie = strdup(iface->ifname);
+
+			if (cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
+					      2 * CMDU_DEFAULT_TIMEOUT, 0, cookie) < 0)
+				free(cookie);
 		}
 	}
 
@@ -638,9 +640,11 @@ int i1905_send_link_metric_query(struct i1905_interface *iface, uint8_t *dest)
 
 		resp_type = cmdu_expect_response(CMDU_TYPE_LINK_METRIC_QUERY);
 		if (resp_type != CMDU_TYPE_NONE) {
-			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
-					  2 * CMDU_DEFAULT_TIMEOUT, 0,
-					  strdup(iface->ifname));
+			char *cookie = strdup(iface->ifname);
+
+			if (cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
+					      2 * CMDU_DEFAULT_TIMEOUT, 0, cookie) < 0)
+				free(cookie);
 		}
 	}
 
@@ -1331,9 +1335,11 @@ int i1905_send_ap_autoconfig_wsc_m1(struct i1905_interface_private *out_pif,
 	//TODO: move following to i1905_send_cmdu()
 	resp_type = cmdu_expect_response(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC);
 	if (resp_type != CMDU_TYPE_NONE) {
-		cmdu_ackq_enqueue(&p->txack_q, resp_type, mid, dest,
-				  5 * CMDU_DEFAULT_TIMEOUT, 0,
-				  strdup(iface->ifname)); //FIXME: timeout
+		char *cookie = strdup(iface->ifname);
+
+		if (cmdu_ackq_enqueue(&p->txack_q, resp_type, mid, dest,
+				      5 * CMDU_DEFAULT_TIMEOUT, 0, cookie) < 0)
+			free(cookie);
 	}
 
 	return ret;
@@ -1431,9 +1437,11 @@ int i1905_send_higherlayer_query(struct i1905_interface *iface, uint8_t *dest)
 
 		resp_type = cmdu_expect_response(CMDU_TYPE_HIGHER_LAYER_QUERY);
 		if (resp_type != CMDU_TYPE_NONE) {
-			cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
-					  2 * CMDU_DEFAULT_TIMEOUT, 0,
-					  strdup(iface->ifname));
+			char *cookie = strdup(iface->ifname);
+
+			if (cmdu_ackq_enqueue(&priv->txack_q, resp_type, mid, dest,
+					      2 * CMDU_DEFAULT_TIMEOUT, 0, cookie) < 0)
+				free(cookie);
 		}
 	}
 
