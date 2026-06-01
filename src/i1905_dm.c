@@ -616,6 +616,11 @@ void i1905_dm_neighbor_free(struct i1905_device *rdev)
 		i1905_dm_neighbor_interface_free(iface);
 	}
 
+	if (rdev->url) {
+		free(rdev->url);
+		rdev->url = NULL;
+	}
+
 	free(rdev);
 }
 
