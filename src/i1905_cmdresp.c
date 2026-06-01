@@ -986,6 +986,8 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 		iface = i1905_ifname_to_interface(priv, outifname);
 		if (!iface || iface->exclude) {
 			i1905_dbg(LOG_TX, "%s: %s is not a 1905 interface\n", __func__, outifname);
+			if (data)
+				free(data);
 			return -EINVAL;
 		}
 	}
