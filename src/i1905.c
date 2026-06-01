@@ -1367,9 +1367,15 @@ static void i1905_free_interface_private_wsc(struct i1905_interface *iface)
 			(struct i1905_interface_private *)iface->priv;
 
 	if (ifpriv->wsc) {
-		ifpriv->wsc->last_msg = NULL;
+		if (ifpriv->wsc->last_msg) {
+			free(ifpriv->wsc->last_msg);
+			ifpriv->wsc->last_msg = NULL;
+		}
 		ifpriv->wsc->last_msglen = 0;
-		ifpriv->wsc->key = NULL;
+		if (ifpriv->wsc->key) {
+			free(ifpriv->wsc->key);
+			ifpriv->wsc->key = NULL;
+		}
 		free(ifpriv->wsc);
 	}
 }
