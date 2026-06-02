@@ -101,11 +101,16 @@
 #define CMDU_AP_MLD_CONFIG_RESPONSE                    0x8045
 #define CMDU_BSTA_MLD_CONFIG_REQUEST                   0x8046
 #define CMDU_BSTA_MLD_CONFIG_RESPONSE                  0x8047
+#define CMDU_AVAILABLE_SPECTRUM_INQUIRY                0x8049
+#define CMDU_OPER_CHANNEL_CHANGE_NOTIFICATION          0x804A
+#define CMDU_OPERATING_CHANNEL_QUERY                   0x804B
+#define CMDU_BSS_CONFIG_EXTENDED_REQUEST               0x804C
+#define CMDU_BSS_CONFIG_EXTENDED_REPORT                0x804D
 #endif /* >= R6 */
 
 
 #if (EASYMESH_VERSION >= 6)
-#define LAST_MAP_CMDU                                  CMDU_BSTA_MLD_CONFIG_RESPONSE
+#define LAST_MAP_CMDU                                  CMDU_BSS_CONFIG_EXTENDED_REPORT
 #else
 #if (EASYMESH_VERSION >= 4)
 #define LAST_MAP_CMDU                                  CMDU_QOS_MANAGEMENT_NOTIFICATION
