@@ -361,7 +361,7 @@ struct cmdu_buff *i1905_build_topology_response(struct i1905_interface *iface)
 			if (ifl->mediatype == I1905_802_11AX || ifl->mediatype == I1905_802_11BE)
 				liface->sizeof_mediainfo = 0;
 #endif
-			if (liface->sizeof_mediainfo && ifl->mediainfo) {
+			if (liface->sizeof_mediainfo) {
 				memcpy(liface->mediainfo,
 					&((struct i1905_wifi_mediainfo *)ifl->mediainfo)->info,
 					liface->sizeof_mediainfo);
