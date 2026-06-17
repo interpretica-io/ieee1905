@@ -51,6 +51,17 @@ struct getter_context {
 	void *node;
 };
 
+struct topology_metric {
+	uint32_t tx_errors;
+	uint32_t rx_errors;
+	uint32_t tx_packets;
+	uint32_t rx_packets;
+	uint32_t available;		/* link availability (%) */
+	uint32_t max_rate;		/* max throughput at MAC layer (Mbps) */
+	uint32_t max_phyrate;		/* estimated phy rate (Mbps) */
+	int8_t rssi;			/* in dBm */
+};
+
 struct neighbor {
 	time_t tsp;
 	atimer_t ageout;
@@ -59,6 +70,8 @@ struct neighbor {
 	uint8_t ifmacaddr[6];		/* neighbor's interface */
 	uint8_t local_ifmacaddr[6];	/* interface in the 'node' device */
 	bool has_bridge;
+	bool invalid;
+	struct topology_metric metric;	/* link metrics, from Link Metric Response */
 	void *node;			/* 'node' to which this is neighbor */
 };
 
@@ -197,6 +210,26 @@ static const char *role_type2str(uint8_t r)
 		return "pcp";
 
 	return "Unknown";
+}
+
+static const char *ipv4_type2str(uint8_t t)
+{
+	switch (t) {
+	case IPV4_TYPE_DHCP:   return "DHCP";
+	case IPV4_TYPE_STATIC: return "STATIC";
+	case IPV4_TYPE_AUTOIP: return "AUTOIP";
+	default:               return "Unknown";
+	}
+}
+
+static const char *ipv6_type2str(uint8_t t)
+{
+	switch (t) {
+	case IPV6_TYPE_DHCP:   return "DHCP";
+	case IPV6_TYPE_STATIC: return "STATIC";
+	case IPV6_TYPE_SLAAC:  return "SLAAC";
+	default:               return "Unknown";
+	}
 }
 
 #define print_list(l,h,type)								\
@@ -440,6 +473,34 @@ void topology_free_neighbors_of_node(struct node *n)
 	}
 
 	n->num_neighbor = 0;
+}
+
+void topology_mark_neighbors_invalid(struct node *n)
+{
+	struct neighbor *d;
+
+	if (!n)
+		return;
+
+	list_for_each_entry(d, &n->nbrlist, list)
+		d->invalid = true;
+}
+
+void topology_flush_invalid_neighbors(struct node *n)
+{
+	struct neighbor *d = NULL, *tmp;
+
+	if (!n)
+		return;
+
+	list_for_each_entry_safe(d, tmp, &n->nbrlist, list) {
+		if (!d->invalid)
+			continue;
+
+		list_del(&d->list);
+		n->num_neighbor--;
+		topology_free_neighbor(d);
+	}
 }
 
 void topology_free_non1905_neighbors_of_node(struct node *n)
@@ -838,10 +899,59 @@ int topology_hl_query_nodes(struct topology_private *priv)
 		if (n->probed)
 			continue;
 
-		if (hwaddr_is_zero(n->macaddr))
+		topology_hl_query(priv, n->macaddr);
+	}
+
+	return 0;
+}
+
+int topology_link_metric_query(struct topology_private *priv, uint8_t *dst)
+{
+	struct tlv_linkmetric_query *lq;
+	struct cmdu_buff *frm;
+	uint16_t mid = 0;
+	struct tlv *t;
+	int ret;
+
+	frm = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_QUERY, &mid);
+	if (!frm) {
+		fprintf(stderr, "%s: -ENOMEM\n", __func__);
+		return -1;
+	}
+
+	t = cmdu_reserve_tlv(frm, 256);
+	if (!t) {
+		cmdu_free(frm);
+		return -1;
+	}
+
+	t->type = TLV_TYPE_LINK_METRIC_QUERY;
+	t->len = sizeof(*lq);
+	lq = (struct tlv_linkmetric_query *)t->data;
+	lq->nbr_type = LINKMETRIC_QUERY_NEIGHBOR_ALL;
+	lq->query_type = LINKMETRIC_QUERY_TYPE_BOTH;
+
+	ret = cmdu_put_tlv(frm, t);
+	if (ret) {
+		cmdu_free(frm);
+		return -1;
+	}
+
+	cmdu_put_eom(frm);
+	ret = topology_send_cmdu(priv, frm, dst);
+	cmdu_free(frm);
+	return ret;
+}
+
+int topology_link_metric_query_nodes(struct topology_private *priv)
+{
+	struct node *n = NULL;
+
+	list_for_each_entry(n, &priv->network->probelist, list) {
+		if (n->probed)
 			continue;
 
-		topology_hl_query(priv, n->macaddr);
+		topology_link_metric_query(priv, n->macaddr);
 	}
 
 	return 0;
@@ -890,12 +1000,27 @@ int topology_add_nbrlist_for_node(struct topology_private *priv,
 	int i;
 
 	for (i = 0; i < num; i++) {
-		struct neighbor *e = topology_alloc_neighbor(&macaddrs[i*6]);
+		uint8_t *nbr_al = &macaddrs[i*6];
+		struct neighbor *e = NULL, *tmp = NULL;
 		uint8_t *r_ifmacaddr = NULL;
 
+		list_for_each_entry(tmp, &n->nbrlist, list) {
+			if (!memcmp(tmp->macaddr, nbr_al, 6) &&
+			    !memcmp(tmp->local_ifmacaddr, n_local_macaddr, 6)) {
+				e = tmp;
+				break;
+			}
+		}
+
 		if (!e) {
-			fprintf(stderr, "%s: -ENOMEM\n", __func__);
-			return -1;
+			e = topology_alloc_neighbor(nbr_al);
+			if (!e) {
+				fprintf(stderr, "%s: -ENOMEM\n", __func__);
+				return -1;
+			}
+
+			list_add_tail(&e->list, &n->nbrlist);
+			n->num_neighbor++;
 		}
 
 		memcpy(e->local_ifmacaddr, n_local_macaddr, 6);
@@ -905,9 +1030,8 @@ int topology_add_nbrlist_for_node(struct topology_private *priv,
 
 		e->has_bridge = has_br[i];
 		e->node = n;
+		e->invalid = false;
 		timer_set(&e->ageout, 62000);
-		list_add_tail(&e->list, &n->nbrlist);
-		n->num_neighbor++;
 	}
 
 	return 0;
@@ -1048,7 +1172,6 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 	e = topology_lookup_node(aladdr, &priv->network->probelist);
 	if (e) {
 		topology_free_interfaces_of_node(e);
-		topology_free_neighbors_of_node(e);
 		topology_free_non1905_neighbors_of_node(e);
 		topology_free_brtuples_of_node(e);
 	} else {
@@ -1086,6 +1209,8 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 		e->num_ifs++;
 		offset = sizeof(struct local_interface) + tif->sizeof_mediainfo;
 	}
+
+	topology_mark_neighbors_invalid(e);
 
 	/* update neighbor list */
 	if (tv[1][0]) {
@@ -1129,6 +1254,8 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 	print_list(label, &e->nbrlist, struct neighbor);
 #endif
 	}
+
+	topology_flush_invalid_neighbors(e);
 
 	/* update non-1905 neighbor list */
 	if (tv[2][0]) {
@@ -1331,6 +1458,106 @@ int topology_update_ipv6addrs_for_node(struct node *n, struct tlv *t)
 	return 0;
 }
 
+static struct neighbor *topology_lookup_neighbor_link(struct node *n,
+						      uint8_t *neighbor_aladdr,
+						      uint8_t *local_ifmacaddr)
+{
+	struct neighbor *nbr = NULL;
+
+	list_for_each_entry(nbr, &n->nbrlist, list) {
+		if (!memcmp(nbr->macaddr, neighbor_aladdr, 6) &&
+		    !memcmp(nbr->local_ifmacaddr, local_ifmacaddr, 6))
+			return nbr;
+	}
+
+	return NULL;
+}
+
+int topology_process_link_metric_response(struct topology_private *priv,
+					  struct cmdu_buff *cmdu)
+{
+	struct tlv_policy pol[] = {
+		[0] = { .type = TLV_TYPE_TRANSMITTER_LINK_METRIC, .present = TLV_PRESENT_OPTIONAL_MORE },
+		[1] = { .type = TLV_TYPE_RECEIVER_LINK_METRIC, .present = TLV_PRESENT_OPTIONAL_MORE },
+	};
+	struct tlv *tv[2][TLV_MAXNUM] = {0};
+	int num;
+	int ret;
+
+	ret = cmdu_parse_tlvs(cmdu, tv, pol, 2);
+	if (ret)
+		return -1;
+
+	/* Transmitter link metrics */
+	for (num = 0; num < TLV_MAXNUM && tv[0][num]; num++) {
+		struct tlv *t = tv[0][num];
+		struct tlv_tx_linkmetric *txl = (struct tlv_tx_linkmetric *)t->data;
+		uint16_t rlen = tlv_length(t);
+		struct node *n;
+		int j = 0;
+
+		if (rlen < 12)
+			break;
+		rlen -= 12;	/* aladdr + neighbor_aladdr */
+
+		n = topology_lookup_node(txl->aladdr, &priv->network->probelist);
+		if (!n)
+			return 0;
+
+		while (rlen >= sizeof(struct tx_link_info)) {
+			struct tx_link_info *li = &txl->link[j];
+			struct neighbor *nbr = topology_lookup_neighbor_link(n,
+							txl->neighbor_aladdr, li->local_macaddr);
+
+			if (nbr) {
+				nbr->has_bridge = !!(li->has_bridge == 0x01);
+				nbr->metric.tx_errors = buf_get_be32((uint8_t *)&li->errors);
+				nbr->metric.tx_packets = buf_get_be32((uint8_t *)&li->packets);
+				nbr->metric.max_rate = buf_get_be16((uint8_t *)&li->max_throughput);
+				nbr->metric.available = buf_get_be16((uint8_t *)&li->availability);
+				nbr->metric.max_phyrate = buf_get_be16((uint8_t *)&li->phyrate);
+			}
+
+			rlen -= sizeof(struct tx_link_info);
+			j++;
+		}
+	}
+
+	/* Receiver link metrics */
+	for (num = 0; num < TLV_MAXNUM && tv[1][num]; num++) {
+		struct tlv *t = tv[1][num];
+		struct tlv_rx_linkmetric *rxl = (struct tlv_rx_linkmetric *)t->data;
+		uint16_t rlen = tlv_length(t);
+		struct node *n;
+		int j = 0;
+
+		if (rlen < 12)
+			break;
+		rlen -= 12;
+
+		n = topology_lookup_node(rxl->aladdr, &priv->network->probelist);
+		if (!n)
+			return 0;
+
+		while (rlen >= sizeof(struct rx_link_info)) {
+			struct rx_link_info *li = &rxl->link[j];
+			struct neighbor *nbr = topology_lookup_neighbor_link(n,
+							rxl->neighbor_aladdr, li->local_macaddr);
+
+			if (nbr) {
+				nbr->metric.rx_errors = buf_get_be32((uint8_t *)&li->errors);
+				nbr->metric.rx_packets = buf_get_be32((uint8_t *)&li->packets);
+				nbr->metric.rssi = li->rssi;
+			}
+
+			rlen -= sizeof(struct rx_link_info);
+			j++;
+		}
+	}
+
+	return 0;
+}
+
 int topology_process_hl_response(struct topology_private *priv, struct cmdu_buff *cmdu)
 {
 	struct tlv_policy pol[] = {
@@ -1470,6 +1697,56 @@ int topology_process_topology_discovery(struct topology_private *priv, struct cm
 	return ret;
 }
 
+int topology_update_link_metrics_for_selfnode(struct topology_private *priv)
+{
+	struct i1905_ifneighbor *ent;
+	struct node *selfnode;
+	size_t sz = 2048;
+	uint8_t buf[sz];
+	int pos = 0;
+	int ret;
+
+	selfnode = list_first_entry(&priv->network->probelist, struct node, list);
+
+	ret = ieee1905_get_links(&priv->ieee1905, buf, &sz);
+	if (ret) {
+		if (errno == -E2BIG)
+			fprintf(stderr, "%s: required bufsize = %zu\n", __func__, sz);
+		return -1;
+	}
+
+	while (pos < sz) {
+		int i;
+
+		ent = (struct i1905_ifneighbor *)&buf[pos];
+
+		for (i = 0; i < ent->num_links; i++) {
+			struct i1905_ifneighbor_link *el = &ent->link[i];
+			struct neighbor *d;
+
+			d = topology_lookup_neighbor_link(selfnode, el->aladdr,
+							  ent->if_macaddr);
+			if (!d)
+				continue;
+
+			d->has_bridge = el->has_bridge;
+			d->metric.tx_errors = el->metric.tx_errors;
+			d->metric.rx_errors = el->metric.rx_errors;
+			d->metric.tx_packets = el->metric.tx_packets;
+			d->metric.rx_packets = el->metric.rx_packets;
+			d->metric.available = el->metric.available;
+			d->metric.max_rate = el->metric.max_rate;
+			d->metric.max_phyrate = el->metric.max_phyrate;
+			d->metric.rssi = el->metric.rssi;
+		}
+
+		pos += sizeof(struct i1905_ifneighbor) +
+		       ent->num_links * sizeof(struct i1905_ifneighbor_link);
+	}
+
+	return 0;
+}
+
 void refresh_timer_cb(atimer_t *t)
 {
 	struct topology_private *p = container_of(t, struct topology_private, t);
@@ -1479,9 +1756,11 @@ void refresh_timer_cb(atimer_t *t)
 	topology_update_non1905_nbrlist_for_selfnode(p);
 	topology_update_misc_for_selfnode(p);
 	topology_update_brtuples_for_selfnode(p);
+	topology_update_link_metrics_for_selfnode(p);
 
 	topology_probe_nodes(p);
 	topology_hl_query_nodes(p);
+	topology_link_metric_query_nodes(p);
 
 	timer_set(t, 5000);
 }
@@ -1505,6 +1784,9 @@ int topology_recv_cmdu(void *priv, struct cmdu_buff *frm)
 			break;
 		case CMDU_TYPE_HIGHER_LAYER_RESPONSE:
 			topology_process_hl_response(p, frm);
+			break;
+		case CMDU_TYPE_LINK_METRIC_RESPONSE:
+			topology_process_link_metric_response(p, frm);
 			break;
 		default:
 			break;
@@ -1538,6 +1820,7 @@ struct i1905_cmdu_extension i1905_topology_sub[] = {
 	{ .type = CMDU_TYPE_TOPOLOGY_DISCOVERY },
 	{ .type = CMDU_TYPE_TOPOLOGY_RESPONSE },
 	{ .type = CMDU_TYPE_HIGHER_LAYER_RESPONSE },
+	{ .type = CMDU_TYPE_LINK_METRIC_RESPONSE },
 };
 
 extern struct i1905_extmodule topology;
@@ -1559,7 +1842,7 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 {
 	struct topology_private *p = container_of(obj, struct topology_private, obj);
 	struct non1905_device *non = NULL;
-	void *a, *aa, *aaa, *aaaa;
+	void *a, *aa, *aaa, *aaaa, *aaaaa;
 	struct blob_buf bb = {0};
 	struct neighbor *nbr = NULL;
 	struct node *n = NULL;
@@ -1599,12 +1882,16 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 		list_for_each_entry(ipv4, &n->ipv4list, list) {
 			char ipv4_ifmacstr[18] = {0};
 			char ipbuf[256] = {0};
+			char dhcpsbuf[256] = {0};
 
 			tt = blobmsg_open_table(&bb, "");
 			hwaddr_ntoa(ipv4->macaddr, ipv4_ifmacstr);
 			inet_ntop(AF_INET, &ipv4->addr, ipbuf, sizeof(ipbuf));
+			inet_ntop(AF_INET, &ipv4->dhcpserver, dhcpsbuf, sizeof(dhcpsbuf));
 			blobmsg_add_string(&bb, "macaddress", ipv4_ifmacstr);
 			blobmsg_add_string(&bb, "ip", ipbuf);
+			blobmsg_add_string(&bb, "type", ipv4_type2str(ipv4->type));
+			blobmsg_add_string(&bb, "dhcpserver", dhcpsbuf);
 			blobmsg_close_table(&bb, tt);
 		}
 		blobmsg_close_array(&bb, aaa);
@@ -1613,12 +1900,16 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 		list_for_each_entry(ipv6, &n->ipv6list, list) {
 			char ipv6_ifmacstr[18] = {0};
 			char ipbuf[256] = {0};
+			char dhcpsbuf[256] = {0};
 
 			tt = blobmsg_open_table(&bb, "");
 			hwaddr_ntoa(ipv6->macaddr, ipv6_ifmacstr);
 			inet_ntop(AF_INET6, &ipv6->addr, ipbuf, sizeof(ipbuf));
+			inet_ntop(AF_INET6, &ipv6->origin, dhcpsbuf, sizeof(dhcpsbuf));
 			blobmsg_add_string(&bb, "macaddress", ipv6_ifmacstr);
 			blobmsg_add_string(&bb, "ip", ipbuf);
+			blobmsg_add_string(&bb, "type", ipv6_type2str(ipv6->type));
+			blobmsg_add_string(&bb, "dhcpserver", dhcpsbuf);
 			blobmsg_close_table(&bb, tt);
 		}
 		blobmsg_close_array(&bb, aaa);
@@ -1679,6 +1970,18 @@ int topology_dump(struct ubus_context *ctx, struct ubus_object *obj,
 			blobmsg_add_string(&bb, "via", n_ifmacstr);
 			blobmsg_add_string(&bb, "remote_via", r_ifmacstr);
 			blobmsg_add_u8(&bb, "has_bridge", nbr->has_bridge ? true : false);
+
+			aaaaa = blobmsg_open_table(&bb, "metric");
+			blobmsg_add_u32(&bb, "tx_errors", nbr->metric.tx_errors);
+			blobmsg_add_u32(&bb, "rx_errors", nbr->metric.rx_errors);
+			blobmsg_add_u32(&bb, "tx_packets", nbr->metric.tx_packets);
+			blobmsg_add_u32(&bb, "rx_packets", nbr->metric.rx_packets);
+			blobmsg_add_u32(&bb, "max_macrate", nbr->metric.max_rate);
+			blobmsg_add_u32(&bb, "max_phyrate", nbr->metric.max_phyrate);
+			blobmsg_add_u32(&bb, "link_available", nbr->metric.available);
+			blobmsg_add_u32(&bb, "rssi", (int)nbr->metric.rssi);
+			blobmsg_close_table(&bb, aaaaa);
+
 			blobmsg_close_table(&bb, aaaa);
 		}
 		blobmsg_close_array(&bb, aaa);

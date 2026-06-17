@@ -485,6 +485,15 @@ int ieee1905_get_links(void *ieee1905, void *buf, size_t *sz)
 			memcpy(el->aladdr, link->aladdr, 6);
 			el->direct = link->direct;
 			el->media = link->media;
+			el->has_bridge = link->has_bridge;
+			el->metric.tx_errors = link->metric.tx_errors;
+			el->metric.rx_errors = link->metric.rx_errors;
+			el->metric.tx_packets = link->metric.tx_packets;
+			el->metric.rx_packets = link->metric.rx_packets;
+			el->metric.available = link->metric.available;
+			el->metric.max_rate = link->metric.max_rate;
+			el->metric.max_phyrate = link->metric.max_phyrate;
+			el->metric.rssi = link->metric.rssi;
 			pos += sizeof(*el);
 			i++;
 		}

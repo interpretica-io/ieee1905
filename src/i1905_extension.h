@@ -95,6 +95,17 @@ struct i1905_ifneighbor {
 		uint8_t aladdr[6];	/* AL-address of remote 1905 device */
 		bool direct;		/* true when remote 1905 device is one hop away */
 		uint32_t media;		/* one of 'enum i1905_mediatype' */
+		bool has_bridge;	/* at least one L2 bridge in the link path */
+		struct {		/* link metrics, locally measured for own links */
+			uint32_t tx_errors;
+			uint32_t rx_errors;
+			uint32_t tx_packets;
+			uint32_t rx_packets;
+			uint32_t available;	/* link availability (%) */
+			uint32_t max_rate;	/* max throughput at MAC layer (Mbps) */
+			uint32_t max_phyrate;	/* estimated phy rate (Mbps) */
+			int8_t rssi;		/* in dBm */
+		} metric;
 	} __attribute__ ((packed)) link[];
 } __attribute__ ((packed));
 
