@@ -436,15 +436,15 @@ bool DEFINE_FUNC(CMDU_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 			return false;
 #endif
 
+#if (EASYMESH_VERSION >= 4)
 		if (num_tv > 12 && tlv_validate_multi(idx, MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[12][idx]))
-			return false;
-
-#if (EASYMESH_VERSION >= 3)
-		if (num_tv > 13 && tv[13][0] && tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[13][0]))
 			return false;
 #endif
 
 #if (EASYMESH_VERSION >= 6)
+		if (num_tv > 13 && tv[13][0] && tlv_validate(MAP_TLV_AKM_SUITE_CAPS, tv[13][0]))
+			return false;
+
 		if (num_tv > 14 && tlv_validate_multi(idx, MAP_TLV_WIFI7_AGENT_CAPABILITIES, tv[14][idx]))
 			return false;
 
