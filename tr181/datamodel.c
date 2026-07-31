@@ -390,8 +390,30 @@ static int browseIEEE1905NetworkALBridgingTupleInst(struct dmctx *dmctx, DMNODE 
 	return 0;
 }
 
+/* With bridged (duplicate-MAC) interfaces the same neighbor 'via' MAC matches
+ * every interface that shares that MAC, so a link/neighbor would otherwise be
+ * listed on each of them. Report it only on the first interface (in array order)
+ * that carries the MAC and suppress it on the rest.
+ */
+static bool is_primary_iface_for_mac(json_object *node, json_object *interface, const char *ifmac)
+{
+	json_object *arrobj = NULL, *iface = NULL;
+	int i = 0;
+
+	if (!node || !interface || !ifmac || !*ifmac)
+		return true;
+
+	dmjson_foreach_obj_in_array(node, arrobj, iface, i, 1, "interface") {
+		if (DM_STRCMP(dmjson_get_value(iface, 1, "macaddress"), ifmac) == 0)
+			return (iface == interface);
+	}
+
+	return true;
+}
+
 static int browseIEEE1905NetworkALInterfaceLinkInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
+	json_object *node = (json_object *)((struct dm_data *)prev_data)->additional_data;
 	json_object *interface = ((struct dm_data *)prev_data)->json_object;
 	char *ifmac = dmjson_get_value(interface, 1, "macaddress");
 	json_object *arrobj = NULL, *nbr = NULL;
@@ -399,7 +421,10 @@ static int browseIEEE1905NetworkALInterfaceLinkInst(struct dmctx *dmctx, DMNODE 
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	dmjson_foreach_obj_in_array((json_object *)((struct dm_data *)prev_data)->additional_data, arrobj, nbr, i, 1, "ieee1905_neighbors") {
+	if (!is_primary_iface_for_mac(node, interface, ifmac))
+		return 0;
+
+	dmjson_foreach_obj_in_array(node, arrobj, nbr, i, 1, "ieee1905_neighbors") {
 		char *via = dmjson_get_value(nbr, 1, "via");
 
 		if (DM_STRCMP(via, ifmac) != 0)
@@ -416,6 +441,7 @@ static int browseIEEE1905NetworkALInterfaceLinkInst(struct dmctx *dmctx, DMNODE 
 
 static int browseIEEE1905NetworkALInterfaceNonIEEE1905NeighborInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
+	json_object *node = (json_object *)((struct dm_data *)prev_data)->additional_data;
 	json_object *interface = ((struct dm_data *)prev_data)->json_object;
 	char *ifmac = dmjson_get_value(interface, 1, "macaddress");
 	json_object *arrobj = NULL, *nbr = NULL;
@@ -423,7 +449,10 @@ static int browseIEEE1905NetworkALInterfaceNonIEEE1905NeighborInst(struct dmctx 
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	dmjson_foreach_obj_in_array((json_object *)((struct dm_data *)prev_data)->additional_data, arrobj, nbr, i, 1, "non1905_neighbors") {
+	if (!is_primary_iface_for_mac(node, interface, ifmac))
+		return 0;
+
+	dmjson_foreach_obj_in_array(node, arrobj, nbr, i, 1, "non1905_neighbors") {
 		char *via = dmjson_get_value(nbr, 1, "via");
 
 		if (DM_STRCMP(via, ifmac) != 0)
@@ -439,6 +468,7 @@ static int browseIEEE1905NetworkALInterfaceNonIEEE1905NeighborInst(struct dmctx 
 
 static int browseIEEE1905NetworkALInterfaceIEEE1905NeighborInst(struct dmctx *dmctx, DMNODE *parent_node, void *prev_data, char *prev_instance)
 {
+	json_object *node = (json_object *)((struct dm_data *)prev_data)->additional_data;
 	json_object *interface = ((struct dm_data *)prev_data)->json_object;
 	char *ifmac = dmjson_get_value(interface, 1, "macaddress");
 	json_object *arrobj = NULL, *nbr = NULL;
@@ -446,7 +476,10 @@ static int browseIEEE1905NetworkALInterfaceIEEE1905NeighborInst(struct dmctx *dm
 	char *inst = NULL;
 	int id = 0, i = 0;
 
-	dmjson_foreach_obj_in_array((json_object *)((struct dm_data *)prev_data)->additional_data, arrobj, nbr, i, 1, "ieee1905_neighbors") {
+	if (!is_primary_iface_for_mac(node, interface, ifmac))
+		return 0;
+
+	dmjson_foreach_obj_in_array(node, arrobj, nbr, i, 1, "ieee1905_neighbors") {
 		char *via = dmjson_get_value(nbr, 1, "via");
 
 		if (DM_STRCMP(via, ifmac) != 0)
