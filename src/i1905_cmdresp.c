@@ -292,7 +292,9 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 	}
 
 	list_for_each_entry(ifl, &self->local_iflist, list) {
-		if (ifl->exclude || ifl->is_bridge || strstr_exact(local_ifnames, ifl->ifname))
+		if (ifl->exclude || ifl->is_bridge ||
+		    hwaddr_is_zero(ifl->macaddr) ||
+		    strstr_exact(local_ifnames, ifl->ifname))
 			continue;
 
 		num_local_interface++;
