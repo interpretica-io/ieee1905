@@ -561,7 +561,7 @@ void i1905_remote_link_update(struct i1905_topology *topo, struct i1905_neighbor
 	list_for_each_entry(dev, &topo->devlist, list) {
 		struct i1905_neighbor_interface *rlink;
 
-		if (hwaddr_equal(dev->aladdr, link->iface->aladdr))
+		if (!hwaddr_equal(dev->aladdr, link->aladdr))
 			continue;
 
 		list_for_each_entry(rif, &dev->iflist, list) {
