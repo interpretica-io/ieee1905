@@ -760,28 +760,52 @@ int i1905_dump_info(struct i1905_private *priv, void *out)
 		list_for_each_entry(rif, &nbr->iflist, list) {
 			struct i1905_neighbor_interface *nnlink = NULL;
 
+			/* one entry per neighbor device on this interface, listing
+			 * all links to it under 'metric' (num_metrics = link count)
+			 */
 			list_for_each_entry(nnlink, &rif->nbriflist, list) {
-				void *ttt;
+				struct i1905_neighbor_interface *glink = NULL;
+				uint32_t num_metrics = 0;
+				bool seen_before = false;
 
+				/* count this neighbor's links; skip if an earlier
+				 * link already emitted it
+				 */
+				list_for_each_entry(glink, &rif->nbriflist, list) {
+					if (!hwaddr_equal(glink->aladdr, nnlink->aladdr))
+						continue;
+					if (glink == nnlink)
+						seen_before = (num_metrics > 0);
+					num_metrics++;
+				}
+				if (seen_before)
+					continue;
 
 				tt = blobmsg_open_table(bb, "");
 				blobmsg_add_macaddr(bb, "macaddress", rif->macaddr);
 				blobmsg_add_macaddr(bb, "neighbor_device_id", nnlink->aladdr);
-				blobmsg_add_u32(bb, "num_metrics", rif->num_links);
+				blobmsg_add_u32(bb, "num_metrics", num_metrics);
 
 				aaaa = blobmsg_open_array(bb, "metric");
-				ttt = blobmsg_open_table(bb, "");
-				blobmsg_add_macaddr(bb, "neighbor_macaddress", nnlink->r_macaddr);
-				blobmsg_add_u8(bb, "has_bridge", nnlink->metric.br_present ? true : false);
-				blobmsg_add_u32(bb, "tx_errors", nnlink->metric.tx_errors);
-				blobmsg_add_u32(bb, "rx_errors", nnlink->metric.rx_errors);
-				blobmsg_add_u32(bb, "tx_packets", nnlink->metric.tx_packets);
-				blobmsg_add_u32(bb, "rx_packets", nnlink->metric.rx_packets);
-				blobmsg_add_u32(bb, "max_macrate", nnlink->metric.max_rate);
-				blobmsg_add_u32(bb, "max_phyrate", nnlink->metric.max_phyrate);
-				blobmsg_add_u32(bb, "link_available", nnlink->metric.available);
-				blobmsg_add_u32(bb, "rssi", (int)nnlink->metric.rssi);
-				blobmsg_close_table(bb, ttt);
+				list_for_each_entry(glink, &rif->nbriflist, list) {
+					void *ttt;
+
+					if (!hwaddr_equal(glink->aladdr, nnlink->aladdr))
+						continue;
+
+					ttt = blobmsg_open_table(bb, "");
+					blobmsg_add_macaddr(bb, "neighbor_macaddress", glink->r_macaddr);
+					blobmsg_add_u8(bb, "has_bridge", glink->metric.br_present ? true : false);
+					blobmsg_add_u32(bb, "tx_errors", glink->metric.tx_errors);
+					blobmsg_add_u32(bb, "rx_errors", glink->metric.rx_errors);
+					blobmsg_add_u32(bb, "tx_packets", glink->metric.tx_packets);
+					blobmsg_add_u32(bb, "rx_packets", glink->metric.rx_packets);
+					blobmsg_add_u32(bb, "max_macrate", glink->metric.max_rate);
+					blobmsg_add_u32(bb, "max_phyrate", glink->metric.max_phyrate);
+					blobmsg_add_u32(bb, "link_available", glink->metric.available);
+					blobmsg_add_u32(bb, "rssi", (int)glink->metric.rssi);
+					blobmsg_close_table(bb, ttt);
+				}
 				blobmsg_close_array(bb, aaaa);
 				blobmsg_close_table(bb, tt);
 			}
