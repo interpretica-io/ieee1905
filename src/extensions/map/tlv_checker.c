@@ -1420,7 +1420,7 @@ int FUNC(MAP_TLV_CAC_STATUS_REPORT)(const uint8_t *data, size_t datalen)
 	/* Validate the available block */
 	num_channel = data[offset];
 	expected_length = 1 + num_channel * (1 + 1 + 2);
-	if (offset + expected_length > datalen)
+	if (offset + expected_length >= datalen)
 		return -1;
 
 	offset += expected_length;
@@ -1428,14 +1428,14 @@ int FUNC(MAP_TLV_CAC_STATUS_REPORT)(const uint8_t *data, size_t datalen)
 	/* Validate the noop block */
 	num_channel = data[offset];
 	expected_length = 1 + num_channel * (1 + 1 + 2);
-	if (offset + expected_length > datalen)
+	if (offset + expected_length >= datalen)
 		return -1;
 
 	offset += expected_length;
 
 	/* Validate the cac block */
 	num_channel = data[offset];
-	expected_length = 1 + num_channel * (1 + 1 + 2);
+	expected_length = 1 + num_channel * (1 + 1 + 3);
 	if (offset + expected_length > datalen)
 		return -1;
 

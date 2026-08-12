@@ -954,7 +954,7 @@ struct cac_status_cac {
 	struct {
 		uint8_t opclass;
 		uint8_t channel;
-		uint16_t remain;	/* in seconds */
+		uint8_t remain[3];	/* in seconds */
 	} __attribute__((packed)) ch[];
 } __attribute__((packed));
 
