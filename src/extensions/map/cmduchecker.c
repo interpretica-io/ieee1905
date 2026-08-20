@@ -744,6 +744,75 @@ bool DEFINE_FUNC(CMDU_EARLY_AP_CAPABILITY_REPORT)(struct cmdu_buff *cmdu,
 
 
 
+bool DEFINE_FUNC(CMDU_POLICY_CONFIG_REQ)(struct cmdu_buff *cmdu,
+					 struct tlv *tv[][TLV_MAXNUM],
+					 size_t num_tv,
+					 uint8_t profile)
+{
+	int i;
+
+	if (num_tv > 0 && tv[0][0] && tlv_validate(MAP_TLV_STEERING_POLICY, tv[0][0]))
+		return false;
+
+	if (num_tv > 1 && tv[1][0] && tlv_validate(MAP_TLV_METRIC_REPORTING_POLICY, tv[1][0]))
+		return false;
+
+	if (num_tv > 2 && tv[2][0] && tlv_validate(MAP_TLV_DEFAULT_8021Q_SETTINGS, tv[2][0]))
+		return false;
+
+	if (num_tv > 3 && tv[3][0] && tlv_validate(MAP_TLV_TRAFFIC_SEPARATION_POLICY, tv[3][0]))
+		return false;
+
+	if (num_tv > 4 && tv[4][0] && tlv_validate(MAP_TLV_CHANNEL_SCAN_REPORTING_POLICY, tv[4][0]))
+		return false;
+
+	if (num_tv > 5 && tv[5][0] && tlv_validate(MAP_TLV_UNSUCCESS_ASSOCIATION_POLICY, tv[5][0]))
+		return false;
+
+	if (num_tv > 6 && tv[6][0] && tlv_validate_multi(i, MAP_TLV_BACKHAUL_BSS_CONFIG, tv[6][i]))
+		return false;
+
+#if (EASYMESH_VERSION >= 4)
+	if (num_tv > 7 && tv[7][0] && tlv_validate_multi(i, MAP_TLV_QOS_MANAGEMENT_POLICY, tv[7][i]))
+		return false;
+#endif
+
+	return true;
+}
+
+#if (EASYMESH_VERSION > 2)
+bool DEFINE_FUNC(CMDU_BSS_CONFIG_RESPONSE)(struct cmdu_buff *cmdu,
+					   struct tlv *tv[][TLV_MAXNUM],
+					   size_t num_tv,
+					   uint8_t profile)
+{
+	int i;
+
+	/* One or more BSS Configuration Response TLV */
+	if (num_tv > 0 && tlv_validate_multi(i, MAP_TLV_BSS_CONFIGURATION_RESPONSE, tv[0][i]))
+		return false;
+
+	if (num_tv > 1 && tv[1][0] && tlv_validate(MAP_TLV_DEFAULT_8021Q_SETTINGS, tv[1][0]))
+		return false;
+
+	if (num_tv > 2 && tv[2][0] && tlv_validate(MAP_TLV_TRAFFIC_SEPARATION_POLICY, tv[2][0]))
+		return false;
+
+#if (EASYMESH_VERSION >= 6)
+	if (num_tv > 3 && tv[3][0] && tlv_validate(MAP_TLV_AP_MLD_CONFIG, tv[3][0]))
+		return false;
+
+	if (num_tv > 4 && tv[4][0] && tlv_validate(MAP_TLV_BACKHAUL_STA_MLD_CONFIG, tv[4][0]))
+		return false;
+
+	if (num_tv > 5 && tv[5][0] && tlv_validate(MAP_TLV_EHT_OPERATIONS, tv[5][0]))
+		return false;
+#endif
+
+	return true;
+}
+#endif /* > 2 */
+
 struct map_cmdu_validator map_cmdu_validate[] = {
 	FUNC(CMDU_TYPE_TOPOLOGY_NOTIFICATION),
 	FUNC(CMDU_TYPE_TOPOLOGY_RESPONSE),
@@ -751,6 +820,7 @@ struct map_cmdu_validator map_cmdu_validate[] = {
 	FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_SEARCH),
 	FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_RESPONSE),
 	FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC),
+	FUNC(CMDU_POLICY_CONFIG_REQ),
 	FUNC(CMDU_1905_ACK),
 	FUNC(CMDU_AP_CAPABILITY_REPORT),
 	FUNC(CMDU_AP_METRICS_RESPONSE),
@@ -762,6 +832,7 @@ struct map_cmdu_validator map_cmdu_validate[] = {
 	FUNC(CMDU_PROXIED_ENCAP_DPP),
 	FUNC(CMDU_DIRECT_ENCAP_DPP),
 	FUNC(CMDU_BSS_CONFIG_REQUEST),
+	FUNC(CMDU_BSS_CONFIG_RESPONSE),
 	FUNC(CMDU_BSS_CONFIG_RESULT),
 	FUNC(CMDU_DPP_BOOTSTRAPING_URI),
 #endif
