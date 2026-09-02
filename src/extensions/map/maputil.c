@@ -448,6 +448,8 @@ int map_subscribe(void *bus, void *publisher, /* struct mapmodule_context *mod, 
 	if (ret) {
 		fprintf(stderr, "Error map_subscribe(): err = %s\n",
 			ubus_strerror(ret));
+		blob_buf_free(&bb);
+		return ret;
 	}
 
 	blob_buf_free(&bb);

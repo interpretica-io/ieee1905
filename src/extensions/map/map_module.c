@@ -71,6 +71,7 @@ static int map_create_client_notify_object(struct map_private *p, void *notify)
 	if (ret) {
 		fprintf(stderr, "Failed to add 'notify' object (err = %s)\n",
 			ubus_strerror(ret));
+		//TODO: is ret useful?
 		return ret;
 	}
 
@@ -79,8 +80,29 @@ static int map_create_client_notify_object(struct map_private *p, void *notify)
 	return 0;
 }
 
-static uint32_t map_register_multiap_module(struct map_private *p, char *name,
-					 struct map_module *m)
+static void map_purge_unsubscribed_module(struct map_private *p, const char *name)
+{
+	struct registered_map_module *rmod, *tmp;
+
+	list_for_each_entry_safe(rmod, tmp, &p->rmodlist, list) {
+		if (strcmp(rmod->name, name) || rmod->notify.has_subscribers)
+			continue;
+
+		fprintf(stderr, "map: %s has no subscriber, dropping old entry"
+			" (id %x, notify 0x%x)\n",
+			name, rmod->module.id, rmod->notify.id);
+
+		list_del(&rmod->list);
+		if (rmod->notify.id != -1)
+			ubus_remove_object(p->ctx, &rmod->notify);
+
+		free(rmod);
+	}
+}
+
+static int map_register_multiap_module(struct map_private *p, char *name,
+				       struct map_module *m,
+				       uint32_t *notify)
 {
 	struct registered_map_module *rmod;
 	int ret;
@@ -92,7 +114,7 @@ static uint32_t map_register_multiap_module(struct map_private *p, char *name,
 	list_for_each_entry(rmod, &p->rmodlist, list) {
 		if (!strncmp(rmod->name, name, strlen(rmod->name))) {
 			fprintf(stderr, "map: %s is already registered\n", name);
-			return -1;
+			return -EEXIST;
 		}
 	}
 
@@ -111,8 +133,9 @@ static uint32_t map_register_multiap_module(struct map_private *p, char *name,
 	}
 
 	list_add_tail(&rmod->list, &p->rmodlist);
+	*notify = rmod->notify.id;
 
-	return rmod->notify.id;
+	return 0;
 }
 
 enum {
@@ -140,9 +163,9 @@ static int map_register_module(struct ubus_context *ctx,
 	char modname[64] = {0};
 	struct map_module m;
 	struct blob_buf bb;
-	uint32_t oid;
+	uint32_t oid = 0;
 	int datalen;
-
+	int ret;
 
 
 	p = container_of(obj, struct map_private, obj);
@@ -171,9 +194,14 @@ static int map_register_module(struct ubus_context *ctx,
 	fprintf(stderr, "map: registering module %s with id %x ...\n",
 		modname, m.id);
 
-	oid = map_register_multiap_module(p, modname, &m);
-	if (oid == -1)
-		return UBUS_STATUS_UNKNOWN_ERROR;
+	map_purge_unsubscribed_module(p, modname);
+
+	ret = map_register_multiap_module(p, modname, &m, &oid);
+	if (ret) {
+		return ret == -EEXIST ?
+			UBUS_STATUS_INVALID_ARGUMENT :
+			UBUS_STATUS_UNKNOWN_ERROR;
+	}
 
 	memset(&bb, 0, sizeof(bb));
 	blob_buf_init(&bb, 0);
