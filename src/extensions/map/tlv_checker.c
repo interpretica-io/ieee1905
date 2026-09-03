@@ -1751,6 +1751,7 @@ int FUNC(MAP_TLV_BSS_CONFIGURATION_REQUEST)(const uint8_t *data, size_t datalen)
 	if (!jsobj || !json_object_is_type(jsobj, json_type_object))
 		res = -1;
 
+	json_object_put(jsobj);
 	json_tokener_free(tok);
 	return res;
 }
@@ -1774,6 +1775,7 @@ int FUNC(MAP_TLV_BSS_CONFIGURATION_RESPONSE)(const uint8_t *data,
 	if (!jsobj || !json_object_is_type(jsobj, json_type_object))
 		res = -1;
 
+	json_object_put(jsobj);
 	json_tokener_free(tok);
 	return res;
 }
