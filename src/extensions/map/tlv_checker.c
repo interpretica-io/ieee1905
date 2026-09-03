@@ -1355,7 +1355,7 @@ int FUNC(MAP_TLV_1905_ENCAP_EAPOL)(const uint8_t *data, size_t datalen)
 
 int FUNC(MAP_TLV_BACKHAUL_BSS_CONFIG)(const uint8_t *data, size_t datalen)
 {
-	return datalen == sizeof(struct tlv_bbss_config) ? -1 : 0;
+	return datalen != sizeof(struct tlv_bbss_config) ? -1 : 0;
 }
 
 #if (EASYMESH_VERSION >= 3)
