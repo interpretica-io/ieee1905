@@ -470,11 +470,11 @@ int FUNC(MAP_TLV_STEERING_POLICY)(const uint8_t *data, size_t datalen)
 	remaining_len -= 1;
 
 	/* Validate each policy -
-	 * Each policy is 6 bytes for radio +
-	 * 1 byte for steer_policy +
-	 * 1 byte for thresholds.
+	 * Each policy is 6 bytes for radio,
+	 * 1 byte for steer_policy, 1 byte for the utilization
+	 * threshold and 1 byte for the RCPI threshold.
 	 */
-	expected_len = 8;
+	expected_len = 9;
 	for (i = 0; i < num_radio; i++) {
 		if (remaining_len < expected_len)
 			return -1;
