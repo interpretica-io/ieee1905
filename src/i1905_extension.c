@@ -550,7 +550,8 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 		list_for_each_entry(iface, &p->dm.self.iflist, list) {
 			ifpriv = iface->priv;
 			ret &= i1905_cmdu_tx(ifpriv, iface->vid, dstmac, srcmac,
-					     type, &msgid, data, len, lo);
+					     type, &msgid, data, len, lo,
+					     cmdu_should_relay(type));
 			lo = false;
 		}
 	} else if (hwaddr_equal(dstmac, p->dm.self.aladdr)) {
@@ -563,7 +564,7 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 
 		ifpriv = iface->priv;
 		ret = i1905_cmdu_tx(ifpriv, iface->vid, dstmac, srcmac, type, &msgid,
-				    data, len, true);
+				    data, len, true, false);
 	} else {
 		struct i1905_neighbor_interface *nif = NULL;
 		bool sent = false;
@@ -578,7 +579,7 @@ int ieee1905_send_cmdu(void *ieee1905, uint8_t *dst, uint8_t *src,
 				if (hwaddr_equal(nif->aladdr, dstmac)) {
 					ret = i1905_cmdu_tx(iface->priv, iface->vid,
 							    dstmac, srcmac, type,
-							    &msgid, data, len, true);
+							    &msgid, data, len, true, false);
 					sent = true;
 					break;
 				}

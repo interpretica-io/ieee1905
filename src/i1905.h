@@ -149,7 +149,7 @@ int i1905_set_fragment_scheme(struct i1905_private *priv, uint8_t *dst,
 int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 		  uint8_t *dst, uint8_t *src, uint16_t type,
 		  uint16_t *mid, uint8_t *data, int datalen,
-		  bool loopback);
+		  bool loopback, bool relay);
 
 int i1905_send_cmdu(struct i1905_interface_private *ifpriv, uint16_t vid,
 		    uint8_t *dst, uint8_t *src, uint16_t ethtype,

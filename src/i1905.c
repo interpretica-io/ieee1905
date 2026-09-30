@@ -697,7 +697,7 @@ int i1905_send_cmdu_relay_mcast(struct i1905_private *priv, const char *ifname,
 			continue;
 
 		ret = i1905_cmdu_tx(ifpriv, ifs->vid, dst, src, type, &mid,
-				     frm->data, frm->datalen, lo);
+				     frm->data, frm->datalen, lo, true);
 		lo = false;
 		if (ret < 0) {
 			i1905_dbg(LOG_TX,
@@ -763,7 +763,7 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 		ifpriv->lastmid_idx = (ifpriv->lastmid_idx + 1) % 4;
 #endif
 		ret = i1905_cmdu_tx(ifpriv, ifs->vid, dst, src, type, &mid,
-				     frm->data, frm->datalen, false);
+				     frm->data, frm->datalen, false, true);
 		if (ret < 0) {
 			i1905_dbg(LOG_TX,
 				  "Error relay mcast CMDU 0x%04X through '%s' (err = %d, %s)\n",
@@ -777,7 +777,7 @@ int i1905_relay_cmdu(struct i1905_private *priv, const char *ifname,
 int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 			       uint8_t *dst, uint8_t *src, uint16_t type,
 			       uint16_t *mid, uint8_t *data, int datalen,
-			       bool loopback)
+			       bool loopback, bool relay)
 {
 	struct i1905_interface *iface;
 	struct cmdu_buff *frm = NULL;
@@ -830,6 +830,8 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t 
 
 	cmdu_set_mid(frm, *mid);
 	cmdu_set_type(frm, type);
+	if (relay)
+		CMDU_SET_RELAY_MCAST(frm->cdata);
 
 	/* when dst = selfdevice, i.e. cmdu is loopedback */
 	if (hwaddr_equal(dst, iface->aladdr))
@@ -860,6 +862,8 @@ int i1905_cmdu_fragment_and_tx(struct i1905_interface_private *ifpriv, uint16_t 
 			cmdu_set_mid(ffrm, *mid);
 			cmdu_set_type(ffrm, type);
 			cmdu_set_fid(ffrm, ++i);
+			if (relay)
+				CMDU_SET_RELAY_MCAST(ffrm->cdata);
 			if (i == frm->num_frags) {
 				CMDU_SET_LAST_FRAGMENT(ffrm->cdata);
 				cmdu_put_eom(ffrm);
@@ -891,7 +895,7 @@ out:
 
 int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 		  uint8_t *dst, uint8_t *src, uint16_t type, uint16_t *mid,
-		  uint8_t *data, int datalen, bool loopback)
+		  uint8_t *data, int datalen, bool loopback, bool relay)
 {
 	struct i1905_interface *iface;
 	struct cmdu_buff *frm = NULL;
@@ -908,7 +912,7 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 	if (datalen > FRAG_DATA_SIZE_TLV) {
 		return i1905_cmdu_fragment_and_tx(ifpriv, vid, dst, src,
 						  type, mid, data, datalen,
-						  loopback);
+						  loopback, relay);
 	}
 
 	frm = cmdu_alloc_simple(type, mid);
@@ -916,6 +920,9 @@ int i1905_cmdu_tx(struct i1905_interface_private *ifpriv, uint16_t vid,
 		err("%s: -ENOMEM\n", __func__);
 		return -1;
 	}
+
+	if (relay)
+		CMDU_SET_RELAY_MCAST(frm->cdata);
 
 	ret = cmdu_put(frm, data, datalen) || cmdu_put_eom(frm);
 	if (ret) {

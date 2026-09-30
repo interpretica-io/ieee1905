@@ -422,6 +422,7 @@ enum {
 	CMDU_TX_VID,		/* optional; vlanid for tagging frames */
 	CMDU_TX_DATA,		/* tlv data in hexstring format */
 	CMDU_TX_IFNAME,		/* use as outgoing interface if provided */
+	CMDU_TX_RELAY,		/* relay the cmdu */
 	NUM_CMDU_TX_POLICY,
 };
 
@@ -433,6 +434,7 @@ static const struct blobmsg_policy cmdu_tx_policy[NUM_CMDU_TX_POLICY] = {
 	[CMDU_TX_VID] = { .name = "vid", .type = BLOBMSG_TYPE_INT32 },
 	[CMDU_TX_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
 	[CMDU_TX_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_TX_RELAY] = { .name = "relay", .type = BLOBMSG_TYPE_BOOL },
 };
 
 int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
@@ -450,6 +452,7 @@ int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 	char *data_str = NULL;
 	uint8_t *data = NULL;
 	const char *ifname;
+	bool relay = false;
 	uint16_t type = 0;
 	uint16_t mid = 0;
 	uint16_t vid = 0;
@@ -473,6 +476,13 @@ int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 			sizeof(dst_macstr)-1);
 
 		if (hwaddr_aton(dst_macstr, dst) == NULL)
+			return UBUS_STATUS_INVALID_ARGUMENT;
+	}
+
+	if (tb[CMDU_TX_RELAY]) {
+		relay = blobmsg_get_bool(tb[CMDU_TX_RELAY]);
+
+		if (relay && !hwaddr_equal(dst, MCAST_1905))
 			return UBUS_STATUS_INVALID_ARGUMENT;
 	}
 
@@ -510,7 +520,7 @@ int i1905_ubus_iface_cmdu_tx(struct ubus_context *ctx, struct ubus_object *obj,
 		}
 	}
 
-	ret = i1905_cmdu_tx(ifp, vid, dst, src, type, &mid, data, data_len, false);
+	ret = i1905_cmdu_tx(ifp, vid, dst, src, type, &mid, data, data_len, false, relay);
 
 	if (data_str)
 		free(data_str);

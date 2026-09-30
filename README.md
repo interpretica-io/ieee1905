@@ -181,7 +181,7 @@ root@iopsys:~# ubus -v list ieee1905
         "arptable":{}
         "apconfig":{"ifname":"String","band":"Integer","action":"String"}
         "refresh":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","vid":"Integer","data":"String","ifname":"String"}
+        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","vid":"Integer","data":"String","ifname":"String","relay":"Boolean"}
         "buildcmdu":{"type":"Integer","ifname":"String","args":"Array"}
         "rxcmdu":{"src":"String","ifname":"String","type":"String","mid":"Integer","data":"String"}
         "add_interface":{"ifname":"String"}
@@ -204,7 +204,7 @@ Method | Parameters | Description
 `arptable` | — | Displays the internal ARP/neighbor table.
 `apconfig` | `ifname` (String), `band` (Integer), `action` (String) | Triggers AP auto-configuration on the specified interface and band.
 `refresh` | — | Requests a topology refresh.
-`cmdu` | `dst` (String), `src` (String, optional), `type` (Integer), `mid` (Integer, optional), `vid` (Integer, optional), `data` (String), `ifname` (String, optional) | Sends a raw CMDU. `data` is a hex string of TLV bytes.
+`cmdu` | `dst` (String), `src` (String, optional), `type` (Integer), `mid` (Integer, optional), `vid` (Integer, optional), `data` (String), `ifname` (String, optional), `relay` (Boolean, optional) | Sends a raw CMDU. `data` is a hex string of TLV bytes.
 `buildcmdu` | `type` (Integer), `ifname` (String, optional), `args` (Array) | Builds a CMDU of the given type with the given arguments.
 `rxcmdu` | `src` (String), `ifname` (String), `type` (String), `mid` (Integer, optional), `data` (String) | Injects a CMDU as if received from the network (for testing).
 `add_interface` | `ifname` (String) | Adds an interface to the 1905 AL at runtime.
@@ -221,14 +221,14 @@ root@iopsys:~# ubus -v list 'ieee1905.al.*'
 'ieee1905.al.eth0' @eb801e37
         "status":{}
         "neighbors":{}
-        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","vid":"Integer","data":"String","ifname":"String"}
+        "cmdu":{"dst":"String","src":"String","type":"Integer","mid":"Integer","vid":"Integer","data":"String","ifname":"String","relay":"Boolean"}
 ```
 
 Method | Parameters | Description
 -------|-----------|------------
 `status` | — | Returns status information for this interface.
 `neighbors` | — | Lists 1905 neighbors reachable via this interface.
-`cmdu` | `dst` (String), `src` (String, optional), `type` (Integer), `mid` (Integer, optional), `vid` (Integer, optional), `data` (String), `ifname` (String, optional) | Sends a CMDU on this specific interface.
+`cmdu` | `dst` (String), `src` (String, optional), `type` (Integer), `mid` (Integer, optional), `vid` (Integer, optional), `data` (String), `ifname` (String, optional), `relay` (Boolean, optional) | Sends a CMDU on this specific interface. `relay` behaves as in `ieee1905` `cmdu`.
 
 ### `ieee1905.extension`
 

@@ -529,6 +529,8 @@ struct cmdu_buff *cmdu_defrag(void *rxfq, struct cmdu_buff *lastfrag)
 	memcpy(cmdu->dev_macaddr, lastfrag->dev_macaddr, 6);
 	strncpy(cmdu->dev_ifname, lastfrag->dev_ifname, 15);
 	CMDU_SET_LAST_FRAGMENT(cmdu->cdata);
+	if (IS_CMDU_RELAY_MCAST(frag->cmdu->cdata))
+		CMDU_SET_RELAY_MCAST(cmdu->cdata);
 
 	for (e = frag; e; e = e->next) {
 		fidsum += e->fid;

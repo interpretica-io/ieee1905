@@ -917,6 +917,7 @@ enum {
 	CMDU_TX_VID,		/* optional; vlanid for tagging frames */
 	CMDU_TX_DATA,		/* tlv data in hexstring format */
 	CMDU_TX_IFNAME,		/* use as outgoing interface if provided */
+	CMDU_TX_RELAY,		/* relay the cmdu */
 	NUM_CMDU_TX_POLICY,
 };
 
@@ -928,6 +929,7 @@ static const struct blobmsg_policy cmdu_tx_policy[NUM_CMDU_TX_POLICY] = {
 	[CMDU_TX_VID] = { .name = "vid", .type = BLOBMSG_TYPE_INT32 },
 	[CMDU_TX_DATA] = { .name = "data", .type = BLOBMSG_TYPE_STRING },
 	[CMDU_TX_IFNAME] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
+	[CMDU_TX_RELAY] = { .name = "relay", .type = BLOBMSG_TYPE_BOOL },
 };
 
 int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
@@ -942,6 +944,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 	uint8_t dst[6] = {0};
 	uint8_t src[6] = {0};
 	uint8_t *data = NULL;
+	bool relay = false;
 	uint16_t type = 0;
 	uint16_t mid = 0;
 	uint16_t vid = 0;
@@ -964,6 +967,13 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 			return -EINVAL;
 
 		if (hwaddr_is_zero(dst))
+			return -EINVAL;
+	}
+
+	if (tb[CMDU_TX_RELAY]) {
+		relay = blobmsg_get_bool(tb[CMDU_TX_RELAY]);
+
+		if (relay && !hwaddr_equal(dst, MCAST_1905))
 			return -EINVAL;
 	}
 
@@ -1031,7 +1041,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 
 			ifpriv = iface->priv;
 			ret &= i1905_cmdu_tx(ifpriv, vid, dst, src, type, &mid,
-					     data, data_len, lo);
+					     data, data_len, lo, relay);
 			lo = false;
 			/* if any ret = 0, return success */
 		}
@@ -1053,7 +1063,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 
 		ifpriv = iface->priv;
 		ret = i1905_cmdu_tx(ifpriv, vid, dst, src, type, &mid,
-				    data, data_len, true);
+				    data, data_len, true, relay);
 	} else {
 		struct i1905_txpath *txp = NULL;
 		struct neigh_entry *ent = NULL;
@@ -1062,7 +1072,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 
 		if (iface) {
 			ret = i1905_cmdu_tx(iface->priv, vid, dst, src, type, &mid,
-					    data, data_len, false);
+					    data, data_len, false, relay);
 
 			goto done;
 		}
@@ -1080,7 +1090,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 				if (iface && !iface->exclude) {
 					ret = i1905_cmdu_tx(iface->priv, vid, dst,
 							    src, type, &mid,
-							    data, data_len, true);
+							    data, data_len, true, relay);
 					goto done;
 				}
 			}
@@ -1091,7 +1101,7 @@ int i1905_do_cmdu_tx(struct i1905_private *priv, void *args, void *out)
 			if (hwaddr_equal(txp->aladdr, dst)) {
 				ret = i1905_cmdu_tx(txp->iface->priv, vid, dst,
 						    src, type, &mid,
-						    data, data_len, true);
+						    data, data_len, true, relay);
 				if (!ret)
 					goto done;
 
