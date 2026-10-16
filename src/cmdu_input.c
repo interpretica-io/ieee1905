@@ -337,8 +337,31 @@ int i1905_handle_vendor_request(const char *ifname, uint8_t *from,
 				struct cmdu_buff *rxf, void *priv,
 				void *cookie)
 {
+	struct i1905_interface *iface;
+	int ret;
+
 	i1905_trace(LOG_RX, "%s src = " MACFMT ", rxif = '%s'\n",
 		    __func__, MAC2STR(from), ifname);
+
+	if (!IS_CMDU_RELAY_MCAST(rxf->cdata))
+		return 0;
+
+	iface = i1905_ifname_to_interface(priv, ifname);
+	if (!iface) {
+		i1905_dbg(LOG_RX, "Error! ifname_to_interface(%s)\n", ifname);
+		return -1;
+	}
+
+	if (hwaddr_equal(from, iface->aladdr)) {
+		i1905_dbg(LOG_RX, "Don't relay vendor cmdu from localhost\n");
+		return 0;
+	}
+
+	ret = i1905_relay_cmdu(priv, ifname, MCAST_1905, rxf->origin,
+			       ETHERTYPE_1905, rxf);
+	if (ret)
+		i1905_dbg(LOG_RX, "Error relaying VENDOR_SPECIFIC\n");
+
 	return 0;
 }
 
