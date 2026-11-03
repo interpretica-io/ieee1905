@@ -1569,8 +1569,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	bool newlink = false;
 	bool newdev = false;
 	bool newnbr = false;
-
-
+	bool newdirect = false;
 
 	if (!macaddr || hwaddr_is_zero(macaddr))
 		return -1;
@@ -1664,6 +1663,10 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	}
 
 	if (if_peer && cmdu_type == CMDU_TYPE_TOPOLOGY_DISCOVERY) {
+		/* first discovery on this link, now a direct link */
+		if (!if_peer->direct)
+			newdirect = true;
+
 		if_peer->direct = true;
 
 		if (!rdev->is_immediate_neighbor)
@@ -1674,7 +1677,7 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 	}
 
 	/* send this extra discovery to help neighbors find us quicker */
-	if (newdev) {
+	if (newdev || newdirect) {
 		struct i1905_interface_private *ifpriv = iface->priv;
 		struct i1905_private *priv = (struct i1905_private *)ifpriv->i1905private;
 
