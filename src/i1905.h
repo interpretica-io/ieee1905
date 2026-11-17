@@ -393,6 +393,8 @@ struct i1905_neighbor_interface *i1905_link_lookup_partial(struct i1905_interfac
 
 void i1905_free_interface_links(struct i1905_interface *iface);
 
+void i1905_remove_interface_link(struct i1905_interface *iface, uint8_t *r_macaddr);
+
 void i1905_free_interface_neighbors(struct i1905_interface *iface);
 
 int i1905_update_txpath(struct i1905_interface *iface, uint8_t *aladdr);
