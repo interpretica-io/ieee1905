@@ -1006,6 +1006,16 @@ static int i1905_create_raw_socket(struct i1905_interface *n)
 	return sk;
 }
 
+static bool i1905_interface_is_up(struct i1905_interface *iface)
+{
+	uint32_t flags = 0;
+
+	if (if_getflags(iface->ifname, &flags))
+		return false;
+
+	return !!(flags & IFF_UP);
+}
+
 static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 {
 	struct i1905_interface_private *ifpriv =
@@ -1015,13 +1025,19 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 
 	if (fd->error) {
 		i1905_dbg(LOG_RX, "%s: socket error. events = 0x%x\n", iface->ifname, events);
+		fd->error = false;
 		close(ifpriv->sock_1905);
+		ifpriv->sock_1905 = -1;
+
+		/* a socket bound to a down interface fails again right away */
+		if (!i1905_interface_is_up(iface))
+			return;
+
 		ifpriv->sock_1905 = i1905_create_raw_socket(iface);
 		if (ifpriv->sock_1905 < 0)
 			return;
 
 		ifpriv->uloop_1905.fd = ifpriv->sock_1905;
-		fd->error = false;
 
 		uloop_fd_add(&ifpriv->uloop_1905, ULOOP_READ | ULOOP_EDGE_TRIGGER);
 		return;
@@ -1108,7 +1124,8 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 	if (!ifpriv->uloop_1905.registered) {
 		dbg("%s: ULOOP 1905 re-registering...\n", iface->ifname);
 		i1905_free_interface_socket_1905(iface, iface->priv);
-		i1905_init_interface_socket_1905(iface, iface->priv);
+		if (i1905_interface_is_up(iface))
+			i1905_init_interface_socket_1905(iface, iface->priv);
 	}
 }
 
@@ -1215,7 +1232,8 @@ static void i1905_recv_lldp(struct uloop_fd *fd, unsigned int events)
 	if (!ifpriv->uloop_lldp.registered) {
 		dbg("%s: ULOOP lldp re-registering...\n", iface->ifname);
 		i1905_free_interface_socket_lldp(iface, iface->priv);
-		i1905_init_interface_socket_lldp(iface, iface->priv);
+		if (i1905_interface_is_up(iface))
+			i1905_init_interface_socket_lldp(iface, iface->priv);
 	}
 }
 
@@ -1911,6 +1929,25 @@ int i1905_handle_iflink_change(struct i1905_private *priv, const char *ifname)
 		i1905_send_topology_discovery(iface);
 		neigh_probe_unreachable(&priv->neigh_q, ifname);
 	}
+
+	return ret;
+}
+
+/* Reopen the sockets that were closed while the interface was down */
+int i1905_restore_interface_sockets(struct i1905_interface *iface)
+{
+	struct i1905_interface_private *ifpriv;
+	int ret = 0;
+
+	if (!iface || !iface->priv || iface->exclude)
+		return 0;
+
+	ifpriv = iface->priv;
+	if (ifpriv->sock_1905 < 0)
+		ret |= i1905_init_interface_socket_1905(iface, ifpriv);
+
+	if (ifpriv->sock_lldp < 0)
+		ret |= i1905_init_interface_socket_lldp(iface, ifpriv);
 
 	return ret;
 }

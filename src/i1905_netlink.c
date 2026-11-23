@@ -474,6 +474,9 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	nla_memcpy(macaddr, nla[IFLA_ADDRESS], sizeof(macaddr));
 	iface->ifflags = ifi->ifi_flags;
 	iface->ifstatus = ifi->ifi_flags;
+	if (add && (ifi->ifi_flags & IFF_UP))
+		i1905_restore_interface_sockets(iface);
+
 	rtnl_link_flags2str(ifi->ifi_flags, flagstr, sizeof(flagstr));
 
 	if (nla[IFLA_OPERSTATE])
