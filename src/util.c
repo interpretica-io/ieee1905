@@ -53,7 +53,7 @@
 #ifndef uuid_strtob
 int uuid_strtob(char *uuidstr, uint8_t *uuid)
 {
-	uint8_t elen[] = {8, 4, 4, 4, 12};
+	const uint8_t elen[] = {8, 4, 4, 4, 12};
 	char *ptr, *end;
 	uint8_t *ret;
 	int idx = 0;

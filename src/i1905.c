@@ -390,10 +390,8 @@ static struct i1905_interface *i1905_alloc_interface(struct i1905_private *priv,
 				n->is_registrar = true;
 #endif
 			}
-		}
 
-		/* get associated STAs */
-		if (role == IEEE80211_ROLE_AP) {
+			/* get associated STAs */
 			uint8_t stas[768] = {0};
 			int num = 128;
 

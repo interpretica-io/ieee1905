@@ -1059,7 +1059,7 @@ int i1905_config_defaults(struct i1905_config *cfg, struct i1905_useropts *u)
 		memcpy(cfg->macaddr, aladdr, 6);
 
 	if (u->registrar) {
-		uint8_t band[I1905_CONFIG_REGISTRAR_NUM] = {2, 5, 60};
+		const uint8_t band[I1905_CONFIG_REGISTRAR_NUM] = {2, 5, 60};
 		int i;
 
 		cfg->registrar = I1905_CONFIG_REGISTRAR_ALL;

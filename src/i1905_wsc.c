@@ -154,7 +154,7 @@ uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size)
 int wsc_build_m1(struct wps_credential *in, uint8_t **m1,
 		 uint16_t *m1_size, void **key)
 {
-	uint8_t oui[4] = { 0x00, 0x50, 0xf2, 0x00 };
+	const uint8_t oui[4] = { 0x00, 0x50, 0xf2, 0x00 };
 	struct wsc_key *wkey;
 	uint8_t nonce_e[16];
 	uint8_t *buf;

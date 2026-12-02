@@ -1519,13 +1519,6 @@ int i1905_do_apconfig(struct i1905_private *priv, void *args, void *out)
 		      blob_data(msg), blob_len(msg));
 
 
-	if (tb[I1905_APCONFIG_IFNAME]) {
-		char ifname[16] = { 0 };
-
-		strncpy(ifname, blobmsg_data(tb[I1905_APCONFIG_IFNAME]), 16);
-		ifname[15] = '\0';
-	}
-
 	if (tb[I1905_APCONFIG_BAND]) {
 		band = blobmsg_get_u32(tb[I1905_APCONFIG_BAND]);
 		if (band != 2 && band != 5 && band != 6)

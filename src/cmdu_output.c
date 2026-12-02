@@ -73,7 +73,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 		return -1;
 	}
 
-	lldpbuf[0] = (LLDP_TLV_CHASSIS_ID << 1) | ((7 & 0x80) >> 7);
+	lldpbuf[0] = LLDP_TLV_CHASSIS_ID << 1;	/* length 7: no length bit 8 */
 	lldpbuf[1] = 7 & 0x7f;
 	lldpbuf[2] = LLDP_CHASSIS_ID_SUBTYPE_MAC_ADDRESS;
 	memcpy(&lldpbuf[3], iface->aladdr, 6);
@@ -87,7 +87,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 	}
 
 	memset(lldpbuf, 0, 256);
-	lldpbuf[0] = (LLDP_TLV_PORT_ID << 1) | ((7 & 0x80) >> 7);
+	lldpbuf[0] = LLDP_TLV_PORT_ID << 1;	/* length 7: no length bit 8 */
 	lldpbuf[1] = 7 & 0x7f;
 	lldpbuf[2] = LLDP_PORT_ID_SUBTYPE_MAC_ADDRESS;
 	memcpy(&lldpbuf[3], iface->macaddr, 6);
@@ -101,7 +101,7 @@ int i1905_send_bridge_discovery(struct i1905_interface *iface)
 	}
 
 	memset(lldpbuf, 0, 256);
-	lldpbuf[0] = (LLDP_TLV_TTL << 1) | ((2 & 0x80) >> 7);
+	lldpbuf[0] = LLDP_TLV_TTL << 1;	/* length 2: no length bit 8 */
 	lldpbuf[1] = 2 & 0x7f;
 	buf_put_be16(&lldpbuf[2], LLDP_TTL_1905_DEFAULT_VALUE);
 
