@@ -450,8 +450,12 @@ static int i1905_handle_nlevents_link(struct i1905_private *priv,
 	i1905_dbg(LOG_MAIN, "%s: %s ifname = %s\n", __func__,
 		  add ? "NEWLINK" : "DELLINK", ifname);
 
-	if (!strncmp(ifname, "lo", 2))
+	if (!strncmp(ifname, "lo", 2)) {
+		/* reopen the lo sockets closed while lo was down */
+		if (add && (ifi->ifi_flags & IFF_UP))
+			i1905_restore_interface_sockets(i1905_ifname_to_interface(priv, ifname));
 		return NL_SKIP;
+	}
 
 	iface = i1905_ifname_to_interface(priv, ifname);
 	if (!iface) {
