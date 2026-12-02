@@ -1085,7 +1085,7 @@ int i1905_is_tlv_device_info_valid(struct tlv *t)
 		if (tif->sizeof_mediainfo > 0) {
 			uint16_t tif_media = buf_get_be16((uint8_t *)&tif->mediatype);
 
-			if (tif_media == MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET ||
+			if (tif_media == MEDIA_TYPE_IEEE_802_3U_FAST_ETHERNET ||
 			    tif_media == MEDIA_TYPE_IEEE_802_3AB_GIGABIT_ETHERNET)
 				return 0;
 		}
