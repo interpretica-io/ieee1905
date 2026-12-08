@@ -1354,37 +1354,6 @@ static void i1905_wifi_sta_event_handler(struct i1905_private *p,
 	}
 }
 
-static void i1905_ethport_event_handler(struct i1905_private *p,
-					struct blob_attr *msg)
-{
-	static const struct blobmsg_policy ev_attr[4] = {
-		[0] = { .name = "ifname", .type = BLOBMSG_TYPE_STRING },
-		[1] = { .name = "link", .type = BLOBMSG_TYPE_STRING },
-		[2] = { .name = "speed", .type = BLOBMSG_TYPE_TABLE },
-		[3] = { .name = "duplex", .type = BLOBMSG_TYPE_TABLE },
-	};
-	char ifname[16] = {0}, link[8] = {0};
-	struct blob_attr *tb[4];
-	bool up, down;
-
-
-	blobmsg_parse(ev_attr, 4, tb, blob_data(msg), blob_len(msg));
-	if (!tb[0] || !tb[1])
-		return;
-
-	strncpy(ifname,	blobmsg_data(tb[0]), sizeof(ifname) - 1);
-	strncpy(link, blobmsg_data(tb[1]), sizeof(link) - 1);
-
-	up = !strcmp(link, "up");
-	down = !strcmp(link, "down");
-
-	//TODO
-	UNUSED(up);
-	UNUSED(down);
-
-	return;
-}
-
 static void i1905_wifi_event_handler(struct ubus_context *ctx,
 				     struct ubus_event_handler *e,
 				     const char *type, struct blob_attr *msg)
@@ -1395,7 +1364,6 @@ static void i1905_wifi_event_handler(struct ubus_context *ctx,
 		void (*handler)(struct i1905_private *, struct blob_attr *);
 	} evs[] = {
 		{ "wifi.sta", i1905_wifi_sta_event_handler },
-		{ "ethport", i1905_ethport_event_handler },
 	};
 	char *str;
 	int i;
