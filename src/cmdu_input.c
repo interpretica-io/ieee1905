@@ -255,6 +255,9 @@ int i1905_handle_topology_response(const char *ifname, uint8_t *from,
 	}
 
 	memcpy(aladdr_origin, devinfo->aladdr, 6);
+
+	i1905_link_probe_done(iface, aladdr_origin);
+
 	num_interface = devinfo->num_interface;
 	if (num_interface > 1 && !tv[1][0]) {
 		i1905_dbg(LOG_RX, "%s: Discard topology response - missing TLV DEVICE_BRIDGING_CAPABILITIES\n", __func__);

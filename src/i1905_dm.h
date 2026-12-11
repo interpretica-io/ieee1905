@@ -200,6 +200,8 @@ struct i1905_neighbor_interface {
 	bool direct;			/**< whether direct link exists with this neighbor */
 	time_t tsp;			/**< timestamp when this link was last updated */
 	atimer_t staletimer;		/**< free the link when not updated for too long */
+	atimer_t probetimer;		/**< probe a (possibly stale) link to ageout faster */
+	uint8_t probe_cnt;		/**< number of messages sent during a probe */
 	struct i1905_interface *iface;	/**< the i1905_interface this link belongs to */
 	bool invalid;
 };

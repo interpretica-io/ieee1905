@@ -47,6 +47,8 @@
 #define I1905_IFLINK_AGEOUT                     65000	/* msecs */
 #define I1905_NEIGHBOR_AGEOUT                   70000	/* msecs */
 #define I1905_IMMEDIATE_NEIGHBOR_AGEOUT         65000	/* msecs */
+#define I1905_IFLINK_PROBE_INTERVAL             2000	/* in ms */
+#define I1905_IFLINK_PROBE_MAX                  2	/* num probes */
 
 
 #define prlink(m,a,b,c,d)	\
@@ -67,6 +69,8 @@ static void i1905_dm_interface_peer_delete(struct i1905_neighbor_interface *ifpe
 
 	dbg("%s: Deleting link " MACFMT " <---> " MACFMT"\n", __func__,
 	    MAC2STR(iface->macaddr), MAC2STR(ifpeer->macaddr));
+
+	timer_del(&ifpeer->probetimer);
 
 	/* only interfaces belonging to selfdevice have non-null priv */
 	if (iface->priv && iface->device) {
@@ -163,6 +167,87 @@ struct i1905_device *i1905_dm_neighbor_lookup(struct i1905_interface *iface,
 	return NULL;
 }
 
+static void i1905_free_txpath(struct i1905_interface *iface, uint8_t *aladdr);
+
+static void i1905_link_probetimer_cb(atimer_t *t)
+{
+	struct i1905_neighbor_interface *link =
+		container_of(t, struct i1905_neighbor_interface, probetimer);
+	struct i1905_interface *iface = link->iface;
+
+
+	if (!iface) {
+		err("link probe: iface = NULL!\n");
+		return;
+	}
+
+	if (link->probe_cnt >= I1905_IFLINK_PROBE_MAX) {
+		i1905_dbg(LOG_DM, "%s: no Topology response from " MACFMT
+			  " through '%s'; deleting the link\n",
+			  __func__, MAC2STR(link->aladdr), iface->ifname);
+
+		if (iface->device)
+			i1905_free_txpath(iface, link->aladdr);
+
+		timer_del(&link->staletimer);
+		i1905_dm_interface_peer_delete(link, 1);
+		return;
+	}
+
+	link->probe_cnt++;
+	i1905_dbg(LOG_DM, "%s: probe %d/%d of link to " MACFMT " through '%s'\n",
+		  __func__, link->probe_cnt, I1905_IFLINK_PROBE_MAX,
+		  MAC2STR(link->aladdr), iface->ifname);
+
+	i1905_send_topology_query(iface, link->aladdr);
+	timer_set(&link->probetimer, I1905_IFLINK_PROBE_INTERVAL);
+}
+
+/* Mark the 1905 link(s) to neighbor through this interface alive */
+void i1905_link_probe_done(struct i1905_interface *iface, uint8_t *aladdr)
+{
+	struct i1905_neighbor_interface *link = NULL;
+
+	list_for_each_entry(link, &iface->nbriflist, list) {
+		if (!hwaddr_equal(link->aladdr, aladdr))
+			continue;
+
+		if (timer_pending(&link->probetimer) || link->probe_cnt) {
+			i1905_dbg(LOG_DM, "%s: link to " MACFMT " through '%s' is alive\n",
+				  __func__, MAC2STR(aladdr), iface->ifname);
+			timer_del(&link->probetimer);
+		}
+
+		link->probe_cnt = 0;
+	}
+}
+
+static void i1905_probe_other_links_to_neighbor(struct i1905_selfdevice *self,
+						struct i1905_neighbor_interface *newlink)
+{
+	struct i1905_interface *iface = NULL;
+
+	list_for_each_entry(iface, &self->iflist, list) {
+		struct i1905_neighbor_interface *link = NULL;
+
+		if (iface == newlink->iface || iface->lo || !iface->priv)
+			continue;
+
+		list_for_each_entry(link, &iface->nbriflist, list) {
+			if (link == newlink || !hwaddr_equal(link->aladdr, newlink->aladdr))
+				continue;
+
+			if (timer_pending(&link->probetimer))
+				continue;
+
+			i1905_dbg(LOG_DM, "%s: probe other link to " MACFMT " through '%s'\n",
+				  __func__, MAC2STR(link->aladdr), iface->ifname);
+			link->probe_cnt = 0;
+			timer_set(&link->probetimer, 0);
+		}
+	}
+}
+
 struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface)
 {
 	struct i1905_neighbor_interface *ifpeer;
@@ -178,6 +263,7 @@ struct i1905_neighbor_interface *i1905_link_create(struct i1905_interface *iface
 	ifpeer->tsp = time(NULL);
 	timer_init(&ifpeer->staletimer, i1905_dm_interface_peer_staletimer_cb);
 	timer_set(&ifpeer->staletimer, I1905_IFLINK_AGEOUT);
+	timer_init(&ifpeer->probetimer, i1905_link_probetimer_cb);
 	ifpeer->media = I1905_MEDIA_UNKNOWN;
 	ifpeer->has_bridge = iface->is_brif ? true : false;
 	ifpeer->invalid = false;
@@ -211,6 +297,20 @@ void i1905_free_interface_txpaths(struct i1905_interface *iface)
 
 	list_for_each_entry_safe(txp, tmp, &self->txpaths, list) {
 		if (txp->iface == iface) {
+			list_del(&txp->list);
+			self->num_txpaths--;
+			free(txp);
+		}
+	}
+}
+
+static void i1905_free_txpath(struct i1905_interface *iface, uint8_t *aladdr)
+{
+	struct i1905_selfdevice *self = (struct i1905_selfdevice *)iface->device;
+	struct i1905_txpath *txp = NULL, *tmp;
+
+	list_for_each_entry_safe(txp, tmp, &self->txpaths, list) {
+		if (txp->iface == iface && hwaddr_equal(txp->aladdr, aladdr)) {
 			list_del(&txp->list);
 			self->num_txpaths--;
 			free(txp);
@@ -473,6 +573,8 @@ void i1905_free_interface_links(struct i1905_interface *iface)
 		if (timer_pending(&ifpeer->staletimer))
 			timer_del(&ifpeer->staletimer);
 
+		timer_del(&ifpeer->probetimer);
+
 		/* notify link event only for links belonging to selfdevice */
 		if (iface->priv && iface->device) {
 			struct i1905_private *priv = i1905_selfdevice_to_context(iface->device);
@@ -541,6 +643,8 @@ void i1905_remote_link_free_invalid(struct i1905_interface *rif)
 
 		if (timer_pending(&link->staletimer))
 			timer_del(&link->staletimer);
+
+		timer_del(&link->probetimer);
 
 		prlink("Free invalid link", link->macaddr, rif->aladdr, link->r_macaddr, link->aladdr);
 		list_del(&link->list);
@@ -1736,6 +1840,8 @@ int i1905_dm_neighbor_discovered(struct i1905_interface *iface, uint8_t *aladdr,
 		}
 
 		i1905_send_link_metric_query(iface, aladdr);
+
+		i1905_probe_other_links_to_neighbor(self, if_peer);
 	}
 
 	return 0;
