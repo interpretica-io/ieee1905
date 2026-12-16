@@ -2062,7 +2062,7 @@ void topology_timer_cb(atimer_t *t)
 	i1905_run_topology_discovery(p);
 	i1905_run_bridge_discovery(p);
 
-	timer_set(t, 60000);
+	timer_set(t, I1905_TOPOLOGY_DISCOVERY_INTERVAL);
 }
 
 bool i1905_has_registrar(void *priv, uint8_t freqband)

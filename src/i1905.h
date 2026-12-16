@@ -27,6 +27,12 @@
 #define IEEE1905_LINK_REMOVED		0x8
 #define IEEE1905_TOPOLOGY_CHANGED	0x10
 
+#ifdef IEEE1905_FAST_TOPOLOGY_DISCOVERY
+#define I1905_TOPOLOGY_DISCOVERY_INTERVAL	10000	/* msecs */
+#else
+#define I1905_TOPOLOGY_DISCOVERY_INTERVAL	60000	/* msecs */
+#endif
+
 struct i1905_private {
 	struct i1905_useropts uopts;
 	struct i1905_config cfg;

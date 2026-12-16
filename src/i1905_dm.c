@@ -46,7 +46,7 @@
 
 #define I1905_IFLINK_AGEOUT                     65000	/* msecs */
 #define I1905_NEIGHBOR_AGEOUT                   70000	/* msecs */
-#define I1905_IMMEDIATE_NEIGHBOR_AGEOUT         65000	/* msecs */
+#define I1905_IMMEDIATE_NEIGHBOR_AGEOUT         (I1905_TOPOLOGY_DISCOVERY_INTERVAL + 5000)	/* msecs */
 #define I1905_IFLINK_PROBE_INTERVAL             2000	/* in ms */
 #define I1905_IFLINK_PROBE_MAX                  2	/* num probes */
 
