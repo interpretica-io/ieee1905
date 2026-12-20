@@ -882,7 +882,7 @@ int topology_probe_nodes(struct topology_private *priv)
 		if (n->probed)
 			continue;
 
-		if (difftime(now, n->tsp) < 30)
+		if (difftime(now, n->tsp) < 5)
 			continue;
 
 		ret |= topology_sched_getter(priv, n, CMDU_TYPE_TOPOLOGY_QUERY, 1000);
