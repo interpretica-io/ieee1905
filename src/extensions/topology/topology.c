@@ -1171,6 +1171,10 @@ int topology_process_topology_response(struct topology_private *priv, struct cmd
 
 	e = topology_lookup_node(aladdr, &priv->network->probelist);
 	if (e) {
+		/* response received; stop resending the query */
+		if (e->gt)
+			timer_del(&e->gt->t);
+
 		topology_free_interfaces_of_node(e);
 		topology_free_non1905_neighbors_of_node(e);
 		topology_free_brtuples_of_node(e);
