@@ -1482,6 +1482,7 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 	struct tlv_ipv4 *ip = (struct tlv_ipv4 *)t->data;
 	int offset = sizeof(struct tlv_ipv4);
 	uint8_t *ptr = t->data;
+	uint8_t *end = t->data + tlv_length(t);
 	struct i1905_ipv4 *ip4;
 	int i, j;
 
@@ -1493,6 +1494,9 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 		struct ipv4_interface *tif;
 
 		ptr += offset;
+		if (ptr + sizeof(*tif) > end)
+			return -1;
+
 		tif = (struct ipv4_interface *)ptr;
 
 		if (!hwaddr_equal(rdev->aladdr, tif->macaddr)) {
@@ -1523,6 +1527,9 @@ int i1905_dm_neighbor_update_ipv4(struct i1905_device *rdev, struct tlv *t)
 			struct ipv4_entry *e;
 
 			ptr += offset;
+			if (ptr + sizeof(*e) > end)
+				return -1;
+
 			e = (struct ipv4_entry *)ptr;
 
 			ip4 = i1905_dm_ipv4_create();
@@ -1551,6 +1558,7 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 	struct tlv_ipv6 *ip = (struct tlv_ipv6 *)t->data;
 	int offset = sizeof(struct tlv_ipv6);
 	uint8_t *ptr = t->data;
+	uint8_t *end = t->data + tlv_length(t);
 	struct i1905_ipv6 *ip6;
 	int i, j;
 
@@ -1562,6 +1570,9 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 		struct ipv6_interface *tif;
 
 		ptr += offset;
+		if (ptr + sizeof(*tif) > end)
+			return -1;
+
 		tif = (struct ipv6_interface *)ptr;
 
 		if (!hwaddr_equal(rdev->aladdr, tif->macaddr)) {
@@ -1593,6 +1604,9 @@ int i1905_dm_neighbor_update_ipv6(struct i1905_device *rdev, struct tlv *t)
 			struct ipv6_entry *e;
 
 			ptr += offset;
+			if (ptr + sizeof(*e) > end)
+				return -1;
+
 			e = (struct ipv6_entry *)ptr;
 
 			ip6 = i1905_dm_ipv6_create();
