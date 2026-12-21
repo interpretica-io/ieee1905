@@ -765,6 +765,11 @@ int cmdu_parse_tlvs(struct cmdu_buff *c, struct tlv *tv[][TLV_MAXNUM],
 				}
 			}
 
+			if (idx[i] >= TLV_MAXNUM) {
+				ieee1905_set_error(CMDU_STATUS_ERR_TLV_NUM_MORE);
+				return -1;
+			}
+
 			tv[i][idx[i]++] = t;
 		}
 	}
