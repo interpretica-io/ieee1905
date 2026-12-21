@@ -238,6 +238,17 @@ struct i1905_interface_private_wsc {
 
 uint8_t wsc_get_message_type(uint8_t *m, uint16_t m_size);
 
+/**
+ * Copies the value of the first attribute of type @attr in a WSC message
+ * @param[in] msg      WSC message
+ * @param[in] msglen   length of the message
+ * @param[in] attr     attribute type
+ * @param[out] out     buffer for the value
+ * @param[in|out] olen size of @out on input, length of the value on output
+ *
+ * @return 0 on success, -1 if there is no such attribute or its value does
+ * not fit in @out.
+ */
 int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr,
 		     uint8_t *out, uint16_t *olen);
 

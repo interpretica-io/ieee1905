@@ -238,7 +238,7 @@ int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 	uint8_t *msg_end;
 
 
-	if (!msg || msglen == 0 || !out)
+	if (!msg || msglen == 0 || !out || !olen)
 		return -1;
 
 	p = msg;
@@ -257,6 +257,9 @@ int wsc_msg_get_attr(uint8_t *msg, uint16_t msglen, uint16_t attr, uint8_t *out,
 			return -1;
 
 		if (attr_type == attr) {
+			if (attr_len > *olen)
+				return -1;
+
 			memcpy(out, p, attr_len);
 			*olen = attr_len;
 			return 0;
