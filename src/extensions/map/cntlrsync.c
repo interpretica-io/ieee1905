@@ -329,7 +329,7 @@ int build_sync_config_response(uint8_t *m1, uint16_t m1_size,
 		}
 
 		fprintf(stderr, "AP configuration settings --->\n");
-		fprintf(stderr, "\tkey            : (len = %u) %s\n", cred->len, cred->data);
+		fprintf(stderr, "\tkey            : (len = %u)\n", cred->len);
 
 		/* compute HMAC of the settings buffer using "authkey" */
 		addr[0] = plain;
