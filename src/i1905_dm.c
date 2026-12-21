@@ -1116,6 +1116,7 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 {
 	struct tlv_device_bridge_caps *brcaps =
 				(struct tlv_device_bridge_caps *)t->data;
+	uint8_t *ptr = (uint8_t *)brcaps->tuple;
 	//struct i1905_bridge_tuple *bp, *tmp;
 	int i;
 
@@ -1141,9 +1142,11 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 #endif
 
 	for (i = 0; i < brcaps->num_tuples; i++) {
+		struct device_bridge_tuple *tuple = (struct device_bridge_tuple *)ptr;
 		struct i1905_bridge_tuple *br = NULL;
-		int num_macaddrs = brcaps->tuple[i].num_macaddrs;
+		int num_macaddrs = tuple->num_macaddrs;
 
+		ptr += sizeof(*tuple) + 6 * num_macaddrs;
 		if (num_macaddrs == 0)
 			continue;
 
@@ -1154,7 +1157,7 @@ int i1905_dm_neighbor_update_brlist(struct i1905_device *rdev, struct tlv *t)
 		}
 
 		br->num_macs = num_macaddrs;
-		memcpy(br->macaddrs, brcaps->tuple[i].addr, 6 * num_macaddrs);
+		memcpy(br->macaddrs, tuple->addr, 6 * num_macaddrs);
 		list_add_tail(&br->list, &rdev->brlist);
 		rdev->num_brtuple++;
 	}

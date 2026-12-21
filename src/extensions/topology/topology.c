@@ -1097,12 +1097,24 @@ int topology_update_brtuples_for_node(struct node *n, struct tlv *t)
 {
 	struct tlv_device_bridge_caps *brcaps =
 			(struct tlv_device_bridge_caps *)t->data;
+	int remlen = (int)tlv_length(t) - sizeof(*brcaps);
+	uint8_t *ptr = (uint8_t *)brcaps->tuple;
 	int i;
 
 	for (i = 0; i < brcaps->num_tuples; i++) {
+		struct device_bridge_tuple *tuple = (struct device_bridge_tuple *)ptr;
 		struct node_bridge_tuple *br = NULL;
-		int num_macaddrs = brcaps->tuple[i].num_macaddrs;
+		int num_macaddrs;
 
+		if (remlen < (int)sizeof(*tuple))
+			return -1;
+
+		num_macaddrs = tuple->num_macaddrs;
+		remlen -= sizeof(*tuple) + 6 * num_macaddrs;
+		if (remlen < 0)
+			return -1;
+
+		ptr += sizeof(*tuple) + 6 * num_macaddrs;
 		if (num_macaddrs == 0)
 			continue;
 
@@ -1112,7 +1124,7 @@ int topology_update_brtuples_for_node(struct node *n, struct tlv *t)
 
 		br->macaddrs = (uint8_t *)(br + 1);
 		br->num_macs = num_macaddrs;
-		memcpy(br->macaddrs, brcaps->tuple[i].addr, 6 * num_macaddrs);
+		memcpy(br->macaddrs, tuple->addr, 6 * num_macaddrs);
 		list_add_tail(&br->list, &n->brlist);
 		n->num_brtuple++;
 	}
