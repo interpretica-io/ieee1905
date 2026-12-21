@@ -50,6 +50,9 @@ struct cmdu_frag_rx {
 
 #define NUM_FRAGMENTS	128
 
+/* Most fragments that the receive queue of an interface holds */
+#define CMDUFRAG_MAX_PENDING	1024
+
 #define cmdu_frag_hash(t, m, o)		\
 		((MAC_ADDR_HASH(o) ^ (t) ^ (m)) & (NUM_FRAGMENTS - 1))
 

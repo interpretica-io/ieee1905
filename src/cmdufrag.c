@@ -348,6 +348,14 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 		return -1;
 	}
 
+	if (q->pending_cnt >= CMDUFRAG_MAX_PENDING) {
+		i1905_dbg(LOG_FRAG,
+			  "DROP: %d fragments pending, type = 0x%04x mid = %hu fid = %d origin = " MACFMT "\n",
+			  q->pending_cnt, type, mid, fid, MAC2STR(origin));
+		cmdu_free(cmdu);
+		return -1;
+	}
+
 	frag = cmdu_create_rxfrag(cmdu, timeout);
 	if (frag) {
 		int idx = cmdu_frag_hash(type, mid, origin);
@@ -365,6 +373,7 @@ int cmdufrag_queue_enqueue(void *rxfq, struct cmdu_buff *cmdu, uint32_t timeout)
 			if (!firstfrag) {
 				i1905_dbg(LOG_FRAG,
 					  "First fragment missing for mid = %hu\n", mid);
+				q->pending_cnt--;
 				cmdu_fragqueue_free_entry(frag);
 				return -1;
 			}
@@ -417,7 +426,7 @@ static void cmdu_frag_ageout(struct cmdufrag_queue *st, struct hlist_head *head,
 
 	hlist_for_each_entry_safe(frag, tmp, head, hlist) {
 		if (!timercmp(&frag->ageing_tmo, &now, >)) {
-			st->pending_cnt--;
+			st->pending_cnt -= frag->numfrags;
 			hlist_del(&frag->hlist, head);
 			i1905_dbg(LOG_FRAG, "Fragments from " MACFMT " aged out.\n",
 				  MAC2STR(frag->origin));
