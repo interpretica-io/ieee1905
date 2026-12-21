@@ -1369,6 +1369,7 @@ int topology_update_ipv4addrs_for_node(struct node *n, struct tlv *t)
 	struct node_interface_ipv4 *ip4;
 	struct tlv_ipv4 *ip;
 	uint8_t *ptr;
+	uint8_t *end;
 	int offset;
 	int i, j;
 
@@ -1382,11 +1383,15 @@ int topology_update_ipv4addrs_for_node(struct node *n, struct tlv *t)
 	ip = (struct tlv_ipv4 *)t->data;
 	offset = sizeof(struct tlv_ipv4);
 	ptr = t->data;
+	end = ptr + tlv_length(t);
 
 	for (i = 0; i < ip->num_interfaces; i++) {
 		struct ipv4_interface *tif;
 
 		ptr += offset;
+		if (ptr + sizeof(*tif) > end)
+			return -1;
+
 		tif = (struct ipv4_interface *)ptr;
 		offset = sizeof(struct ipv4_interface);
 
@@ -1394,6 +1399,9 @@ int topology_update_ipv4addrs_for_node(struct node *n, struct tlv *t)
 			struct ipv4_entry *e;
 
 			ptr += offset;
+			if (ptr + sizeof(*e) > end)
+				return -1;
+
 			e = (struct ipv4_entry *)ptr;
 
 			ip4 = calloc(1, sizeof(*ip4));
@@ -1418,6 +1426,7 @@ int topology_update_ipv6addrs_for_node(struct node *n, struct tlv *t)
 	struct node_interface_ipv6 *ip6;
 	struct tlv_ipv6 *ip;
 	uint8_t *ptr;
+	uint8_t *end;
 	int offset;
 	int i, j;
 
@@ -1431,11 +1440,15 @@ int topology_update_ipv6addrs_for_node(struct node *n, struct tlv *t)
 	ip = (struct tlv_ipv6 *)t->data;
 	offset = sizeof(struct tlv_ipv6);
 	ptr = t->data;
+	end = ptr + tlv_length(t);
 
 	for (i = 0; i < ip->num_interfaces; i++) {
 		struct ipv6_interface *tif;
 
 		ptr += offset;
+		if (ptr + sizeof(*tif) > end)
+			return -1;
+
 		tif = (struct ipv6_interface *)ptr;
 		offset = sizeof(struct ipv6_interface);
 
@@ -1443,6 +1456,9 @@ int topology_update_ipv6addrs_for_node(struct node *n, struct tlv *t)
 			struct ipv6_entry *e;
 
 			ptr += offset;
+			if (ptr + sizeof(*e) > end)
+				return -1;
+
 			e = (struct ipv6_entry *)ptr;
 
 			ip6 = calloc(1, sizeof(*ip6));
