@@ -1105,8 +1105,11 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			} else {
 				struct cmdu_buff *rxff;
 
-				cmdufrag_queue_enqueue(&ifpriv->rxfrag_queue,
-						       rxf, 3 * CMDU_DEFAULT_TIMEOUT);
+				/* the queue frees rxf when it refuses it */
+				if (cmdufrag_queue_enqueue(&ifpriv->rxfrag_queue,
+							   rxf, 3 * CMDU_DEFAULT_TIMEOUT))
+					continue;
+
 				rxff = cmdu_defrag(&ifpriv->rxfrag_queue, rxf);
 				if (rxff) {
 					i1905_process_cmdu(priv, rxff);
