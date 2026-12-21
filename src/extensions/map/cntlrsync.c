@@ -122,10 +122,21 @@ int build_sync_config_response(uint8_t *m1, uint16_t m1_size,
 		uint16_t attr_type;
 		uint16_t attr_len;
 
+		if (m1_size - (p - m1) < 4) {
+			fprintf(stderr, "Truncated attribute in M1\n");
+			return -EINVAL;
+		}
+
 		attr_type = buf_get_be16(p);
 		p += 2;
 		attr_len = buf_get_be16(p);
 		p += 2;
+
+		if (attr_len > m1_size - (p - m1)) {
+			fprintf(stderr, "Attribute 0x%04x longer than M1\n",
+				attr_type);
+			return -EINVAL;
+		}
 
 
 		switch (attr_type) {
