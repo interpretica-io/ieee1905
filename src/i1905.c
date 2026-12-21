@@ -1086,6 +1086,14 @@ static void i1905_recv_1905(struct uloop_fd *fd, unsigned int events)
 			/* vlan tagged */
 			eth_hdrsize += 4;
 		}
+
+		if (res < eth_hdrsize + (int)sizeof(struct cmdu_header)) {
+			i1905_dbg(LOG_RX, "%s: Drop short 1905 frame (len = %d)\n",
+				  __func__, res);
+			cmdu_free(rxf);
+			continue;
+		}
+
 		rxf->len = res;
 		rxf->cdata = (struct cmdu_linear *)(rxf->head + eth_hdrsize);
 		rxf->data = (uint8_t *)(rxf->cdata + 1);
