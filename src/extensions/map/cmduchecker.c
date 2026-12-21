@@ -52,7 +52,11 @@
 #define trace(fmt, args...)
 #endif
 
-#define tlv_validate(t, d)	validate_ ## t((d)->data, tlv_length(d))
+/* A TLV that the validator checks must be present: the policy of an older
+ * revision may have accepted the CMDU without it.
+ */
+#define tlv_validate(t, d)	\
+	((d) ? validate_ ## t((d)->data, tlv_length(d)) : -1)
 
 #define tlv_validate_multi(iter, t, d)				\
 ({								\
@@ -328,11 +332,14 @@ bool DEFINE_FUNC(CMDU_TYPE_AP_AUTOCONFIGURATION_WSC)(struct cmdu_buff *cmdu,
 		if (num_tv > 1 && tlv_validate(TLV_TYPE_WSC, tv[1][0]))
 			return false;
 
-		if (num_tv > 2 && tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[2][0]))
-			return false;
+		/* a Profile-1 agent sends only the two TLVs above */
+		if (profile > MULTIAP_PROFILE_1) {
+			if (num_tv > 2 && tlv_validate(MAP_TLV_PROFILE2_AP_CAPABILITY, tv[2][0]))
+				return false;
 
-		if (num_tv > 3 && tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[3][0]))
-			return false;
+			if (num_tv > 3 && tlv_validate(MAP_TLV_AP_RADIO_ADV_CAPABILITY, tv[3][0]))
+				return false;
+		}
 	} else {
 		int i;
 
