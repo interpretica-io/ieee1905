@@ -1870,14 +1870,58 @@ int FUNC(MAP_TLV_WIFI7_AGENT_CAPABILITIES)(const uint8_t *data, size_t datalen)
 
 int FUNC(MAP_TLV_AP_MLD_CONFIG)(const uint8_t *data, size_t datalen)
 {
-	/* TODO */
-	return 0;
+	const size_t aplen = sizeof(struct _ap_mld_config_affiliated_ap);
+	size_t remaining_len = datalen;
+	const uint8_t *ptr = data;
+	uint8_t num_mlds;
+	int i;
+
+	if (remaining_len < 1)
+		return -1;
+
+	num_mlds = *ptr++;
+	remaining_len--;
+
+	for (i = 0; i < num_mlds; i++) {
+		uint8_t ssidlen;
+		uint8_t num_ap;
+
+		/* flag, ssidlen */
+		if (remaining_len < 2)
+			return -1;
+
+		ssidlen = ptr[1];
+		ptr += 2;
+		remaining_len -= 2;
+
+		/* ssid, AP MLD MAC address, flag2, reserved, num_ap */
+		if (remaining_len < (size_t)ssidlen + 6 + 1 + 20 + 1)
+			return -1;
+
+		ptr += ssidlen + 6 + 1 + 20;
+		num_ap = *ptr++;
+		remaining_len -= (size_t)ssidlen + 6 + 1 + 20 + 1;
+
+		if (remaining_len < num_ap * aplen)
+			return -1;
+
+		ptr += num_ap * aplen;
+		remaining_len -= num_ap * aplen;
+	}
+
+	return remaining_len != 0 ? -1 : 0;
 }
 
 int FUNC(MAP_TLV_BACKHAUL_STA_MLD_CONFIG)(const uint8_t *data, size_t datalen)
 {
-	/* TODO */
-	return 0;
+	const struct tlv_bsta_mld_config *tlv =
+				(const struct tlv_bsta_mld_config *)data;
+	const size_t bstalen = sizeof(struct _bsta_mld_config_affiliated_bsta);
+
+	if (datalen < sizeof(*tlv))
+		return -1;
+
+	return datalen != sizeof(*tlv) + tlv->num_bsta * bstalen ? -1 : 0;
 }
 
 int FUNC(MAP_TLV_STA_MLD_CONFIG)(const uint8_t *data, size_t datalen)
