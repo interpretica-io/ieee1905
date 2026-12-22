@@ -959,11 +959,12 @@ int wsc_process_m2(uint8_t *m1, uint16_t m1_size, void *key,
 			return -1;
 
 		bufprintf(plain, plain_len, "Cleartext AP settings");
-		plain_len -= plain[plain_len - 1];	/* remove padding */
-		if (plain_len < 4) {
+		if (plain_len < AES_BLOCK_SIZE ||
+		    plain[plain_len - 1] > plain_len - 4) {
 			fprintf(stderr, "Invalid AP settings!\n");
 			return -1;
 		}
+		plain_len -= plain[plain_len - 1];	/* remove padding */
 
 		/* Parse contents of AP settings */
 		ssid_present = 0;
