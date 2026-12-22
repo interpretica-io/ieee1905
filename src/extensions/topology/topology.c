@@ -905,58 +905,6 @@ int topology_hl_query_nodes(struct topology_private *priv)
 	return 0;
 }
 
-int topology_link_metric_query(struct topology_private *priv, uint8_t *dst)
-{
-	struct tlv_linkmetric_query *lq;
-	struct cmdu_buff *frm;
-	uint16_t mid = 0;
-	struct tlv *t;
-	int ret;
-
-	frm = cmdu_alloc_simple(CMDU_TYPE_LINK_METRIC_QUERY, &mid);
-	if (!frm) {
-		fprintf(stderr, "%s: -ENOMEM\n", __func__);
-		return -1;
-	}
-
-	t = cmdu_reserve_tlv(frm, 256);
-	if (!t) {
-		cmdu_free(frm);
-		return -1;
-	}
-
-	t->type = TLV_TYPE_LINK_METRIC_QUERY;
-	t->len = sizeof(*lq);
-	lq = (struct tlv_linkmetric_query *)t->data;
-	lq->nbr_type = LINKMETRIC_QUERY_NEIGHBOR_ALL;
-	lq->query_type = LINKMETRIC_QUERY_TYPE_BOTH;
-
-	ret = cmdu_put_tlv(frm, t);
-	if (ret) {
-		cmdu_free(frm);
-		return -1;
-	}
-
-	cmdu_put_eom(frm);
-	ret = topology_send_cmdu(priv, frm, dst);
-	cmdu_free(frm);
-	return ret;
-}
-
-int topology_link_metric_query_nodes(struct topology_private *priv)
-{
-	struct node *n = NULL;
-
-	list_for_each_entry(n, &priv->network->probelist, list) {
-		if (n->probed)
-			continue;
-
-		topology_link_metric_query(priv, n->macaddr);
-	}
-
-	return 0;
-}
-
 #if 0
 int topology_update_nodes_info(void *arg)
 {
@@ -1764,7 +1712,6 @@ void refresh_timer_cb(atimer_t *t)
 
 	topology_probe_nodes(p);
 	topology_hl_query_nodes(p);
-	topology_link_metric_query_nodes(p);
 
 	timer_set(t, 5000);
 }

@@ -1974,11 +1974,28 @@ int i1905_rebind_interface(const struct i1905_private *priv, struct i1905_interf
 	return ret;
 }
 
-static void i1905_periodic_refresh_self(atimer_t *t)
+static void i1905_refresh_link_metrics(struct i1905_private *p)
+{
+	struct i1905_selfdevice *self = &p->dm.self;
+	struct i1905_device *rdev = NULL;
+	struct i1905_txpath *txp = NULL;
+
+	list_for_each_entry(rdev, &self->topology.devlist, list) {
+		list_for_each_entry(txp, &self->txpaths, list) {
+			if (hwaddr_equal(txp->aladdr, rdev->aladdr)) {
+				i1905_send_link_metric_query(txp->iface, rdev->aladdr);
+				break;
+			}
+		}
+	}
+}
+
+static void i1905_periodic_refresh(atimer_t *t)
 {
 	struct i1905_private *p = container_of(t, struct i1905_private, refreshtimer);
 
 	i1905_dm_refresh_self(p);
+	i1905_refresh_link_metrics(p);
 
 	timer_set(t, 5000);
 }
@@ -1997,7 +2014,7 @@ static int i1905_init_al(struct i1905_private *p)
 		return -1;
 
 	i1905_print_interfaces(p);
-	i1905_periodic_refresh_self(&p->refreshtimer);
+	i1905_periodic_refresh(&p->refreshtimer);
 	return 0;
 }
 
@@ -2366,7 +2383,7 @@ int i1905_init(void **priv, void *opts)
 
 	timer_init(&p->hbtimer, heartbeat_timer_cb);
 	timer_init(&p->topotimer, topology_timer_cb);
-	timer_init(&p->refreshtimer, i1905_periodic_refresh_self);
+	timer_init(&p->refreshtimer, i1905_periodic_refresh);
 
 	timer_set(&p->hbtimer, 1000);
 	timer_set(&p->topotimer, 1500);
