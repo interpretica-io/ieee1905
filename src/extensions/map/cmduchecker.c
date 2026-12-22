@@ -813,6 +813,100 @@ bool DEFINE_FUNC(CMDU_BSS_CONFIG_RESPONSE)(struct cmdu_buff *cmdu,
 }
 #endif /* > 2 */
 
+bool DEFINE_FUNC(CMDU_CHANNEL_SELECTION_REQ)(struct cmdu_buff *cmdu,
+					     struct tlv *tv[][TLV_MAXNUM],
+					     size_t num_tv,
+					     uint8_t profile)
+{
+	int i;
+
+	if (num_tv > 0 && tlv_validate_multi(i, MAP_TLV_CHANNEL_PREFERENCE, tv[0][i]))
+		return false;
+
+	if (num_tv > 1 && tlv_validate_multi(i, MAP_TLV_TRANSMIT_POWER_LIMIT, tv[1][i]))
+		return false;
+
+	return true;
+}
+
+bool DEFINE_FUNC(CMDU_UNASSOC_STA_LINK_METRIC_QUERY)(struct cmdu_buff *cmdu,
+						     struct tlv *tv[][TLV_MAXNUM],
+						     size_t num_tv,
+						     uint8_t profile)
+{
+	if (num_tv > 0 && tv[0][0] &&
+	    tlv_validate(MAP_TLV_UNASSOCIATED_STA_LINK_METRICS_QUERY, tv[0][0]))
+		return false;
+
+	return true;
+}
+
+bool DEFINE_FUNC(CMDU_BEACON_METRICS_QUERY)(struct cmdu_buff *cmdu,
+					    struct tlv *tv[][TLV_MAXNUM],
+					    size_t num_tv,
+					    uint8_t profile)
+{
+	if (num_tv > 0 && tv[0][0] &&
+	    tlv_validate(MAP_TLV_BEACON_METRICS_QUERY, tv[0][0]))
+		return false;
+
+	return true;
+}
+
+bool DEFINE_FUNC(CMDU_CLIENT_STEERING_REQUEST)(struct cmdu_buff *cmdu,
+					       struct tlv *tv[][TLV_MAXNUM],
+					       size_t num_tv,
+					       uint8_t profile)
+{
+	int i;
+
+	if (num_tv > 0 && tlv_validate_multi(i, MAP_TLV_STEERING_REQUEST, tv[0][i]))
+		return false;
+
+	return true;
+}
+
+#if (EASYMESH_VERSION >= 2)
+bool DEFINE_FUNC(CMDU_CAC_REQUEST)(struct cmdu_buff *cmdu,
+				   struct tlv *tv[][TLV_MAXNUM],
+				   size_t num_tv,
+				   uint8_t profile)
+{
+	if (num_tv > 0 && tv[0][0] && tlv_validate(MAP_TLV_CAC_REQ, tv[0][0]))
+		return false;
+
+	return true;
+}
+#endif
+
+#if (EASYMESH_VERSION >= 6)
+bool DEFINE_FUNC(CMDU_AP_MLD_CONFIG_REQUEST)(struct cmdu_buff *cmdu,
+					     struct tlv *tv[][TLV_MAXNUM],
+					     size_t num_tv,
+					     uint8_t profile)
+{
+	if (num_tv > 0 && tv[0][0] && tlv_validate(MAP_TLV_AP_MLD_CONFIG, tv[0][0]))
+		return false;
+
+	if (num_tv > 1 && tv[1][0] && tlv_validate(MAP_TLV_EHT_OPERATIONS, tv[1][0]))
+		return false;
+
+	return true;
+}
+
+bool DEFINE_FUNC(CMDU_BSTA_MLD_CONFIG_REQUEST)(struct cmdu_buff *cmdu,
+					       struct tlv *tv[][TLV_MAXNUM],
+					       size_t num_tv,
+					       uint8_t profile)
+{
+	if (num_tv > 0 && tv[0][0] &&
+	    tlv_validate(MAP_TLV_BACKHAUL_STA_MLD_CONFIG, tv[0][0]))
+		return false;
+
+	return true;
+}
+#endif
+
 struct map_cmdu_validator map_cmdu_validate[] = {
 	FUNC(CMDU_TYPE_TOPOLOGY_NOTIFICATION),
 	FUNC(CMDU_TYPE_TOPOLOGY_RESPONSE),
@@ -824,8 +918,13 @@ struct map_cmdu_validator map_cmdu_validate[] = {
 	FUNC(CMDU_1905_ACK),
 	FUNC(CMDU_AP_CAPABILITY_REPORT),
 	FUNC(CMDU_AP_METRICS_RESPONSE),
+	FUNC(CMDU_CHANNEL_SELECTION_REQ),
+	FUNC(CMDU_UNASSOC_STA_LINK_METRIC_QUERY),
+	FUNC(CMDU_BEACON_METRICS_QUERY),
+	FUNC(CMDU_CLIENT_STEERING_REQUEST),
 #if (EASYMESH_VERSION >= 2)
 	FUNC(CMDU_CHANNEL_SCAN_REPORT),
+	FUNC(CMDU_CAC_REQUEST),
 #endif
 #if (EASYMESH_VERSION > 2)
 	FUNC(CMDU_CHIRP_NOTIFICATION),
@@ -838,6 +937,8 @@ struct map_cmdu_validator map_cmdu_validate[] = {
 #endif
 #if (EASYMESH_VERSION > 5)
 	FUNC(CMDU_EARLY_AP_CAPABILITY_REPORT),
+	FUNC(CMDU_AP_MLD_CONFIG_REQUEST),
+	FUNC(CMDU_BSTA_MLD_CONFIG_REQUEST),
 #endif
 };
 
