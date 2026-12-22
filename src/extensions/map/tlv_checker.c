@@ -889,16 +889,17 @@ int FUNC(MAP_TLV_BEACON_METRICS_QUERY)(const uint8_t *data, size_t datalen)
 	remaining_len -= 1;
 
 	/* Validate each ap_channel_report */
-	expected_len_per_report = 2; /* 1 byte for len + 1 byte for opclass */
+	/* 1 byte for len; len counts the opclass and the channels */
+	expected_len_per_report = 1;
 	total_report_len = 0;
 	for (i = 0; i < num_report; i++) {
 		uint8_t len;
 
-		if (remaining_len < expected_len_per_report)
+		if (remaining_len < expected_len_per_report + 1)
 			return -1;
 
 		len = ptr[0];
-		if (remaining_len < expected_len_per_report + len)
+		if (len < 1 || remaining_len < expected_len_per_report + len)
 			return -1;
 
 		total_report_len += expected_len_per_report + len;
